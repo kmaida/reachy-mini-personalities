@@ -37,15 +37,17 @@ import numpy as np
 from audio import LocalSpeaker, RobotSpeaker
 from accent import accentuate
 from effects import crush, robotize
+from rmo_tts import (
+    ACCENT, CLONE_MODEL, LANGUAGE, MAX_TRIES, PITCH_RANGE, PITCH_TARGET, REFERENCE_WAV, ROBOT_FX,
+    TEMPERATURE, median_pitch,
+)
 
 ROOT = Path(__file__).resolve().parent
 SAMPLES = ROOT / "voice_samples" / "sohee"
 MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16"
-# --clone: copies the voice in voice/reference.wav (a line the user liked) on every
-# sentence, instead of asking for a child's voice each time.
-CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"
-REFERENCE_WAV = ROOT / "voice" / "reference.wav"
-REFERENCE_TXT = ROOT / "voice" / "reference.txt"
+# --clone copies the voice in voice/reference.wav (a line the user liked) on every
+# sentence, instead of asking for a child's voice each time. Its model, the
+# reference and the pitch guard live in rmo_tts.py, RMO's voice as a library.
 SPEAKER = "Sohee"
 
 STYLES = {
@@ -73,28 +75,18 @@ DEFAULT_LANGS = ["korean", "english"]
 DEFAULT_STYLES = ["none", "child_en", "child_zh"]
 DEFAULT_PITCHES = [0.0]
 
-# RMO's chosen voice, picked by ear on the robot (2026-12-06):
-#   - clone the weather line in voice/reference.wav (a childlike Sohee clip)
-#   - Korean language setting, which keeps the accent
-#   - randomness 0.6, which drifted least with cloning
-#   - "lr" accent: L syllables in Korean letters, R rarely (accent.py)
-#   - robot effect 0.4 (effects.robotize); digital roughness was rejected as harsh
+# RMO's chosen voice, picked by ear on the robot (2026-12-06); see rmo_tts.py.
+# Digital roughness (crush) was rejected as harsh.
 RMO_VOICE = {
     "clone": True,
-    "temperature": 0.6,
-    "langs": "korean",
+    "temperature": TEMPERATURE,
+    "langs": LANGUAGE,
     "styles": "none",
-    "accent": "lr",
-    "robot_fx": "0.4",
+    "accent": ACCENT,
+    "robot_fx": str(ROBOT_FX),
     "crush": "0",
     "pitches": "0",
 }
-
-# Sentences whose median pitch falls outside this range get remade. Measured on
-# clips the user judged: good sentences sat at 220-280 Hz; a screamed one at 343 Hz.
-PITCH_RANGE = (190, 320)
-PITCH_TARGET = 250
-MAX_TRIES = 4
 
 # Written "Armo", not "RMO", so the voice says "Ar-mo" instead of spelling R-M-O.
 LINES = [
@@ -188,14 +180,6 @@ class SoheeClone(Sohee):
         SAMPLES.mkdir(parents=True, exist_ok=True)
         np.save(path, audio)
         return audio, results[0].sample_rate, False
-
-
-def median_pitch(audio: np.ndarray, sr: int) -> float:
-    import librosa
-
-    f0, _, _ = librosa.pyin(audio, fmin=80, fmax=800, sr=sr)
-    f0 = f0[~np.isnan(f0)]
-    return float(np.median(f0)) if f0.size else 0.0
 
 
 def pitch_up(audio: np.ndarray, sr: int, semitones: float) -> np.ndarray:

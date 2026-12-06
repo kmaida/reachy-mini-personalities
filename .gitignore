@@ -8,3 +8,7 @@ voice_samples/
 
 # Trial voice samples
 candidates/
+
+# Conversation app logs
+logs/
+*.egg-info/

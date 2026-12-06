@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+# The Reachy Mini app the daemon sees. It is only a launcher: the daemon runs
+# every app in one shared environment (apps_venv), and RMO's voice needs
+# packages that would change what the other apps there run on (torch,
+# transformers, a newer huggingface-hub). So this package depends on nothing
+# new, and hands the process over to RMO's own environment (../.venv).
+# Install it editable, so it can find that environment: see ../README.md.
+[project]
+name = "rmo"
+version = "0.1.0"
+description = "RMO, a BMO-style personality for Reachy Mini, talking in its own local voice."
+requires-python = ">=3.12,<3.13"
+dependencies = ["reachy-mini==1.15.1"]
+keywords = ["reachy-mini-app"]
+
+[project.entry-points."reachy_mini_apps"]
+rmo = "rmo.main:RMO"
+
+[tool.setuptools]
+packages = ["rmo"]

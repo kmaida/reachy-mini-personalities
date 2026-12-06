@@ -115,11 +115,14 @@ _R_PATTERN = _word_pattern(R_WORDS)
 R_PER_SENTENCE = 1
 
 
-def _lr(text: str) -> str:
+def _lr(text: str, chosen: set[str] | None = None) -> str:
     """L words everywhere; then the first R word of each sentence, applied to every
-    copy of that word in the line, so "sorry, sorry" is spelled the same twice."""
+    copy of that word in the line, so "sorry, sorry" is spelled the same twice.
+
+    `chosen` carries the R words picked so far across calls, for a reply that
+    arrives one sentence at a time: a word picked earlier stays respelled later."""
     sentences = re.split(r"(?<=[.!?])\s+", text)
-    chosen = set()
+    chosen = set() if chosen is None else chosen
     for sentence in sentences:
         found = [m.group(0).lower() for m in _R_PATTERN.finditer(sentence)]
         fresh = [w for w in dict.fromkeys(found) if w not in chosen]
@@ -128,9 +131,10 @@ def _lr(text: str) -> str:
     return _R_PATTERN.sub(lambda m: _swap(m, R_WORDS) if m.group(0).lower() in chosen else m.group(0), text)
 
 
-def accentuate(text: str, strength: str | None) -> str:
+def accentuate(text: str, strength: str | None, chosen: set[str] | None = None) -> str:
+    """`chosen` is only used by "lr" (see _lr)."""
     if strength == "lr":
-        return _lr(text)
+        return _lr(text, chosen)
     if strength in PER_SENTENCE:
         parts = re.split(r"(?<=[.!?])(\s+)", text)
         return "".join(p if p.isspace() else _respell_some(p, PER_SENTENCE[strength]) for p in parts)

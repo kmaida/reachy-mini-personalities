@@ -12,6 +12,10 @@ dependencies = [
     "scipy",
     "sounddevice",
     "mlx-audio>=0.6.9",
+    # Conversation app: speech-to-text, end-of-turn detection, Claude.
+    "mlx-whisper",
+    "silero-vad",
+    "anthropic>=2.17",
 ]
 
 [tool.uv]
