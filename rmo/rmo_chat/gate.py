@@ -1,0 +1,87 @@
+"""What RMO does with a line it heard, decided on this Mac before anything is sent.
+
+RMO's mic is always on, and most of what it hears at the family table isn't for
+it. Two things keep that on the Mac:
+
+  the name gate   a line goes to Claude only if it has RMO's name in it, starts
+                  within FOLLOW_UP_S after RMO last spoke (so "And tomorrow?"
+                  needs no name), or was spoken over RMO. Anything else is
+                  dropped: not sent, not kept, its words not logged.
+  nap mode        "Armo, go to sleep" and RMO stops reacting to anything except
+                  "Armo, wake up". Both phrases are matched here, with the name
+                  required, so "Sarah, go to sleep" does nothing.
+
+Claude still decides whether a line that passes the gate is really for RMO
+(brain.py's [quiet]); when it isn't, the follow-up window closes at once.
+
+Speech-to-text spells the name many ways. NAMES is every spelling seen in the
+logs and in a test of 16 Mac voices (2026-12-06, see the README). "Reachy" is
+there as a fallback; Whisper only writes it with the hint in listen.py.
+"""
+
+from __future__ import annotations
+
+import re
+
+FOLLOW_UP_S = 20.0
+
+NAMES = ["armo", "arno", "arlo", "arvo", "amo", "ammo", "ormo", "armour", "armor", "armand", "arnold",
+         "harlow", "remo", "elmo", "reachy mini", "reachy"]
+_NAME = r"(?:" + "|".join(NAMES) + r")"
+_HAS_NAME = re.compile(rf"\b{_NAME}\b", re.I)
+_ONLY_NAME = re.compile(rf"\W*(?:(?:hey|hi|hello|ok|okay|oh|yo)\W+)?{_NAME}\W*", re.I)
+
+_SLEEP = re.compile(r"\b(?:go (?:back )?to sleep|go to bed|take a nap|nap ?time|time (?:for|to) (?:a nap|nap|sleep|bed)"
+                    r"|good ?night|night night)\b", re.I)
+_WAKE = re.compile(r"\b(?:wake up|wakey|good morning|rise and shine|time to (?:wake|get) up)\b", re.I)
+# Words that make it talk about sleep, not an order: "I need to go to sleep
+# soon", "when do you go to sleep?". ("Can you go to sleep" is still an order.)
+_NOT_AN_ORDER = re.compile(r"\b(?:i|i'm|i'll|we|we're|he|she|they|when|why|how|what|if|did|does|didn't|doesn't)\b", re.I)
+
+
+def has_name(text: str) -> bool:
+    return bool(_HAS_NAME.search(text))
+
+
+def only_name(text: str) -> bool:
+    """Just the name, perhaps after "hey": someone getting RMO's attention."""
+    return bool(_ONLY_NAME.fullmatch(text))
+
+
+def nap_command(text: str) -> str | None:
+    """"sleep" or "wake" if the line orders RMO, by name, to nap or wake up."""
+    if not has_name(text):
+        return None
+    for order, pattern in (("wake", _WAKE), ("sleep", _SLEEP)):
+        m = pattern.search(text)
+        if m and not _NOT_AN_ORDER.search(text[: m.start()]):
+            return order
+    return None
+
+
+class Gate:
+    """Whether a line may go to Claude. Times are time.monotonic()."""
+
+    def __init__(self, follow_up_s: float = FOLLOW_UP_S):
+        self.follow_up_s = follow_up_s
+        self._open_until = 0.0
+
+    def spoke(self, now: float) -> None:
+        """RMO finished speaking (or was called by name): follow-ups may come."""
+        self._open_until = now + self.follow_up_s
+
+    def close(self) -> None:
+        """Claude judged the last line wasn't for RMO: no more follow-ups."""
+        self._open_until = 0.0
+
+    def passes(self, text: str, started: float, interrupted: bool = False) -> str | None:
+        """Why the line may go to Claude ("name", "spoken over RMO",
+        "follow-up"), or None if it stays here. `started` is when the person
+        began speaking."""
+        if has_name(text):
+            return "name"
+        if interrupted:
+            return "spoken over RMO"
+        if started < self._open_until:
+            return "follow-up"
+        return None

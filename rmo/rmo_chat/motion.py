@@ -199,6 +199,10 @@ class Motion:
         with self._lock:
             self._queued = (move, time.monotonic() if at is None else at)
 
+    def perk(self) -> None:
+        """Flick an antenna now: RMO heard its name."""
+        self._flick_at = time.monotonic()
+
     def cancel(self) -> None:
         """Drop the running move and any waiting one (someone talked over RMO)."""
         with self._lock:

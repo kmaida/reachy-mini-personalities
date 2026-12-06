@@ -1,6 +1,8 @@
 """RMO's conversation app: listen, think, speak, in RMO's own voice.
 
     listen  Silero VAD finds the end of the turn; Whisper turns it into text
+    gate    on this Mac: a line with no name, outside the follow-up window,
+            stops here; "Armo, go to sleep" starts a nap (gate.py)
     think   Claude, with RMO's personality, streamed a sentence at a time
     speak   each sentence in RMO's voice (rmo_tts.py), queued on the robot's
             speaker while the next one is made; the first sentence plays while
@@ -33,14 +35,16 @@ import time
 import anthropic
 import numpy as np
 from reachy_mini import ReachyMini, ReachyMiniApp
-from reachy_mini.reachy_mini import SLEEP_HEAD_POSE
+from reachy_mini.reachy_mini import (INIT_ANTENNAS_JOINT_POSITIONS, INIT_HEAD_POSE, SLEEP_ANTENNAS_JOINT_POSITIONS,
+                                     SLEEP_HEAD_POSE)
 from reachy_mini.utils.interpolation import distance_between_poses
 
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 
 from .brain import Brain
+from .gate import Gate, nap_command, only_name
 from .listen import Listener
-from .motion import LISTENING, SPEAKING, THINKING, Motion
+from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion
 from .moves import Moves
 from .robot_audio import RobotAudio
 
@@ -53,6 +57,14 @@ GREETINGS = [
     "Ding, Armo is awake. Hello, my friends!",
 ]
 TROUBLE = "Oh no. Armo's thinking cable is all tangled. Can you say that again?"
+NAP_LINES = [
+    "Okay, nap time for Armo. Say Armo, wake up, when you want me back!",
+    "Good night, good night. Armo will sleep until someone says Armo, wake up.",
+]
+WAKE_LINES = [
+    "Beep boop, Armo is awake again! What did I miss?",
+    "Good morning, good morning! Armo had a very nice nap.",
+]
 
 
 class RMOChat(ReachyMiniApp):
@@ -75,29 +87,65 @@ class RMOChat(ReachyMiniApp):
         motion = Motion(reachy_mini, moves).start()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
+        gate = Gate()
+        napping = False
         try:
             self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
             brain.spoke_at = time.monotonic()
+            gate.spoke(brain.spoke_at)
             while not stop_event.is_set():
-                motion.set(LISTENING)
-                log.info("listening")
+                if not napping:
+                    motion.set(LISTENING)
+                    log.info("listening")
                 turn = listener.next_turn(stop_event)
                 if turn is None:
                     break
                 heard_at = time.monotonic()
-                motion.set(THINKING)
                 text = listener.transcribe(turn.audio)
                 stt_s = time.monotonic() - heard_at
+                order = nap_command(text)
+                # What follows never logs the words of a line that stays on this Mac.
+                if napping:
+                    if order != "wake":
+                        log.info("napping: heard %.1fs of speech, not the wake phrase", turn.voiced_s)
+                        continue
+                    log.info("heard the wake phrase: waking up")
+                    napping = False
+                    wake(reachy_mini, motion)
+                    self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello")
+                    brain.spoke_at = time.monotonic()
+                    gate.spoke(brain.spoke_at)
+                    continue
                 if not text:
                     log.info("heard %.1fs of speech but no words", turn.voiced_s)
                     continue
-                log.info("heard: %s", text)
-                self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s)
+                if order == "sleep":
+                    log.info("told to nap: sleeping until the wake phrase")
+                    self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy")
+                    nap(reachy_mini, motion)
+                    napping = True
+                    continue
+                why = gate.passes(text, turn.started, turn.interrupted)
+                if why is None:
+                    log.info("heard %d words without RMO's name: not sent", len(text.split()))
+                    continue
+                if only_name(text):  # "Armo?" and a pause: listen for what comes next
+                    log.info("heard RMO's name alone: listening for a follow-up")
+                    motion.perk()
+                    gate.spoke(time.monotonic())
+                    continue
+                log.info("heard (%s): %s", why, text)
+                motion.set(THINKING)
+                if self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s):
+                    gate.spoke(time.monotonic())
+                else:
+                    gate.close()  # not for RMO: the next line needs the name again
         finally:
             motion.stop()
             mic.close()
 
-    def _respond(self, mic, motion, voice, brain, text, turn, heard_at, stt_s) -> None:
+    def _respond(self, mic, motion, voice, brain, text, turn, heard_at, stt_s) -> bool:
+        """Answer a line. False if RMO said nothing (it wasn't for RMO)."""
         mic.resume()
         speech_end = turn.speech_end
         timing: dict = {}
@@ -152,7 +200,7 @@ class RMOChat(ReachyMiniApp):
             if not mic.stopped:  # never talk over the person who just interrupted
                 self._say(mic, motion, voice, TROUBLE)
                 brain.spoke_at = time.monotonic()
-                return
+                return True
         finally:
             reply.close()  # ends Claude's stream if RMO was interrupted
         if mic.stopped:
@@ -161,7 +209,7 @@ class RMOChat(ReachyMiniApp):
             # Nothing played (usually Claude stayed quiet: not for RMO).
             log.info("stayed quiet (%s): decided in %.2fs",
                      "not for RMO" if timing.get("quiet") else "nothing to say", time.monotonic() - heard_at)
-            return
+            return False
         while mic.speaking:
             time.sleep(0.05)
         if mic.stopped:
@@ -169,6 +217,7 @@ class RMOChat(ReachyMiniApp):
             brain.cut_short(heard)
             log.info("interrupted; got as far as: %s", heard or "(nothing)")
         brain.spoke_at = time.monotonic()
+        return True
 
     @staticmethod
     def _speak(mic, motion, voice, line, chosen, stream: bool) -> tuple[float, float] | None:
@@ -216,6 +265,30 @@ def heard_before(played: list[tuple[str, float, float]], cut: float) -> str:
         elif start < cut:
             words += w[: int(len(w) * (cut - start) / (end - start))]
     return " ".join(words)
+
+
+def nap(mini: ReachyMini, motion: Motion) -> None:
+    """Lie down in the sleep pose and let the motors go slack."""
+    motion.cancel()
+    motion.set(STILL)
+    time.sleep(0.1)  # the motion loop sends nothing more
+    try:
+        # Straighten up first, as the SDK's own goto_sleep does, so the head
+        # doesn't swing down from wherever it was turned.
+        mini.goto_target(INIT_HEAD_POSE, antennas=INIT_ANTENNAS_JOINT_POSITIONS, duration=1.0)
+        mini.goto_target(SLEEP_HEAD_POSE, antennas=SLEEP_ANTENNAS_JOINT_POSITIONS, duration=2.0)
+        mini.disable_motors()
+    except Exception as e:  # asleep in the wrong pose is still asleep
+        log.warning("couldn't lie down for the nap: %s", e)
+
+
+def wake(mini: ReachyMini, motion: Motion) -> None:
+    try:
+        mini.enable_motors()
+        mini.goto_target(INIT_HEAD_POSE, antennas=INIT_ANTENNAS_JOINT_POSITIONS, duration=1.5)
+    except Exception as e:
+        log.warning("couldn't get up from the nap: %s", e)
+    motion.set(LISTENING)
 
 
 def wake_up_if_sleeping(mini: ReachyMini) -> None:

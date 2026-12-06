@@ -31,6 +31,10 @@ from .robot_audio import RobotAudio
 log = logging.getLogger("rmo.listen")
 
 WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo"
+# Whisper is told these words may come up, so it spells RMO's name the same way
+# more often (gate.py looks for it). With 16 Mac voices it wrote "Armo" exactly
+# in 121 of 128 clips with this hint and 91 without; "Reachy" in 90 and 0.
+NAME_HINT = "Armo, Reachy, Reachy Mini."
 RATE = 16000
 FRAME = 512  # Silero's frame at 16 kHz: 32 ms
 FRAME_S = FRAME / RATE
@@ -62,6 +66,11 @@ class Turn:
     speech_end: float  # time.monotonic() of the last voiced frame
     voiced_s: float
     interrupted: bool  # it cut RMO off
+
+    @property
+    def started(self) -> float:
+        """Roughly when the person began speaking (time.monotonic())."""
+        return self.speech_end + END_SILENCE_S - self.audio.size / RATE
 
 
 class Listener:
@@ -161,6 +170,7 @@ class Listener:
             path_or_hf_repo=WHISPER_MODEL,
             language="en",
             condition_on_previous_text=False,
+            initial_prompt=NAME_HINT,
         )
         kept = [s["text"] for s in out.get("segments", []) if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
         return " ".join(t.strip() for t in kept).strip()

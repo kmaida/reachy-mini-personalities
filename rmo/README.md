@@ -30,27 +30,48 @@ Leave off `--robot` to play on the Mac.
 
 Each turn:
 
-1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO").
+1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO"). A line that isn't for RMO stops here, on the Mac (see "What reaches Claude").
 2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; it can search the web). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message.
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
 4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
 
-### When RMO stays quiet
+### What reaches Claude
 
-There's no wake word: RMO hears everything said near it, including people talking to each other. Claude decides, each turn, whether a message is meant for RMO. When it clearly isn't (people talking to each other, someone on the phone, a TV, background chatter), Claude writes only `[quiet]`, and RMO says nothing and goes back to listening. The rules are in `APP_SECTION` in `rmo_chat/brain.py`:
+RMO sits on the family table with its mic always on, and most of what it hears isn't for it. Until 2026-12-06 the text of every line went to Claude, which decided whether to answer. Now a gate on the Mac (`rmo_chat/gate.py`) decides first, and a line goes to Claude only if:
 
-- When someone uses RMO's name to talk to it, it's for RMO. Whisper writes the name as "Armo", sometimes "Arno".
-- A question or remark that names no one else is usually for RMO, above all right after RMO spoke. Each message tells Claude how long ago RMO last spoke, so follow-ups like "And what about Germany?" get answered without the name.
-- Once people are talking to each other, their next lines are usually still for each other, even without a name, until someone talks to RMO.
-- Claude decides before searching the web. Without that rule, people chatting about a game got "Ooh, let Armo check the internet!" in the middle of their conversation.
-- When unsure, RMO answers: missing a real question is worse than answering one that wasn't for it.
-- Quiet turns stay in the history, so RMO can answer "What did she just say?" about something it overheard.
+- **it has RMO's name in it**, anywhere in the line;
+- **it's a follow-up**: the person started speaking within 20 seconds after RMO finished, so "And what about Germany?" needs no name; or
+- **it was spoken over RMO** while it talked.
 
-A quiet turn doesn't delay normal ones: only a reply that starts like `[quiet]` is held back until it's clear whether it's the marker. It logs `stayed quiet (not for RMO)`. Nothing plays on a quiet turn, so speech the mic heard while Claude decided is kept for the next turn.
+Anything else is dropped where it was heard: not sent, not kept in the history, and its words not written to the log (the log says only `heard 9 words without RMO's name: not sent`). Saying just "Armo?" gets an antenna flick and opens the 20 seconds without a reply.
 
-Tested on 2026-12-06 with the Mac's `say` voices playing two family members through the speaker, near the robot: RMO stayed quiet for all six lines of people talking to each other (groceries, telling a child to stop running) and answered all four questions meant for it, including a follow-up without its name and a question about what it had overheard. A text-only run of the same kind of scenes, plus a phone call and two people talking about a basketball game, got 75 of 75 lines right over three rounds. Claude takes about 1.5 seconds to decide to stay quiet. Time to first word on answered turns was 2.9 to 3.3 seconds, as before, except 4.1 seconds for the question about what it had overheard (Claude took 2.3 seconds to its first token there).
+**The name.** Speech-to-text spells it many ways, so the gate accepts every spelling seen so far: Armo, Arno, Arlo, Arvo, Amo, Ammo, Ormo, Armour, Armand, Arnold, Harlow, Remo, Elmo. "Reachy" and "Reachy Mini" work too. Whisper is given the names as a hint (`NAME_HINT` in `listen.py`). Tested on 2026-12-06 with 16 Mac voices saying 8 sentences per name (128 clips each): Whisper wrote "Armo" exactly in 121 clips with the hint and 91 without, and in 103 against 53 with noise added 10 dB under the voice. "Reachy" was written in 90 clips with the hint and none without, so it's a fallback. Ten sentences with similar sounds ("reach the top shelf", "everything is peachy", "are more people coming") never produced a name in 640 tries. The hint doesn't slow speech-to-text (0.17 seconds a clip either way).
 
-The known gap: an opening remark that names no one, like "Did you see the Lakers won last night?", could be for RMO, so RMO answers it (with a search), and then tends to keep answering the people who carry on that conversation. With a name ("Hey Mike, did you see...") RMO stays out of it.
+**Claude still judges.** A line that passes the gate may still not be for RMO: people carrying on with each other after RMO answered, or mentioning RMO to someone else. Then Claude writes only `[quiet]`, RMO says nothing, and the follow-up window closes at once, so the next line needs the name again. The rules are in `APP_SECTION` in `rmo_chat/brain.py`. A quiet turn doesn't delay normal ones: only a reply that starts like `[quiet]` is held back until it's clear whether it's the marker.
+
+Limits:
+
+- **A missed name is a missed question.** If Whisper mishears the name as something not on the list, or leaves it out, the line is dropped and RMO doesn't react. Say it again. In a check of 32 clean clips the name was lost once with the hint (a leading "Armo," left out) and once without ("Ah no").
+- **Real names on the list.** Someone called Arlo, Arnold, Harlow or Elmo will open the gate when spoken to. Take the spelling out of `NAMES` in `gate.py` if that's a problem.
+- **The hint can invent the name.** In the 16-voice test, about 9 of 384 clean clips came back with a name nobody said. Such a line goes to Claude, which usually stays quiet.
+- **RMO no longer overhears.** It can't answer "What did she just say?" about a line that never reached it.
+- **Family voices at the robot's mic are untested**; all of the numbers above are Mac voices, some of which mispronounce "Reachy".
+
+Before the gate, Claude's own judgment was tested on its own (2026-12-06): with two Mac voices as family members near the robot, RMO stayed quiet for all six lines of people talking to each other and answered all four questions meant for it; a text-only run of the same kind of scenes got 75 of 75 lines right over three rounds. Claude takes about 1.5 seconds to decide to stay quiet.
+
+### Nap mode
+
+For dinner, a movie, or any time RMO should not react at all.
+
+- **"Armo, go to sleep."** Also "take a nap", "nap time", "time for a nap", "good night". RMO says good night, lies down in the sleep pose and lets its motors go slack.
+- **While it naps** it still listens, on the Mac only, for one thing. Nothing it hears is sent to Claude or kept, it never speaks or moves, and the log says only `napping: heard 2.1s of speech, not the wake phrase`.
+- **"Armo, wake up."** Also "good morning" or "rise and shine". RMO gets up, says hello and carries on with the same conversation.
+
+Both phrases need RMO's name (any spelling above), so "Sarah, go to sleep" does nothing. Talk about sleep isn't an order either: "Armo, did you sleep well?" and "Armo, I need to go to sleep soon" go to Claude like any other line. The matching is in `gate.py`, with its cases in `tests/test_gate.py`.
+
+Tried on the robot on 2026-12-06 with a Mac voice: a line to "Mike" was dropped unsent, a question with the name was answered, "And what about Italy?" right after was answered as a follow-up, "Armo, go to sleep" put it in the sleep pose with its motors off, a remark about a game during the nap went nowhere (no call to Claude in the log), and "Armo, wake up" got it up again.
+
+Limits: waking needs Whisper to catch the name, so it may take a second try. Told to sleep while it's talking, RMO may miss it, because the mic chip mutes the first words spoken over it and the name usually comes first. RMO doesn't nap by itself after a long silence.
 
 The robot's direction-of-arrival estimate (`get_DoA()`) isn't used for this: it says where a voice comes from, not who it's talking to. RMO does use it to turn toward the voice (see "Moving").
 
@@ -188,8 +209,8 @@ RMO_SEARCH_TOOL=web_search_20250305
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
-- `tests/`: checks that need no robot (see "Moving").
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `tests/`: checks that need no robot, for the moves (see "Moving") and for the name gate and nap phrases.
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.
