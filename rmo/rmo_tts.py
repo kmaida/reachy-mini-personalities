@@ -32,7 +32,7 @@ import logging
 import os
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import numpy as np
@@ -101,6 +101,9 @@ class RMOVoice:
         self.language = language
         self.accent = accent or os.environ.get("RMO_ACCENT") or ACCENT
         self.robot_fx = robot_fx if robot_fx is not None else float(os.environ.get("RMO_ROBOT_FX", ROBOT_FX))
+        # The app sets this to "RMO has been interrupted": making a sentence
+        # then stops within a chunk, instead of holding the app for seconds.
+        self.cancel: Callable[[], bool] = lambda: False
 
     def warm_up(self) -> None:
         """The first generation and the first pitch check are slow (compiling,
@@ -129,6 +132,8 @@ class RMOVoice:
             )
             head, finished = [], True
             for r in gen:
+                if self.cancel():
+                    return
                 head.append(np.array(r.audio, dtype=np.float32))
                 if sum(h.size for h in head) >= PITCH_WINDOW_S * SAMPLE_RATE:
                     finished = False
@@ -175,6 +180,8 @@ class RMOVoice:
         for attempt in range(MAX_TRIES):
             t0 = time.monotonic()
             audio = self._generate(text, limit)
+            if self.cancel():
+                return np.zeros(0, dtype=np.float32)
             seconds = audio.size / SAMPLE_RATE
             if seconds >= limit * 0.95:
                 log.info("remaking (ran to %.1fs, limit %.1fs): %s", seconds, limit, text[:60])
@@ -195,9 +202,16 @@ class RMOVoice:
         return best[1]
 
     def _generate(self, text: str, limit_s: float) -> np.ndarray:
-        results = list(self.model.generate(
+        """A whole sentence. Made in chunks only so it can be cancelled between
+        them: the joined chunks match one-pass audio (same length and pitch,
+        0.996 correlated, checked 2026-12-06)."""
+        parts = []
+        for r in self.model.generate(
             text=text, ref_audio=self.ref_audio, ref_text=self.ref_text,
             lang_code=self.language, temperature=self.temperature,
-            max_tokens=int(limit_s * TOKENS_PER_S),
-        ))
-        return np.concatenate([np.array(r.audio, dtype=np.float32) for r in results])
+            max_tokens=int(limit_s * TOKENS_PER_S), stream=True, streaming_interval=STREAM_INTERVAL_S,
+        ):
+            if self.cancel():
+                break
+            parts.append(np.array(r.audio, dtype=np.float32))
+        return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)

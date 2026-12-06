@@ -74,10 +74,11 @@ APP_SECTION = """
 - Never read out links, web addresses, or the names of websites, papers or weather services: say "the forecast" or "the news", not "AccuWeather" or "the BBC". Don't talk about search results or pages either; just give the answer. Name a source only if someone asks where it came from.
 - {weather}
 - Right now you can't move on command, use the camera or remember things between conversations. If someone asks for one of those, say so simply. You do know the current time and date: they arrive with each message.
+- People can interrupt you. When someone talks over you, you stop, and their message says so. Answer what they said; don't pick up where you left off unless they ask.
 - Speech-to-text can mishear. If a message meant for you looks garbled or cut off, ask them to say it again.
 
 ## WHEN TO STAY QUIET
-- Your microphone is always on and there's no wake word, so you hear everything said near you, including people talking to each other. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Arm-o", "Remo" or "Elmo".
+- Your microphone is always on and there's no wake word, so you hear everything said near you, including people talking to each other. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Arlo", "Arvo", "Armand", "Arnold", "Remo" or "Elmo".
 - If a message clearly isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Clearly not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
 - Decide this before anything else, searching included.
 - If it could be meant for you, answer. When someone uses your name to talk to you, it's for you. A question or remark with no one else named is usually for you, above all when you spoke a moment ago: how long ago you last spoke arrives with each message. Missing a real question is worse than answering one that wasn't for you.
@@ -222,26 +223,30 @@ class Brain:
         # time.monotonic() when RMO last finished speaking; the app sets it.
         self.spoke_at: float | None = None
 
-    def _context(self) -> str:
+    def _context(self, interrupting: bool) -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
         if self.spoke_at is None:
             last = "You haven't spoken yet."
         else:
             s = round(time.monotonic() - self.spoke_at)
             last = f"You last spoke {s} seconds ago." if s < 120 else f"You last spoke {s // 60} minutes ago."
+        if interrupting:
+            last += (" Someone just talked over you, so you stopped mid-reply. This message is what they said;"
+                     " its first words may be missing, and it may not be for you.")
         return f"Current local time: {now}. {last}"
 
-    def reply(self, user_text: str, timing: dict | None = None) -> Iterator[str]:
+    def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False) -> Iterator[str]:
         """Yield RMO's reply a sentence at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
         "answer": seconds from the request to the first search and to the first
-        words after it. The turn is added to the history when the generator
-        finishes (or is closed early, with whatever was said)."""
+        words after it. `interrupting` tells Claude this message cut RMO off.
+        The turn is added to the history when the generator finishes (or is
+        closed early, with whatever was said)."""
         timing = timing if timing is not None else {}
         messages = self.history + [
             {"role": "user", "content": user_text},
-            {"role": "system", "content": self._context()},
+            {"role": "system", "content": self._context(interrupting)},
         ]
         said: list[str] = []
         lines = _Lines()
@@ -303,6 +308,10 @@ class Brain:
                  final.model, u.input_tokens, u.cache_read_input_tokens or 0,
                  u.output_tokens, final.stop_reason, ", quiet" if quiet else "",
                  f", searched {searches}" if searches else "")
+
+    def cut_short(self, heard: str) -> None:
+        """RMO was interrupted: the history keeps only the words that played."""
+        self.history[-1]["content"] = heard or "..."
 
     def _remember(self, user_text: str, reply: str) -> None:
         self.history += [

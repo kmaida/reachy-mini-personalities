@@ -1,16 +1,22 @@
-"""Hear one turn: wait for speech, follow it to the end, turn it into text.
+"""Hear turns: wait for speech, follow it to the end, turn it into text.
 
-End of turn comes from Silero VAD on the robot's mic: speech starts after a
-few voiced frames in a row and ends after END_SILENCE_S of quiet. Text comes
+A listener thread reads the robot's mic the whole time and runs Silero VAD on
+it. Speech starts a turn after a few voiced frames in a row and ends it after
+END_SILENCE_S of quiet; finished turns wait on a queue for the app. Text comes
 from Whisper (large-v3-turbo) on MLX, the same model Mystery Night uses.
 
-RMO only listens while it isn't talking (half duplex): the mic would hear the
-speaker otherwise. The caller drains what the mic heard during playback.
+While RMO is talking, the same thread listens for someone talking over it. The
+robot's mic chip cancels RMO's own voice well enough that Silero never took it
+for speech (measured 2026-12-06: longest run of voiced frames 64 ms, and none
+for a knock, a clap or a cough), so BARGE_IN_S of speech in a row means a
+person. Then the listener clears the speaker at once and goes on recording:
+what the person says is the next turn.
 """
 
 from __future__ import annotations
 
 import logging
+import queue
 import threading
 import time
 from collections import deque
@@ -27,14 +33,23 @@ log = logging.getLogger("rmo.listen")
 WHISPER_MODEL = "mlx-community/whisper-large-v3-turbo"
 RATE = 16000
 FRAME = 512  # Silero's frame at 16 kHz: 32 ms
+FRAME_S = FRAME / RATE
 
 SPEECH_PROB = 0.5  # a frame above this is voiced
 QUIET_PROB = 0.35  # a frame below this counts toward the end-of-turn silence
 START_FRAMES = 3  # ~0.1 s of voiced frames in a row starts a turn
+BARGE_IN_S = 0.32  # voiced this long in a row, while RMO talks, interrupts it
 END_SILENCE_S = 0.7  # quiet this long ends the turn
 MIN_SPEECH_S = 0.3  # less voiced audio than this is a cough or a bump: ignored
 MAX_TURN_S = 30.0
 PRE_ROLL_S = 0.3  # audio kept from just before speech started
+# Kept from before an interruption was sure: the chip mutes a person's first
+# words while RMO is still talking, so the run that stops RMO starts late.
+BARGE_IN_PRE_ROLL_S = 1.0
+
+BARGE_IN_FRAMES = round(BARGE_IN_S / FRAME_S)
+NEAR_MISS_FRAMES = 4  # a run this long while RMO talks is logged, to judge BARGE_IN_S by
+PRE_ROLL_FRAMES = round(PRE_ROLL_S / FRAME_S)
 
 # Whisper writes these on near-silence. Only dropped when Whisper itself also
 # thinks there was no speech.
@@ -46,6 +61,7 @@ class Turn:
     audio: np.ndarray  # mono float32, 16 kHz
     speech_end: float  # time.monotonic() of the last voiced frame
     voiced_s: float
+    interrupted: bool  # it cut RMO off
 
 
 class Listener:
@@ -57,46 +73,67 @@ class Listener:
         self._torch = torch
         self.vad = load_silero_vad()
         self.whisper_model = whisper_model
+        self._turns: queue.Queue[Turn | None] = queue.Queue()
 
     def warm_up(self) -> None:
         """Load Whisper's weights and compile, so the first turn isn't slow."""
         self.transcribe(np.zeros(RATE, dtype=np.float32))
 
-    # -- end of turn -------------------------------------------------------
+    # -- turns -------------------------------------------------------------
 
-    def _voiced(self, frame: np.ndarray) -> float:
-        return float(self.vad(self._torch.from_numpy(frame), RATE).item())
+    def start(self, mic: RobotAudio, stop: threading.Event) -> None:
+        threading.Thread(target=self._run, args=(mic, stop), name="rmo-listen", daemon=True).start()
 
-    def next_turn(self, mic: RobotAudio, stop: threading.Event) -> Turn | None:
+    def next_turn(self, stop: threading.Event) -> Turn | None:
         """Block until someone has said something and stopped. None if `stop`
-        was set first."""
-        self.vad.reset_states()
-        pre = deque(maxlen=int(PRE_ROLL_S * RATE / FRAME))
+        was set first, or the listener thread died."""
+        while not stop.is_set():
+            try:
+                return self._turns.get(timeout=0.2)
+            except queue.Empty:
+                continue
+        return None
+
+    def _run(self, mic: RobotAudio, stop: threading.Event) -> None:
+        try:
+            self._listen(mic, stop)
+        except Exception:
+            log.exception("the listener stopped")
+        self._turns.put(None)  # the app ends rather than go on deaf
+
+    def _listen(self, mic: RobotAudio, stop: threading.Event) -> None:
+        pre = deque(maxlen=BARGE_IN_FRAMES + round(BARGE_IN_PRE_ROLL_S / FRAME_S))
         frames: list[np.ndarray] = []
         pending = np.zeros(0, dtype=np.float32)
-        run = 0  # voiced frames in a row, before the turn starts
-        started = False
-        voiced = 0
-        quiet = 0
+        run = 0  # voiced frames in a row
+        started = interrupted = False
+        voiced = quiet = 0
         last_voiced = 0.0
         while not stop.is_set():
-            chunk = mic.mini.media.get_audio_sample()
-            if chunk is None or chunk.size == 0:
+            chunk = mic.read()
+            if chunk is None:
                 time.sleep(0.005)
                 continue
-            chunk = np.asarray(chunk, dtype=np.float32)
-            mono = chunk.mean(axis=1) if chunk.ndim == 2 else chunk
-            pending = np.concatenate([pending, resample(mono, mic.in_rate, RATE)])
+            pending = np.concatenate([pending, resample(chunk, mic.in_rate, RATE)])
             while pending.size >= FRAME:
                 frame, pending = pending[:FRAME], pending[FRAME:]
-                p = self._voiced(frame)
+                p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
+                if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing:
+                    log.info("speech-like sound for %.2fs while RMO talked: not enough to stop", run * FRAME_S)
+                run = run + 1 if p >= SPEECH_PROB else 0
+                # While RMO's voice is in the air, only a longer run counts, and
+                # it stops RMO first.
+                talking = mic.echoing
+                if talking and run >= BARGE_IN_FRAMES:
+                    mic.stop()
+                    log.info("someone spoke over RMO: stopped talking")
+                    interrupted, talking = True, False
                 if not started:
                     pre.append(frame)
-                    run = run + 1 if p >= SPEECH_PROB else 0
-                    if run >= START_FRAMES:
-                        started, frames, voiced, last_voiced = True, list(pre), run, now
-                        log.debug("speech started")
+                    if run >= START_FRAMES and not talking:
+                        started, voiced, quiet, last_voiced = True, run, 0, now
+                        frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
                     continue
                 frames.append(frame)
                 if p >= SPEECH_PROB:
@@ -105,17 +142,15 @@ class Listener:
                     last_voiced = now
                 elif p < QUIET_PROB:
                     quiet += 1
-                too_long = len(frames) * FRAME / RATE >= MAX_TURN_S
-                if quiet * FRAME / RATE >= END_SILENCE_S or too_long:
-                    voiced_s = voiced * FRAME / RATE
-                    if voiced_s < MIN_SPEECH_S:
-                        log.debug("ignored %.2fs of sound", voiced_s)
-                        self.vad.reset_states()
-                        started, run, quiet, frames = False, 0, 0, []
-                        pre.clear()
-                        continue
-                    return Turn(np.concatenate(frames), last_voiced, voiced_s)
-        return None
+                if quiet * FRAME_S >= END_SILENCE_S or len(frames) * FRAME_S >= MAX_TURN_S:
+                    if voiced * FRAME_S >= MIN_SPEECH_S:
+                        self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted))
+                    else:
+                        log.debug("ignored %.2fs of sound", voiced * FRAME_S)
+                    self.vad.reset_states()
+                    started = interrupted = False
+                    run, frames = 0, []
+                    pre.clear()
 
     # -- speech to text ----------------------------------------------------
 

@@ -30,7 +30,7 @@ Leave off `--robot` to play on the Mac.
 
 Each turn:
 
-1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO doesn't listen while it's talking, so wait for it to finish.
+1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO").
 2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; it can search the web). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message.
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
 4. **Move.** The head tilts while RMO thinks, and nods and sways its antennas while it talks.
@@ -53,6 +53,17 @@ Tested on 2026-12-06 with the Mac's `say` voices playing two family members thro
 The known gap: an opening remark that names no one, like "Did you see the Lakers won last night?", could be for RMO, so RMO answers it (with a search), and then tends to keep answering the people who carry on that conversation. With a name ("Hey Mike, did you see...") RMO stays out of it.
 
 The robot's direction-of-arrival estimate (`get_DoA()`) isn't used: it says where a voice comes from, not who it's talking to.
+
+### Interrupting RMO
+
+Talk over RMO and it stops, the way Pollen's conversation app does. What you said becomes the next turn.
+
+- **How it knows.** The robot's mic chip (a ReSpeaker XVF3800) cancels RMO's own voice from what the mic hears. Measured on 2026-12-06 with the same voice detector the app uses: over 83 seconds of RMO talking alone, nothing counted as speech (the longest run seen in any test was 0.06 seconds), and neither did a knock, a clap or a cough. So 0.32 seconds of speech in a row while RMO talks means a person (`BARGE_IN_S` in `listen.py`). Pollen's app turns the voice down first and waits for its speech service to confirm; RMO doesn't need that step.
+- **Stopping.** The listener empties the robot's speaker, which goes silent within about 0.05 seconds. The app drops the rest of the reply within about 0.1 seconds: the voice stops making the next sentence, and Claude's stream is closed.
+- **What RMO remembers.** Only the words that had played, worked out from when each sentence started and ended on the speaker. Ask "What were you saying?" and it knows where it stopped.
+- **What you said.** The recording keeps the second before RMO stopped, since the chip mutes a person's first words while RMO is still talking. Claude is told the message cut RMO off, that its first words may be missing, and that it may not be for RMO. So quiet mode still applies: say "Hey Sarah, are you coming to dinner?" over RMO and it stops, then stays quiet.
+- **Limits.** While RMO is talking loudly the chip sometimes erases the other voice completely, and RMO talks on: in the tests, 2 of 15 interruptions went unheard, both short ("Armo, stop.", "Armo, wait a second."). Say it again, or a little longer. Speaking softly over RMO doesn't stop it either: a Mac voice at a quarter of its volume never did. Short words spoken over RMO are also the ones Whisper mishears most. Anything that sounds like speech for 0.32 seconds stops RMO, a TV included. And if Claude is in the middle of a web search, RMO's voice stops at once but the answer to what you said waits for the search to finish.
+- **Checking it.** In eight minutes of RMO telling stories with nobody talking, it never stopped itself, and never came close: the log would show `speech-like sound ... while RMO talked` for any run over 0.13 seconds. The same held for four more stories with a soft voice talking over the start of each. One stop during testing came with no test voice speaking and garbled words heard ("Here we go."); it was probably a sound in the room, but that wasn't confirmed. Time to first word is the same as before.
 
 ### Looking things up
 
@@ -146,8 +157,8 @@ After changing `profile.md`, the voice or the app by hand, restart RMO: "Just re
 ## Files
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
-- `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears a turn; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `settings.py` and `static/index.html` are the settings page; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (copied from Mystery Night: restarting it sends sound to the Mac's speakers).
+- `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `settings.py` and `static/index.html` are the settings page; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.

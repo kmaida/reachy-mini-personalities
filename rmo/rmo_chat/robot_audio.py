@@ -1,22 +1,24 @@
 """The robot's mic and speaker, opened once per session.
 
-Copied from Mystery Night (mystery_night/audio/robot_audio.py), which worked
-this out on this Mac.
-
 The SDK (reachy-mini 1.15.1) runs the mic and the speaker in ONE GStreamer
 pipeline: `start_recording()` and `start_playing()` both set it PLAYING, and
 `stop_recording()` / `stop_playing()` both set it to NULL, stopping both
 directions. On this Mac, restarting that pipeline after the first start sent
-playback to the MacBook's speakers instead of the robot (seen 2026-12-05).
+playback to the MacBook's speakers instead of the robot (seen 2026-12-05, in
+Mystery Night, where this file began).
 
 So, like Pollen's conversation app, we start the pipeline once, leave it
-running for the whole session, and stop it once at the end:
-  - recording = drain what's queued, then read the live mic stream
-  - playback  = push samples; `stop()` flushes the queue (barge-in)
+running for the whole session, and stop it once at the end. The app's thread
+plays; the listener thread reads the mic and, when someone talks over RMO,
+calls `stop()`, which empties the speaker within about 50 ms (the SDK's
+`clear_player()`; later playback still comes out of the robot, checked
+2026-12-06). After `stop()`, `play()` does nothing until `resume()`, so a
+sentence that was still being made can't start playing after the interruption.
 """
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import TYPE_CHECKING
 
@@ -27,6 +29,10 @@ from audio import resample
 if TYPE_CHECKING:
     from reachy_mini import ReachyMini
 
+# The room still carries RMO's voice for a moment after the last queued sample
+# (the pipeline's own delay, about 0.15 s, plus the room).
+ECHO_TAIL_S = 0.4
+
 
 class RobotAudio:
     def __init__(self, mini: "ReachyMini"):
@@ -36,7 +42,10 @@ class RobotAudio:
         if self.in_rate <= 0 or self.out_rate <= 0:
             raise RuntimeError("robot audio is not available")
         self._open = False
+        self._lock = threading.Lock()
         self._until = 0.0
+        self.stopped = False  # someone interrupted; set by stop(), cleared by resume()
+        self.stopped_at = 0.0
 
     # -- lifecycle -------------------------------------------------------
 
@@ -53,68 +62,48 @@ class RobotAudio:
             self.mini.media.stop_playing()  # stops the whole pipeline (mic too)
             self._open = False
 
-    def __enter__(self) -> "RobotAudio":
-        return self.open()
+    # -- speaker -----------------------------------------------------------
 
-    def __exit__(self, *exc) -> None:
-        self.close()
-
-    # -- speaker (implements speak.Speaker) --------------------------------
-
-    def play(self, audio: np.ndarray, sample_rate: int, wait: bool = True) -> float:
+    def play(self, audio: np.ndarray, sample_rate: int) -> tuple[float, float] | None:
+        """Queue audio behind what's already queued. Returns when it starts and
+        ends (time.monotonic()), or None if RMO has been interrupted."""
         data = resample(audio, sample_rate, self.out_rate)
-        self.mini.media.push_audio_sample(data)
-        duration = data.size / self.out_rate
-        self._until = max(self._until, time.monotonic()) + duration
-        if wait:
-            time.sleep(max(0.0, self._until - time.monotonic()) + 0.05)
-        return duration
+        with self._lock:
+            if self.stopped:
+                return None
+            self.mini.media.push_audio_sample(data)
+            start = max(self._until, time.monotonic())
+            self._until = start + data.size / self.out_rate
+            return start, self._until
 
     def stop(self) -> None:
-        """Drop queued playback without stopping the pipeline."""
-        audio = getattr(self.mini.media, "audio", None)
-        if audio is not None and hasattr(audio, "clear_player"):
-            audio.clear_player()
-        self._until = 0.0
+        """Someone interrupted: drop queued playback, and refuse more until resume()."""
+        with self._lock:
+            if self.stopped:
+                return
+            self.stopped, self.stopped_at = True, time.monotonic()
+            self.mini.media.audio.clear_player()
+            self._until = 0.0
+
+    def resume(self) -> None:
+        self.stopped = False
 
     @property
     def speaking(self) -> bool:
         return time.monotonic() < self._until
 
+    @property
+    def echoing(self) -> bool:
+        """RMO's voice is playing or still in the air."""
+        return time.monotonic() < self._until + ECHO_TAIL_S
+
     # -- mic --------------------------------------------------------------
 
-    def drain(self, max_s: float = 0.5) -> None:
-        """Discard mic audio queued so far (e.g. while the robot was talking).
-
-        The live mic never runs dry, so "read until empty" never ends. Queued
-        chunks come back instantly; once a read has to wait for the next live
-        chunk, we've caught up.
-        """
-        deadline = time.monotonic() + max_s
-        while time.monotonic() < deadline:
-            t = time.monotonic()
-            s = self.mini.media.get_audio_sample()
-            if s is None or s.size == 0 or time.monotonic() - t > 0.003:
-                return
-
-    def record(self, seconds: float, channel: int | None = None, drain_first: bool = True) -> np.ndarray:
-        """Read `seconds` of live mic audio. channel=None returns both
-        channels, shape (n, 2); an int returns that channel as mono."""
-        if drain_first:
-            self.drain()
-        chunks: list[np.ndarray] = []
-        t_end = time.monotonic() + seconds
-        while time.monotonic() < t_end:
-            s = self.mini.media.get_audio_sample()
-            if s is not None and s.size:
-                chunks.append(s)
-            else:
-                time.sleep(0.005)
-        if not chunks:
-            return np.zeros((0, 2) if channel is None else 0, dtype=np.float32)
-        audio = np.concatenate(chunks).astype(np.float32)
-        if audio.ndim == 1:
-            audio = audio[:, None]
-        if channel is None:
-            return audio
-        return audio[:, min(channel, audio.shape[1] - 1)]
+    def read(self) -> np.ndarray | None:
+        """The next chunk from the live mic, mono float32 at in_rate, or None
+        if there isn't one yet. (The chip's two channels are the same signal.)"""
+        chunk = self.mini.media.get_audio_sample()
+        if chunk is None or chunk.size == 0:
+            return None
+        chunk = np.asarray(chunk, dtype=np.float32)
+        return chunk.mean(axis=1) if chunk.ndim == 2 else chunk

@@ -6,6 +6,11 @@
             speaker while the next one is made; the first sentence plays while
             it is still being made
 
+The listener (listen.py) runs on its own thread the whole time. When someone
+talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
+drops the rest of the reply, and keeps only the words that were heard in
+Claude's history. What the person said arrives as the next turn.
+
 Every turn logs its time to first word: from the moment the person stopped
 talking to the moment RMO's first sentence starts playing, split into the
 end-of-turn wait, speech-to-text, Claude and the voice.
@@ -44,7 +49,10 @@ GREETINGS = [
     "Ding, Armo is awake. Hello, my friends!",
 ]
 TROUBLE = "Oh no. Armo's thinking cable is all tangled. Can you say that again?"
-AFTER_SPEAKING_S = 0.25  # let the room's echo of RMO's voice die down before listening
+# The speaker is about this far behind the queue (the pipeline's own delay), so
+# an interruption cut RMO off this much earlier than the clock says.
+OUTPUT_LAG_S = 0.2
+WORDS_PER_S = 2.7  # RMO's speaking rate, for a sentence cut off before all of it was made
 
 
 class RMOChat(ReachyMiniApp):
@@ -63,13 +71,15 @@ class RMOChat(ReachyMiniApp):
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
         mic = RobotAudio(reachy_mini).open()
         motion = Motion(reachy_mini).start()
+        voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
+        listener.start(mic, stop_event)
         try:
-            self._say(mic, motion, voice.line(random.choice(GREETINGS)))
+            self._say(mic, motion, voice, random.choice(GREETINGS))
             brain.spoke_at = time.monotonic()
             while not stop_event.is_set():
                 motion.set(LISTENING)
                 log.info("listening")
-                turn = listener.next_turn(mic, stop_event)
+                turn = listener.next_turn(stop_event)
                 if turn is None:
                     break
                 heard_at = time.monotonic()
@@ -80,90 +90,122 @@ class RMOChat(ReachyMiniApp):
                     log.info("heard %.1fs of speech but no words", turn.voiced_s)
                     continue
                 log.info("heard: %s", text)
-                self._respond(mic, motion, voice, brain, text, turn.speech_end, heard_at, stt_s)
+                self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s)
         finally:
             motion.stop()
             mic.close()
 
-    def _respond(self, mic, motion, voice, brain, text, speech_end, heard_at, stt_s) -> None:
+    def _respond(self, mic, motion, voice, brain, text, turn, heard_at, stt_s) -> None:
+        mic.resume()
+        speech_end = turn.speech_end
         timing: dict = {}
         chosen: set[str] = set()  # the accent's R-word picks, kept across the reply
         gap = np.zeros(int(SAMPLE_RATE * SENTENCE_GAP_S), dtype=np.float32)
-        first = True
+        played: list[tuple[str, float, float]] = []  # each sentence, and when it starts and ends
         answer_logged = False
+        claude_start = time.monotonic()
+        reply = brain.reply(text, timing, interrupting=turn.interrupted)
         try:
-            claude_start = time.monotonic()
-            for sentence in brain.reply(text, timing):
+            for sentence in reply:
+                if mic.stopped:
+                    break
                 got_sentence = time.monotonic()
-                if first:
-                    # The first sentence plays while it's being made: it's what
-                    # everyone is waiting for. The rest are made whole while the
-                    # previous one plays.
-                    for chunk in voice.stream(sentence, chosen):
-                        if first:
-                            now = time.monotonic()
-                            motion.set(SPEAKING)
-                            # On a search turn the first line is said as the
-                            # search starts, before Claude has written anything.
-                            lead = (f"first token {timing['first_token']:.2f}" if "first_token" in timing
-                                    else f"search started {timing['search']:.2f}" if "search" in timing
-                                    else "no text")
-                            log.info(
-                                "time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
-                                " + Claude %.2f (%s) + voice %.2f",
-                                now - speech_end, heard_at - speech_end, stt_s,
-                                got_sentence - claude_start, lead, now - got_sentence,
-                            )
-                            first = False
-                        mic.play(chunk, SAMPLE_RATE, wait=False)
-                elif "answer" in timing and not answer_logged:
-                    # The first sentence after a search: everyone is waiting
-                    # again (the announcement finished during the search), so it
-                    # streams like the first one.
-                    mic.play(gap, SAMPLE_RATE, wait=False)
-                    for chunk in voice.stream(sentence, chosen):
-                        if not answer_logged:
-                            now = time.monotonic()
-                            log.info("time to answer %.2fs after a search: Claude %.2f (search started %.2f)"
-                                     " + voice %.2f", now - speech_end, got_sentence - claude_start,
-                                     timing["search"], now - got_sentence)
-                            answer_logged = True
-                        mic.play(chunk, SAMPLE_RATE, wait=False)
-                else:
-                    audio = voice.sentence(sentence, chosen)
-                    if audio.size == 0:
-                        continue
-                    mic.play(gap, SAMPLE_RATE, wait=False)
-                    mic.play(audio, SAMPLE_RATE, wait=False)
+                # The first sentence plays while it's being made: it's what
+                # everyone is waiting for. So does the first one after a search
+                # (the announcement finished during the search). The rest are
+                # made whole while the previous one plays.
+                first = not played
+                answer = "answer" in timing and not answer_logged
+                if not first:
+                    mic.play(gap, SAMPLE_RATE)
+                span = self._speak(mic, motion, voice, sentence, chosen, stream=first or answer)
+                if span is not None:
+                    played.append((sentence, *span))
+                if mic.stopped:
+                    break
+                if span is None:
+                    continue
                 log.info("said: %s", sentence)
+                if first:
+                    # On a search turn the first line is said as the search
+                    # starts, before Claude has written anything.
+                    lead = (f"first token {timing['first_token']:.2f}" if "first_token" in timing
+                            else f"search started {timing['search']:.2f}" if "search" in timing
+                            else "no text")
+                    log.info("time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
+                             " + Claude %.2f (%s) + voice %.2f",
+                             span[0] - speech_end, heard_at - speech_end, stt_s,
+                             got_sentence - claude_start, lead, span[0] - got_sentence)
+                elif answer:
+                    log.info("time to answer %.2fs after a search: Claude %.2f (search started %.2f) + voice %.2f",
+                             span[0] - speech_end, got_sentence - claude_start, timing["search"],
+                             span[0] - got_sentence)
+                    answer_logged = True
         except anthropic.APIError as e:
             log.error("Claude call failed: %s", e)
-            self._say(mic, motion, voice.line(TROUBLE))
-            brain.spoke_at = time.monotonic()
-            return
-        if first:
-            # Nothing played (usually Claude stayed quiet: not for RMO), so
-            # whatever the mic heard meanwhile is kept: it may be the next turn.
+            if not mic.stopped:  # never talk over the person who just interrupted
+                self._say(mic, motion, voice, TROUBLE)
+                brain.spoke_at = time.monotonic()
+                return
+        finally:
+            reply.close()  # ends Claude's stream if RMO was interrupted
+        if not played and not mic.stopped:
+            # Nothing played (usually Claude stayed quiet: not for RMO).
             log.info("stayed quiet (%s): decided in %.2fs",
                      "not for RMO" if timing.get("quiet") else "nothing to say", time.monotonic() - heard_at)
             return
-        self._finish_speaking(mic)
+        while mic.speaking:
+            time.sleep(0.05)
+        if mic.stopped:
+            heard = heard_before(played, mic.stopped_at - OUTPUT_LAG_S)
+            brain.cut_short(heard)
+            log.info("interrupted; got as far as: %s", heard or "(nothing)")
         brain.spoke_at = time.monotonic()
 
-    def _say(self, mic: RobotAudio, motion: Motion, audio: np.ndarray) -> None:
-        motion.set(SPEAKING)
-        mic.play(audio, SAMPLE_RATE, wait=False)
-        self._finish_speaking(mic)
+    @staticmethod
+    def _speak(mic, motion, voice, sentence, chosen, stream: bool) -> tuple[float, float] | None:
+        """Voice a sentence and queue it on the speaker. Returns when it starts
+        and ends, or None if none of it was queued (RMO had been interrupted)."""
+        chunks = voice.stream(sentence, chosen) if stream else [voice.sentence(sentence, chosen)]
+        start = end = None
+        for chunk in chunks:
+            if chunk.size == 0:
+                continue
+            span = mic.play(chunk, SAMPLE_RATE)
+            if span is None:
+                break
+            if start is None:
+                start = span[0]
+                motion.set(SPEAKING)
+            end = span[1]
+        return None if start is None else (start, end)
 
     @staticmethod
-    def _finish_speaking(mic: RobotAudio) -> None:
-        """Wait out the queued speech, throwing away what the mic hears meanwhile
-        (RMO's own voice), so the next turn starts clean."""
+    def _say(mic: RobotAudio, motion: Motion, voice: RMOVoice, line: str) -> None:
+        """Say a fixed line and wait for it to finish (or be interrupted)."""
+        mic.resume()
+        audio = voice.line(line)
+        motion.set(SPEAKING)
+        mic.play(audio, SAMPLE_RATE)
         while mic.speaking:
-            mic.drain(0.05)
             time.sleep(0.05)
-        time.sleep(AFTER_SPEAKING_S)
-        mic.drain(2.0)
+
+
+def heard_before(played: list[tuple[str, float, float]], cut: float) -> str:
+    """The words of a reply that had played by `cut`: whole sentences, plus the
+    same share of the interrupted one's words as of its time."""
+    words: list[str] = []
+    for i, (sentence, start, end) in enumerate(played):
+        w = sentence.split()
+        if i == len(played) - 1:
+            # The last one may have been cut off while it was still being made,
+            # with only its first chunks queued: don't take those for all of it.
+            end = max(end, start + len(w) / WORDS_PER_S)
+        if end <= cut:
+            words += w
+        elif start < cut:
+            words += w[: int(len(w) * (cut - start) / (end - start))]
+    return " ".join(words)
 
 
 def wake_up_if_sleeping(mini: ReachyMini) -> None:
