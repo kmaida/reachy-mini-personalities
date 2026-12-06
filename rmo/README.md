@@ -31,9 +31,24 @@ Leave off `--robot` to play on the Mac.
 Each turn:
 
 1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO doesn't listen while it's talking, so wait for it to finish.
-2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; no tools yet). It keeps the last 12 exchanges and gets the current time with each message.
+2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; no tools yet). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message.
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
 4. **Move.** The head tilts while RMO thinks, and nods and sways its antennas while it talks.
+
+### When RMO stays quiet
+
+There's no wake word: RMO hears everything said near it, including people talking to each other. Claude decides, each turn, whether a message is meant for RMO. When it clearly isn't (people talking to each other, someone on the phone, a TV, background chatter), Claude writes only `[quiet]`, and RMO says nothing and goes back to listening. The rules are in `APP_SECTION` in `rmo_chat/brain.py`:
+
+- Anything with RMO's name is for RMO. Whisper writes the name as "Armo", sometimes "Arno".
+- A question or remark that names no one else is usually for RMO, above all right after RMO spoke. Each message tells Claude how long ago RMO last spoke, so follow-ups like "And what about Germany?" get answered without the name.
+- When unsure, RMO answers: missing a real question is worse than answering one that wasn't for it.
+- Quiet turns stay in the history, so RMO can answer "What did she just say?" about something it overheard.
+
+A quiet turn doesn't delay normal ones: only a reply that starts with `[` is held back while Claude finishes the marker. It logs `stayed quiet (not for RMO)`. Nothing plays on a quiet turn, so speech the mic heard while Claude decided is kept for the next turn.
+
+Tested on 2026-12-06 with the Mac's `say` voices playing two family members through the speaker, near the robot: RMO stayed quiet for all six lines of people talking to each other (groceries, telling a child to stop running) and answered all four questions meant for it, including a follow-up without its name and a question about what it had overheard. A text-only run of the same kind of scenes, plus a phone call, got 44 of 44 right. Claude takes about 1.5 seconds to decide to stay quiet. Time to first word on answered turns was 2.9 to 3.3 seconds, as before, except 4.1 seconds for the question about what it had overheard (Claude took 2.3 seconds to its first token there).
+
+The robot's direction-of-arrival estimate (`get_DoA()`) isn't used: it says where a voice comes from, not who it's talking to.
 
 ### Time to first word
 

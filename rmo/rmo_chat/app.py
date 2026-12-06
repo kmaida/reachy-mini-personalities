@@ -65,6 +65,7 @@ class RMOChat(ReachyMiniApp):
         motion = Motion(reachy_mini).start()
         try:
             self._say(mic, motion, voice.line(random.choice(GREETINGS)))
+            brain.spoke_at = time.monotonic()
             while not stop_event.is_set():
                 motion.set(LISTENING)
                 log.info("listening")
@@ -120,7 +121,13 @@ class RMOChat(ReachyMiniApp):
         except anthropic.APIError as e:
             log.error("Claude call failed: %s", e)
             self._say(mic, motion, voice.line(TROUBLE))
+        if timing.get("quiet"):
+            # Not meant for RMO. Nothing played, so whatever the mic heard while
+            # Claude decided is kept: it may be the start of the next turn.
+            log.info("stayed quiet (not for RMO): decided in %.2fs", time.monotonic() - heard_at)
+            return
         self._finish_speaking(mic)
+        brain.spoke_at = time.monotonic()
 
     def _say(self, mic: RobotAudio, motion: Motion, audio: np.ndarray) -> None:
         motion.set(SPEAKING)
