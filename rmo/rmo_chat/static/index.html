@@ -39,10 +39,13 @@
   button:disabled { opacity: 0.5; cursor: default; }
   #status { margin: 0 0 16px; min-height: 1.4em; color: var(--muted); }
   #status.warn { color: var(--warn); }
+  #back { border: none; background: none; padding: 4px 0; margin: 0 0 14px; color: var(--accent); }
+  #back:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <main>
+  <button id="back" title="Esc">← Back to the Control app</button>
   <h1>RMO</h1>
   <p class="lede">How RMO thinks, sounds and behaves. Saving restarts RMO, which takes about fifteen seconds.</p>
   <p id="status" role="status">Loading…</p>
@@ -139,6 +142,19 @@ async function run(action) {
   catch (e) { status(`Something went wrong: ${e.message}`, true); }
   finally { document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
+
+// The Control app shows this page in place of its own screen, with no way back
+// of its own. Going back in history returns to it; if the page has a window of
+// its own instead (no history), close that.
+function backToControlApp() {
+  if (history.length > 1) history.back();
+  else window.close();
+}
+$("back").addEventListener("click", backToControlApp);
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.matches("textarea, input, select");
+  if ((e.key === "Escape" && !typing) || (e.metaKey && e.key === "[")) { e.preventDefault(); backToControlApp(); }
+});
 
 $("robot_fx").addEventListener("input", (e) => ($("robot_fx_out").value = Number(e.target.value).toFixed(2)));
 $("defaults").addEventListener("click", () => show(defaults));
