@@ -65,14 +65,13 @@ class Turn:
 
 
 class Listener:
-    def __init__(self, whisper_model: str = WHISPER_MODEL):
+    def __init__(self) -> None:
         import torch
         from silero_vad import load_silero_vad
 
         torch.set_num_threads(1)
         self._torch = torch
         self.vad = load_silero_vad()
-        self.whisper_model = whisper_model
         self._turns: queue.Queue[Turn | None] = queue.Queue()
 
     def warm_up(self) -> None:
@@ -159,7 +158,7 @@ class Listener:
 
         out = mlx_whisper.transcribe(
             audio,
-            path_or_hf_repo=self.whisper_model,
+            path_or_hf_repo=WHISPER_MODEL,
             language="en",
             condition_on_previous_text=False,
         )

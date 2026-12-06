@@ -41,7 +41,6 @@ class RobotAudio:
         self.out_rate = mini.media.get_output_audio_samplerate()
         if self.in_rate <= 0 or self.out_rate <= 0:
             raise RuntimeError("robot audio is not available")
-        self._open = False
         self._lock = threading.Lock()
         self._until = 0.0
         self.stopped = False  # someone interrupted; set by stop(), cleared by resume()
@@ -50,17 +49,13 @@ class RobotAudio:
     # -- lifecycle -------------------------------------------------------
 
     def open(self) -> "RobotAudio":
-        if not self._open:
-            self.mini.media.start_recording()
-            self.mini.media.start_playing()
-            self._open = True
-            time.sleep(0.3)  # let the pipeline settle before the first push
+        self.mini.media.start_recording()
+        self.mini.media.start_playing()
+        time.sleep(0.3)  # let the pipeline settle before the first push
         return self
 
     def close(self) -> None:
-        if self._open:
-            self.mini.media.stop_playing()  # stops the whole pipeline (mic too)
-            self._open = False
+        self.mini.media.stop_playing()  # stops the whole pipeline (mic too)
 
     # -- speaker -----------------------------------------------------------
 

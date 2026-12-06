@@ -49,10 +49,6 @@ GREETINGS = [
     "Ding, Armo is awake. Hello, my friends!",
 ]
 TROUBLE = "Oh no. Armo's thinking cable is all tangled. Can you say that again?"
-# The speaker is about this far behind the queue (the pipeline's own delay), so
-# an interruption cut RMO off this much earlier than the clock says.
-OUTPUT_LAG_S = 0.2
-WORDS_PER_S = 2.7  # RMO's speaking rate, for a sentence cut off before all of it was made
 
 
 class RMOChat(ReachyMiniApp):
@@ -157,7 +153,7 @@ class RMOChat(ReachyMiniApp):
         while mic.speaking:
             time.sleep(0.05)
         if mic.stopped:
-            heard = heard_before(played, mic.stopped_at - OUTPUT_LAG_S)
+            heard = heard_before(played, mic.stopped_at)
             brain.cut_short(heard)
             log.info("interrupted; got as far as: %s", heard or "(nothing)")
         brain.spoke_at = time.monotonic()
@@ -192,15 +188,11 @@ class RMOChat(ReachyMiniApp):
 
 
 def heard_before(played: list[tuple[str, float, float]], cut: float) -> str:
-    """The words of a reply that had played by `cut`: whole sentences, plus the
-    same share of the interrupted one's words as of its time."""
+    """Roughly the words of a reply that had played by `cut`: whole sentences,
+    plus the same share of the interrupted one's words as of its time."""
     words: list[str] = []
-    for i, (sentence, start, end) in enumerate(played):
+    for sentence, start, end in played:
         w = sentence.split()
-        if i == len(played) - 1:
-            # The last one may have been cut off while it was still being made,
-            # with only its first chunks queued: don't take those for all of it.
-            end = max(end, start + len(w) / WORDS_PER_S)
         if end <= cut:
             words += w
         elif start < cut:
