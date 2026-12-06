@@ -81,8 +81,10 @@ class Window(unittest.TestCase):
     def test_window_counts_from_when_the_person_started(self):
         gate = Gate()
         gate.spoke(100.0)
-        # A long question begun at 19 s is still a follow-up, though it ends at 27 s.
-        self.assertEqual(gate.passes("And what about the rest of the week, do you know?", started=119.0), "follow-up")
+        # A long question begun a second before the window closes is still a
+        # follow-up, though it ends well after.
+        self.assertEqual(gate.passes("And what about the rest of the week, do you know?", started=100.0 + FOLLOW_UP_S - 1),
+                         "follow-up")
 
     def test_quiet_closes_the_window(self):
         gate = Gate()

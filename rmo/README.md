@@ -40,10 +40,10 @@ Each turn:
 RMO sits on the family table with its mic always on, and most of what it hears isn't for it. Until 2026-12-06 the text of every line went to Claude, which decided whether to answer. Now a gate on the Mac (`rmo_chat/gate.py`) decides first, and a line goes to Claude only if:
 
 - **it has RMO's name in it**, anywhere in the line;
-- **it's a follow-up**: the person started speaking within 20 seconds after RMO finished, so "And what about Germany?" needs no name; or
+- **it's a follow-up**: the person started speaking within 10 seconds after RMO finished, so "And what about Germany?" needs no name; or
 - **it was spoken over RMO** while it talked.
 
-Anything else is dropped where it was heard: not sent, not kept in the history, and its words not written to the log (the log says only `heard 9 words without RMO's name: not sent`). Saying just "Armo?" gets an antenna flick and opens the 20 seconds without a reply.
+Anything else is dropped where it was heard: not sent, not kept in the history, and its words not written to the log (the log says only `heard 9 words without RMO's name: not sent`). Saying just "Armo?" gets an antenna flick and opens the 10 seconds without a reply.
 
 **The name.** Speech-to-text spells it many ways, so the gate accepts every spelling seen so far: Armo, Arno, Arlo, Arvo, Amo, Ammo, Ormo, Armour, Armand, Arnold, Harlow, Remo, Elmo. "Reachy" and "Reachy Mini" work too. Whisper is given the names as a hint (`NAME_HINT` in `listen.py`). Tested on 2026-12-06 with 16 Mac voices saying 8 sentences per name (128 clips each): Whisper wrote "Armo" exactly in 121 clips with the hint and 91 without, and in 103 against 53 with noise added 10 dB under the voice. "Reachy" was written in 90 clips with the hint and none without, so it's a fallback. Ten sentences with similar sounds ("reach the top shelf", "everything is peachy", "are more people coming") never produced a name in 640 tries. The hint doesn't slow speech-to-text (0.17 seconds a clip either way).
 
@@ -62,6 +62,8 @@ Limits:
 - **The hint can invent the name.** In the 16-voice test, about 9 of 384 clean clips came back with a name nobody said. Such a line goes to Claude, which usually stays quiet.
 - **RMO no longer overhears.** It can't answer "What did she just say?" about a line that never reached it.
 - **Family voices at the robot's mic are untested**; all of the numbers above are Mac voices, some of which mispronounce "Reachy".
+
+The window was 20 seconds at first. That was long enough for the table to move on, and RMO answered lines that weren't for it, so it's 10 now (`FOLLOW_UP_S` in `gate.py`). A later follow-up just needs the name.
 
 Before the gate, Claude's own judgment was tested on its own (2026-12-06): with two Mac voices as family members near the robot, RMO stayed quiet for all six lines of people talking to each other and answered all four questions meant for it; a text-only run of the same kind of scenes got 75 of 75 lines right over three rounds. Claude takes about 1.5 seconds to decide to stay quiet.
 

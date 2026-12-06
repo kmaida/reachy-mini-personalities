@@ -27,7 +27,9 @@ from __future__ import annotations
 
 import re
 
-FOLLOW_UP_S = 20.0
+# 20 was tried first (2026-12-06): long enough that the table had moved on and RMO
+# answered lines that weren't for it. A later follow-up just needs the name.
+FOLLOW_UP_S = 10.0
 
 NAMES = ["armo", "arno", "arlo", "arvo", "amo", "ammo", "ormo", "armour", "armor", "armand", "arnold",
          "harlow", "remo", "elmo", "reachy mini", "reachy"]
