@@ -51,6 +51,8 @@ Anything else is dropped where it was heard: not sent, not kept in the history, 
 
 Checked in text on 2026-12-06: seven scenes, each a named question, then real follow-ups without the name ("And what about Italy?", "Tell me another one!", "Do it again!") mixed with table talk ("Can you pass the salt?", "Did you finish your homework?", "Anyway, what time are we leaving tomorrow?", "Go ask Armo to do it again later"). Over two rounds Claude answered or stayed quiet correctly on 54 of 54 lines.
 
+Tried on the robot with a Mac voice the same day: "Not you." after an answer was caught, and the next line without the name was dropped unsent; "Tell me another one." after a joke was answered. One weak spot: a line without the name that speech-to-text garbles into something said to "you" ("Can you pass the salt?" heard as "Can you cast the saw?") sometimes still gets "Can you say it again?". Claude is told to stay quiet on garbled lines without its name, and in a text check of such lines it got 24 of 27 right.
+
 **"Armo, not you."** When RMO answers something that wasn't for it, say so: "Armo, not you", "I wasn't talking to you", "that was not for you", or just "never mind". RMO stops, says nothing, makes a small oops move, and the follow-up window closes. It works without the name right after RMO spoke or while it's talking, so "not you" said over it is enough. The phrase is caught on the Mac (`not_you` in `gate.py`) and nothing is sent; Claude sees a note with the next message, and is told not to return to that subject unless asked by name.
 
 Limits:
