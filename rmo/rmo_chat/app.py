@@ -10,6 +10,9 @@
     move    the body follows along by itself (motion.py); a sentence that
             starts with a tag such as [laugh] also gets that move (moves.py),
             started as the sentence starts playing
+    notes   a reply that ends with [remember: ...] or [forget: ...] changes
+            what RMO knows about the family from one conversation to the next
+            (memory.py); the tags are never spoken
 
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
@@ -44,6 +47,7 @@ from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 from .brain import Brain
 from .gate import Gate, nap_command, not_you, only_name
 from .listen import Listener
+from .memory import Notes
 from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion
 from .moves import Moves
 from .robot_audio import RobotAudio
@@ -77,9 +81,9 @@ class RMOChat(ReachyMiniApp):
         listener = Listener()
         listener.warm_up()
         moves = Moves()
-        brain = Brain(tags=moves.tags)
-        log.info("ready in %.1fs (model %s, effort %s, %d moves)",
-                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags))
+        brain = Brain(tags=moves.tags, notes=Notes())
+        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes)",
+                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(brain.notes_at_start))
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).

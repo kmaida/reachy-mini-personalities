@@ -12,3 +12,6 @@ candidates/
 # Conversation app logs
 logs/
 *.egg-info/
+
+# What RMO remembers about the family
+memory/

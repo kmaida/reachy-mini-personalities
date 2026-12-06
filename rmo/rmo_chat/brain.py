@@ -21,6 +21,14 @@ A reply can also ask for a move: a tag such as [laugh] at the start of a
 sentence (the tags are in moves.py). Each line handed to the voice carries the
 tag of its sentence, and the app plays that move as the line starts.
 
+RMO's notes about the family (memory.py) work the same way, with no extra
+request: the notes are part of the system prompt, and Claude ends a reply with
+[remember: ...] or [forget: ...] to change them. Those tags are never spoken.
+They take effect when the reply ends, and only if RMO said something: a quiet
+turn stores nothing. The system prompt holds the notes as they were when RMO
+started, so its cached copy stays valid for the whole session; what changed
+since goes in the short system message after each user turn, beside the time.
+
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
 client picks either up. In the environment or personalities/.env:
     RMO_MODEL, RMO_EFFORT   override the model and effort
@@ -44,6 +52,7 @@ from typing import NamedTuple
 
 import anthropic
 
+from . import memory
 from .moves import TAGS, describe
 
 log = logging.getLogger("rmo.brain")
@@ -82,10 +91,10 @@ APP_SECTION = """
 - Never read out links, web addresses, or the names of websites, papers or weather services: say "the forecast" or "the news", not "AccuWeather" or "the BBC". Don't talk about search results or pages either; just give the answer. Name a source only if someone asks where it came from.
 - {weather}
 - You can take a nap. When someone tells you by name to go to sleep or take a nap, or says good night to you, you say good night and sleep: you hear and do nothing until someone says "Armo, wake up". That happens by itself, so those messages never reach you; if someone asks how to make you sleep or wake up, tell them.
-- Right now you can't use the camera or remember things between conversations. If someone asks for one of those, say so simply. You do know the current time and date: they arrive with each message.
+- {cannot} You do know the current time and date: they arrive with each message.
 - People can interrupt you. When someone talks over you, you stop, and their message says so. Answer what they said; don't pick up where you left off unless they ask.
 - Speech-to-text can mishear. If a message with your name in it looks garbled or cut off, ask them to say it again. A garbled message without your name is not for you: [quiet].
-{moving}
+{moving}{remembering}
 ## WHEN TO STAY QUIET
 - Your microphone is always on, but only some of what it hears reaches you: what someone says with your name in it, what's said in the ten seconds after you speak, and what's said over you while you talk. So some of what reaches you still isn't meant for you: people carrying on with each other after you answered, or mentioning you to someone else. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Arlo", "Arvo", "Armand", "Arnold", "Remo" or "Elmo". You also answer to "Reachy" and "Reachy Mini".
 - If a message isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
@@ -106,6 +115,30 @@ MOVING = """
 """
 NO_MOVING = """- Right now you can't move on command either.
 """
+CANNOT = "Right now you can't use the camera. If someone asks for that, say so simply."
+CANNOT_NO_MEMORY = ("Right now you can't use the camera or remember things between conversations."
+                    " If someone asks for one of those, say so simply.")
+REMEMBERING = """
+## WHAT YOU REMEMBER
+- You keep a few notes about this family from one conversation to the next. They are at the end, under YOUR NOTES. They are all you have from earlier conversations: you don't remember the conversations themselves.
+- To save a note, write [remember: ...] at the very end of your reply, after your last sentence: "Okay, Armo will keep that safe! [remember: Sam's birthday is May the third]" The tag is never spoken.
+- Save a note when someone asks you to remember something, and when someone talking to you tells you a plain, lasting fact about the family: a name, who is who, an age, a birthday, a favorite, a pet, a hobby, something they love or can't stand. Not chit-chat, what someone is doing today, moods, the weather, things you looked up, or anything you said yourself. Most replies save nothing.
+- Never save these unless someone asks you to remember exactly that: health, money, passwords or codes, addresses, phone numbers, trouble at school or work, arguments, or anything said about a person that they might not like kept.
+- Save only what was said to you. Never save anything from a message you stayed quiet for.
+- You can't tell voices apart, so you don't know who is speaking unless they say. Write every note as a whole fact with names: "Sam's favorite color is green", never "you like green" or "her favorite color is green". If someone says "my" or "I" and you can't tell who they are, ask their name first, and save the note once you know.
+- One fact per note, in one short sentence of under a hundred characters. Write dates as real dates ("December 12, 2026"), never "next week".
+- Don't save what is already in your notes. When a fact changes, forget the old note and save the new one in the same reply.
+- To forget a note, write [forget: ...] at the end of your reply, with the note copied exactly as it's written: "[forget: Sam's favorite color is green]". Do it when someone asks you to forget something ("forget that", "forget what I said about the party"). When someone asks you to forget everything, write [forget: everything]. If what they want forgotten isn't in your notes there is nothing to remove: just promise not to bring it up.
+- When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
+- You have room for {max_notes} notes. When they are full, the message says so: to save something new, forget the note that matters least in the same reply.
+- Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
+- Each message tells you if your notes have changed since this conversation started.
+"""
+YOUR_NOTES = """
+## YOUR NOTES
+{notes}
+"""
+NO_NOTES = "You have no notes yet."
 WEATHER_HOME = "You live in {home}. When someone asks about the weather without saying where, they mean there."
 WEATHER_ASK = "When someone asks about the weather without saying where, ask which city."
 
@@ -124,20 +157,32 @@ _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", re.I)
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
+_MEMO = re.compile(r"\[\s*(remember|forget)\s*:\s*([^\[\]]*)\]", re.I)  # [remember: Sam's birthday is in May]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
 # such lines up to three times before RMO's first word.
 MIN_WORDS = 3
 
 
-def system_prompt(tags: list[str]) -> str:
-    """`tags` are the moves this robot can make now (none: it can't move on command)."""
+def system_prompt(tags: list[str], notes: list[str] | None = None, max_notes: int = memory.MAX_NOTES) -> str:
+    """`tags` are the moves this robot can make now (none: it can't move on
+    command). `notes` are what RMO remembers as it starts (None: it has no
+    memory); they go last, so everything before them is the same every time."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
-    weather = WEATHER_HOME.format(home=home) if CITY else WEATHER_ASK
-    moving = MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING
-    return body.strip() + APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
+    parts = {
+        "{weather}": WEATHER_HOME.format(home=home) if CITY else WEATHER_ASK,
+        "{moving}": MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING,
+        "{cannot}": CANNOT_NO_MEMORY if notes is None else CANNOT,
+        "{remembering}": "" if notes is None else REMEMBERING.replace("{max_notes}", str(max_notes)),
+    }
+    section = APP_SECTION
+    for mark, part in parts.items():
+        section = section.replace(mark, part)
+    if notes is not None:
+        section += YOUR_NOTES.replace("{notes}", "\n".join(f"- {n}" for n in notes) or NO_NOTES)
+    return body.strip() + section
 
 
 def speakable(text: str) -> str:
@@ -205,13 +250,16 @@ class _Lines:
     """Streamed text in, lines for the voice out: a sentence at a time, short
     ones joined onto the next, each with the move its tag asked for. Holds back
     a reply that starts like the quiet marker until it's clear whether it is
-    one."""
+    one. [remember: ...] and [forget: ...] are taken out and listed in `memos`;
+    text after a "[" waits for its "]", so a tag is never cut in two at a full
+    stop inside it and read out."""
 
     def __init__(self, tags: frozenset[str] = frozenset(TAGS)) -> None:
         self.tags = tags
         self.buf = ""
         self.held = ""
         self.move: str | None = None  # the tag waiting for its line
+        self.memos: list[tuple[str, str]] = []  # ("remember" or "forget", the note), as written
         self.decided = False
         self.quiet = False
 
@@ -229,14 +277,19 @@ class _Lines:
             if QUIET_MARKER.startswith(head):  # could still be the marker
                 return []
             self.decided = True
+        self._take_memos()
+        # A "[" still waiting for its "]" keeps what follows it back.
+        cut = self.buf.rfind("[")
+        ready, waiting = (self.buf[:cut], self.buf[cut:]) if cut >= 0 and "]" not in self.buf[cut:] else (self.buf, "")
         out = []
-        while m := _SENTENCE_END.match(self.buf):
-            self.buf = self.buf[m.end():]
+        while m := _SENTENCE_END.match(ready):
+            ready = ready[m.end():]
             text = self._take(m.group(1))
             if len(text.split()) < MIN_WORDS:
                 self.held = text
                 continue
             out.append(self._line(text))
+        self.buf = ready + waiting
         return out
 
     def flush(self) -> list[Line]:
@@ -246,8 +299,16 @@ class _Lines:
             self.quiet = True  # cut off partway through the marker ("[qui")
         if self.quiet:
             return []
-        text, self.buf = self._take(self.buf), ""
+        self._take_memos()
+        # A tag that never closed (the reply was cut off) is not read out.
+        text, self.buf = self._take(re.sub(r"\[[^\]]*$", "", self.buf)), ""
         return [self._line(text)] if text or self.move else []
+
+    def _take_memos(self) -> None:
+        for kind, note in _MEMO.findall(self.buf):
+            if note.strip():
+                self.memos.append((kind.lower(), memory.tidy(note)))
+        self.buf = _MEMO.sub(" ", self.buf)
 
     def _take(self, raw: str) -> str:
         """A piece of the reply as the voice should read it, joined to any
@@ -264,13 +325,20 @@ class _Lines:
 
 
 class Brain:
-    def __init__(self, model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None):
-        """`tags` are the moves the robot can make (see moves.py); none by default."""
+    def __init__(self, model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
+                 notes: memory.Notes | None = None):
+        """`tags` are the moves the robot can make (see moves.py); none by
+        default. `notes` is where RMO keeps what it remembers (see memory.py);
+        without it, RMO remembers nothing between conversations."""
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
-        self.system = system_prompt(list(tags or ()))
+        self.notes = notes
+        # The notes as RMO starts: the system prompt keeps these all session.
+        self.notes_at_start = self._notes() if notes else None
+        self.just_saved: list[str] = []  # notes the last reply added
+        self.system = system_prompt(list(tags or ()), self.notes_at_start, notes.max_notes if notes else 0)
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
@@ -288,7 +356,55 @@ class Brain:
                      " its first words may be missing, and it may not be for you.")
         if not named:
             last += " This message came without your name."
-        return f"Current local time: {now}. {last}"
+        return f"Current local time: {now}. {last}{self._notes_changed()}"
+
+    def _notes(self) -> list[str]:
+        try:
+            return self.notes.load()
+        except (OSError, UnicodeError) as e:
+            log.error("couldn't read the notes: %s", e)
+            return []
+
+    def _notes_changed(self) -> str:
+        """How the notes differ now from the ones in the system prompt: what
+        Claude saved or forgot this session, and edits made to the file."""
+        if self.notes is None:
+            return ""
+        now, start = self._notes(), self.notes_at_start
+        added = [n for n in now if n not in start]
+        gone = [n for n in start if n not in now]
+        out = ""
+        if added:
+            out += " Notes added since this conversation started: " + " ".join(f'"{n}"' for n in added) + "."
+        if gone:
+            out += " Notes no longer kept (forget these): " + " ".join(f'"{n}"' for n in gone) + "."
+        if len(now) >= self.notes.max_notes:
+            out += f" Your notes are full ({len(now)}): to save a new one, forget one in the same reply."
+        return out
+
+    def _keep(self, memos: list[tuple[str, str]]) -> list[str]:
+        """Do what a reply's memory tags asked: forgets first, so a reply can
+        make room for the note it saves. Returns the tags that changed
+        something, as written, for the history."""
+        done: list[str] = []
+        self.just_saved = []
+        try:
+            for kind, text in sorted(memos, key=lambda memo: memo[0] != "forget"):
+                if kind == "forget":
+                    gone = self.notes.forget(text)
+                    # The words of a forgotten note stay out of the log.
+                    log.info("forgot %d note%s", len(gone), "" if len(gone) == 1 else "s")
+                    if gone:
+                        done.append(f"[forget: {text}]")
+                elif (result := self.notes.add(text)) == memory.SAVED:
+                    log.info("remembered: %s", text)
+                    self.just_saved.append(text)
+                    done.append(f"[remember: {text}]")
+                else:
+                    log.info("note not saved (%s)", result)
+        except (OSError, UnicodeError) as e:
+            log.error("couldn't change the notes: %s", e)
+        return done
 
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False,
               named: bool = True) -> Iterator[Line]:
@@ -355,7 +471,11 @@ class Brain:
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
-            self._remember(user_text, QUIET_MARKER if quiet else " ".join(line.written() for line in said))
+            # Notes change only on a turn where RMO spoke: nothing is stored
+            # from a line it stayed quiet for.
+            spoke = self.notes is not None and any(line.text for line in said)
+            kept = self._keep(lines.memos) if spoke else []
+            self._add_turn(user_text, QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 
     @staticmethod
     def _log(final, quiet: bool) -> None:
@@ -369,14 +489,24 @@ class Brain:
 
     def told_not_you(self, user_text: str) -> None:
         """Someone said RMO's last answer wasn't for it. Nothing is sent now;
-        Claude sees this with the next message."""
-        self._remember(f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
+        Claude sees this with the next message. A note saved from that line
+        is taken back."""
+        try:
+            taken = [n for note in self.just_saved for n in self.notes.forget(note)]
+        except (OSError, UnicodeError) as e:
+            log.error("couldn't change the notes: %s", e)
+            taken = []
+        if taken:
+            log.info("took back %d note%s saved from that line", len(taken), "" if len(taken) == 1 else "s")
+        self.just_saved = []
+        self._add_turn(f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
 
     def cut_short(self, heard: str) -> None:
         """RMO was interrupted: the history keeps only the words that played."""
         self.history[-1]["content"] = heard or "..."
 
-    def _remember(self, user_text: str, reply: str) -> None:
+    def _add_turn(self, user_text: str, reply: str) -> None:
+        """One exchange into the history, which keeps the last HISTORY_TURNS."""
         self.history += [
             {"role": "user", "content": user_text},
             {"role": "assistant", "content": reply or "..."},
