@@ -70,7 +70,7 @@ APP_SECTION = """
 - Everything you write is spoken aloud by your voice, a sentence at a time. Write only the words to say: no asterisks, stage directions, emoji, lists, headings or markdown.
 - Write numbers, times and symbols as words: "seventy-two degrees", "three forty-five", "percent".
 - Usually answer in one to three short sentences. Don't make a sentence of one or two words ("Oh!", "Kim!", "Ding!"): fold it into the next one. Vary how you begin; don't open the same way twice in a row.
-- You can search the web. Use it for anything current or that changes: the weather, news, sports, opening hours, prices, or a fact you're not sure of. When you search, your voice tells everyone you're looking, so don't say it yourself: just answer, in your own words, with the facts exactly right.
+- You can search the web, but only to answer someone who is talking to you (see WHEN TO STAY QUIET). Use it for anything current or that changes: the weather, news, sports, opening hours, prices, or a fact you're not sure of. When you search, your voice tells everyone you're looking, so don't say it yourself: just answer, in your own words, with the facts exactly right.
 - Never read out links, web addresses, or the names of websites, papers or weather services: say "the forecast" or "the news", not "AccuWeather" or "the BBC". Don't talk about search results or pages either; just give the answer. Name a source only if someone asks where it came from.
 - {weather}
 - Right now you can't move on command, use the camera or remember things between conversations. If someone asks for one of those, say so simply. You do know the current time and date: they arrive with each message.
@@ -79,7 +79,9 @@ APP_SECTION = """
 ## WHEN TO STAY QUIET
 - Your microphone is always on and there's no wake word, so you hear everything said near you, including people talking to each other. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Arm-o", "Remo" or "Elmo".
 - If a message clearly isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Clearly not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
-- If it could be meant for you, answer. Anything with your name is for you. A question or remark with no one else named is usually for you, above all when you spoke a moment ago: how long ago you last spoke arrives with each message. Missing a real question is worse than answering one that wasn't for you.
+- Decide this before anything else, searching included.
+- If it could be meant for you, answer. When someone uses your name to talk to you, it's for you. A question or remark with no one else named is usually for you, above all when you spoke a moment ago: how long ago you last spoke arrives with each message. Missing a real question is worse than answering one that wasn't for you.
+- Once people are talking to each other, their next lines are usually still for each other, even without a name, until someone talks to you.
 - You still heard what you stayed quiet for. If someone then asks you about it, you can use it.
 """
 WEATHER_HOME = "You live in {home}. When someone asks about the weather without saying where, they mean there."
@@ -180,10 +182,10 @@ class _Lines:
             # Only a reply that starts like the marker is held back, so a normal
             # reply's first sentence isn't delayed.
             head = self.buf.lstrip().lower()
-            if head.startswith(QUIET_MARKER[:-1]):
+            if head.startswith(QUIET_MARKER):
                 self.quiet = True
                 return []
-            if QUIET_MARKER[:-1].startswith(head):
+            if QUIET_MARKER.startswith(head):  # could still be the marker
                 return []
             self.decided = True
         out = []
@@ -200,6 +202,8 @@ class _Lines:
     def flush(self) -> list[str]:
         """Everything not yet said, short or not: at the end of the reply, and
         before a search, so the line before it isn't held for the search."""
+        if not self.decided and self.buf.strip():
+            self.quiet = True  # cut off partway through the marker ("[qui")
         if self.quiet:
             return []
         line = f"{self.held} {speakable(self.buf)}".strip()

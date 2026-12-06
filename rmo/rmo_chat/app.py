@@ -139,10 +139,13 @@ class RMOChat(ReachyMiniApp):
         except anthropic.APIError as e:
             log.error("Claude call failed: %s", e)
             self._say(mic, motion, voice.line(TROUBLE))
-        if timing.get("quiet"):
-            # Not meant for RMO. Nothing played, so whatever the mic heard while
-            # Claude decided is kept: it may be the start of the next turn.
-            log.info("stayed quiet (not for RMO): decided in %.2fs", time.monotonic() - heard_at)
+            brain.spoke_at = time.monotonic()
+            return
+        if first:
+            # Nothing played (usually Claude stayed quiet: not for RMO), so
+            # whatever the mic heard meanwhile is kept: it may be the next turn.
+            log.info("stayed quiet (%s): decided in %.2fs",
+                     "not for RMO" if timing.get("quiet") else "nothing to say", time.monotonic() - heard_at)
             return
         self._finish_speaking(mic)
         brain.spoke_at = time.monotonic()
