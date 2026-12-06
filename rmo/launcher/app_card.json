@@ -1,6 +1,6 @@
 {
   "id": "local/rmo",
-  "author": "local",
+  "author": "kmaida (local)",
   "private": true,
   "isPythonApp": true,
   "sdk": "static",
