@@ -3,8 +3,10 @@
 OpenAI's speech model takes a voice name plus free-text `instructions` on every
 request, so the accent is asked for on each line instead of being forgotten.
 
-Setup: put a key in personalities/rmo/.env (gitignored):
+Setup: put a key in personalities/.env, shared by every personality (gitignored):
     OPENAI_API_KEY=sk-...
+A personalities/rmo/.env, if there is one, wins over the shared file, and a key
+already set in the shell wins over both.
 
 Usage (from personalities/rmo):
     uv run rmo_voice.py                     # default voices, Mac speakers
@@ -66,8 +68,10 @@ LINES = [
 
 
 def load_env() -> None:
-    env = ROOT / ".env"
-    if env.exists():
+    # This folder's .env first, then the shared one; the first value found wins.
+    for env in (ROOT / ".env", ROOT.parent / ".env"):
+        if not env.exists():
+            continue
         for raw in env.read_text().splitlines():
             line = raw.strip()
             if line and not line.startswith("#") and "=" in line:
@@ -125,7 +129,7 @@ def main() -> None:
 
     load_env()
     if not os.environ.get("OPENAI_API_KEY"):
-        sys.exit(f"No OPENAI_API_KEY. Add it to {ROOT / '.env'} as OPENAI_API_KEY=sk-...")
+        sys.exit(f"No OPENAI_API_KEY. Add it to {ROOT.parent / '.env'} as OPENAI_API_KEY=sk-...")
 
     from openai import OpenAI
 
