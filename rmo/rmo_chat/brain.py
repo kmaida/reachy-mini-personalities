@@ -1,24 +1,35 @@
 """RMO's thinking: Claude, with RMO's personality, streamed a sentence at a time.
 
 The system prompt is the body of profile.md (after its +++ front matter), plus
-a short section about this app: everything is spoken, and RMO has no tools
-here. The current time goes in as a system message after each user turn, so
-the cached prefix (system prompt and earlier turns) never changes.
+a short section about this app: everything is spoken, and RMO can search the
+web. The current time goes in as a system message after each user turn, so
+the cached prefix (tools, system prompt and earlier turns) never changes.
 
 RMO hears everything in the room (no wake word), so Claude also decides whether
 each message is meant for RMO. When it clearly isn't, Claude writes only
 QUIET_MARKER and RMO says nothing; the exchange stays in the history, so what
 RMO overheard carries into later answers.
 
+Web search is Claude's server-side tool: Anthropic runs the searches inside the
+same streamed request, so there's no tool loop here. Whatever Claude says before
+a search is spoken right away; if it says nothing (the prompt asks it not to
+announce searches), RMO says one of the LOOKING lines as the search starts.
+Only the spoken words go into the history, never the search results.
+
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
-client picks either up. RMO_MODEL and RMO_EFFORT (in the environment or
-personalities/.env) override the defaults.
+client picks either up. In the environment or personalities/.env:
+    RMO_MODEL, RMO_EFFORT   override the model and effort
+    RMO_SEARCH_TOOL         the web search tool version (see SEARCH_TOOL)
+    RMO_CITY, RMO_REGION    where RMO lives, for local results and the weather;
+                            the timezone (and from it the country) is read from
+                            the Mac
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import random
 import re
 import time
 from collections.abc import Iterator
@@ -37,6 +48,21 @@ EFFORT = os.environ.get("RMO_EFFORT", "low")
 MAX_TOKENS = 2048
 HISTORY_TURNS = 12  # exchanges kept; older ones are dropped
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# The basic search tool, not web_search_20260209: on 2026-12-06, at low effort,
+# the newer one's dynamic filtering (Claude writing code over the results) put
+# the answer at 7.3 to 9.5 s instead of 3.3 to 4.0 s, and its answers were worse
+# (a regional Indian roundup for "the big news", a stale weather page).
+SEARCH_TOOL = os.environ.get("RMO_SEARCH_TOOL", "web_search_20250305")
+MAX_SEARCHES = 3  # per reply
+MAX_RESUMES = 2  # pause_turn continuations per reply
+# Said when a search starts, if nothing has been said yet (picked at random).
+LOOKING = [
+    "Armo is looking that up, one moment!",
+    "Ooh, let Armo check the internet!",
+    "Beep boop, Armo is searching the web!",
+]
+CITY = os.environ.get("RMO_CITY", "").strip()
+REGION = os.environ.get("RMO_REGION", "").strip()
 
 APP_SECTION = """
 
@@ -44,7 +70,10 @@ APP_SECTION = """
 - Everything you write is spoken aloud by your voice, a sentence at a time. Write only the words to say: no asterisks, stage directions, emoji, lists, headings or markdown.
 - Write numbers, times and symbols as words: "seventy-two degrees", "three forty-five", "percent".
 - Usually answer in one to three short sentences. Don't make a sentence of one or two words ("Oh!", "Kim!", "Ding!"): fold it into the next one. Vary how you begin; don't open the same way twice in a row.
-- Right now you can't move on command, use the camera, look things up, check the weather or remember things between conversations. If someone asks for one of those, say so simply. You do know the current time and date: they arrive with each message.
+- You can search the web. Use it for anything current or that changes: the weather, news, sports, opening hours, prices, or a fact you're not sure of. When you search, your voice tells everyone you're looking, so don't say it yourself: just answer, in your own words, with the facts exactly right.
+- Never read out links, web addresses, or the names of websites, papers or weather services: say "the forecast" or "the news", not "AccuWeather" or "the BBC". Don't talk about search results or pages either; just give the answer. Name a source only if someone asks where it came from.
+- {weather}
+- Right now you can't move on command, use the camera or remember things between conversations. If someone asks for one of those, say so simply. You do know the current time and date: they arrive with each message.
 - Speech-to-text can mishear. If a message meant for you looks garbled or cut off, ask them to say it again.
 
 ## WHEN TO STAY QUIET
@@ -53,6 +82,8 @@ APP_SECTION = """
 - If it could be meant for you, answer. Anything with your name is for you. A question or remark with no one else named is usually for you, above all when you spoke a moment ago: how long ago you last spoke arrives with each message. Missing a real question is worse than answering one that wasn't for you.
 - You still heard what you stayed quiet for. If someone then asks you about it, you can use it.
 """
+WEATHER_HOME = "You live in {home}. When someone asks about the weather without saying where, they mean there."
+WEATHER_ASK = "When someone asks about the weather without saying where, ask which city."
 
 # What Claude writes, alone, when a message isn't meant for RMO.
 QUIET_MARKER = "[quiet]"
@@ -61,7 +92,13 @@ QUIET_MARKER = "[quiet]"
 # whitespace; a line break also ends one.
 _SENTENCE_END = re.compile(r"""(.+?(?:[.!?…]+["')\]]*(?=\s)|\n))\s*""", re.S)
 _STAGE = re.compile(r"\*[^*]*\*")  # *wiggles antennas*
-_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D\U0001F3FB-\U0001F3FF]")
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍\U0001F3FB-\U0001F3FF]")
+# What a web answer can leak into the text. Citations themselves arrive as
+# separate data (never in the text), but Claude can still write a source.
+_MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")  # [text](url) -> text
+_URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+_SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", re.I)
+_DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
 # such lines up to three times before RMO's first word.
@@ -71,18 +108,103 @@ MIN_WORDS = 3
 def system_prompt() -> str:
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
-    return body.strip() + APP_SECTION
+    home = ", ".join(p for p in (CITY, REGION) if p)
+    weather = WEATHER_HOME.format(home=home) if CITY else WEATHER_ASK
+    return body.strip() + APP_SECTION.replace("{weather}", weather)
 
 
 def speakable(text: str) -> str:
-    """What the voice should read: no stage directions, markdown or emoji."""
+    """What the voice should read: no stage directions, markdown, emoji, links
+    or sources."""
     text = _STAGE.sub(" ", text)
-    text = re.sub(r"\[[^\]]*\]", " ", text)  # a stray [quiet] is never read out
+    text = _MD_LINK.sub(r"\1", text)
+    text = _URL.sub(" ", text)
+    text = _SOURCE.sub("", text)
+    text = _DOMAIN.sub(r"\1", text)  # "weather.com" -> "weather"
+    text = re.sub(r"\[[^\]]*\]", " ", text)  # a stray [quiet] or [1] is never read out
     text = _EMOJI.sub("", text)
     text = re.sub(r"[*_#`>|~]", "", text)
     text = re.sub(r"^\s*(?:[-•]|\d+[.)])\s+", "", text, flags=re.M)
+    text = re.sub(r"\s*°\s*F\b", " degrees Fahrenheit", text)
+    text = re.sub(r"\s*°\s*C\b", " degrees Celsius", text)
+    text = text.replace("°", " degrees").replace("%", " percent")
     text = text.replace("&", " and ").replace("RMO", "Armo")
     return re.sub(r"\s+", " ", text).strip()
+
+
+def local_place() -> dict:
+    """The Mac's timezone, and the country it's in, for the search tool's
+    user_location; city and region come from RMO_CITY and RMO_REGION."""
+    place: dict = {"type": "approximate"}
+    zone = os.path.realpath("/etc/localtime").partition("zoneinfo/")[2]
+    if zone:
+        place["timezone"] = zone
+        try:
+            for row in Path("/usr/share/zoneinfo/zone.tab").read_text().splitlines():
+                cols = row.split("\t")
+                if len(cols) >= 3 and cols[2] == zone:
+                    place["country"] = cols[0]
+                    break
+        except OSError:
+            pass
+    if CITY:
+        place["city"] = CITY
+    if REGION:
+        place["region"] = REGION
+    return place
+
+
+def web_search_tool() -> dict:
+    tool = {"type": SEARCH_TOOL, "name": "web_search", "max_uses": MAX_SEARCHES}
+    if len(place := local_place()) > 1:
+        tool["user_location"] = place
+    return tool
+
+
+class _Lines:
+    """Streamed text in, lines for the voice out: a sentence at a time, short
+    ones joined onto the next. Holds back a reply that starts like the quiet
+    marker until it's clear whether it is one."""
+
+    def __init__(self) -> None:
+        self.buf = ""
+        self.held = ""
+        self.decided = False
+        self.quiet = False
+
+    def feed(self, text: str) -> list[str]:
+        if self.quiet:
+            return []
+        self.buf += text
+        if not self.decided:
+            # Only a reply that starts like the marker is held back, so a normal
+            # reply's first sentence isn't delayed.
+            head = self.buf.lstrip().lower()
+            if head.startswith(QUIET_MARKER[:-1]):
+                self.quiet = True
+                return []
+            if QUIET_MARKER[:-1].startswith(head):
+                return []
+            self.decided = True
+        out = []
+        while m := _SENTENCE_END.match(self.buf):
+            self.buf = self.buf[m.end():]
+            line = f"{self.held} {speakable(m.group(1))}".strip()
+            if len(line.split()) < MIN_WORDS:
+                self.held = line
+                continue
+            self.held = ""
+            out.append(line)
+        return out
+
+    def flush(self) -> list[str]:
+        """Everything not yet said, short or not: at the end of the reply, and
+        before a search, so the line before it isn't held for the search."""
+        if self.quiet:
+            return []
+        line = f"{self.held} {speakable(self.buf)}".strip()
+        self.buf = self.held = ""
+        return [line] if line else []
 
 
 class Brain:
@@ -91,6 +213,7 @@ class Brain:
         self.model = model
         self.effort = effort
         self.system = system_prompt()
+        self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
         self.spoke_at: float | None = None
@@ -107,68 +230,75 @@ class Brain:
     def reply(self, user_text: str, timing: dict | None = None) -> Iterator[str]:
         """Yield RMO's reply a sentence at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
-        wasn't meant for RMO. The turn is added to the history when the
-        generator finishes (or is closed early, with whatever was said)."""
+        wasn't meant for RMO. On a search turn timing gets "search" and
+        "answer": seconds from the request to the first search and to the first
+        words after it. The turn is added to the history when the generator
+        finishes (or is closed early, with whatever was said)."""
         timing = timing if timing is not None else {}
         messages = self.history + [
             {"role": "user", "content": user_text},
             {"role": "system", "content": self._context()},
         ]
         said: list[str] = []
-        quiet = False
+        lines = _Lines()
         t0 = time.monotonic()
+        final = None
         try:
-            with self.client.beta.messages.stream(
-                model=self.model,
-                max_tokens=MAX_TOKENS,
-                system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
-                messages=messages,
-                output_config={"effort": self.effort},
-                betas=[FALLBACK_BETA],
-                fallbacks="default",
-            ) as stream:
-                buf, held = "", ""
-                decided = False  # whether the reply is known not to be the marker
-                for delta in stream.text_stream:
-                    if "first_token" not in timing:
-                        timing["first_token"] = time.monotonic() - t0
-                    if quiet:
-                        continue
-                    buf += delta
-                    if not decided:
-                        # Only a reply that starts like the marker is held back,
-                        # so a normal reply's first sentence isn't delayed.
-                        head = buf.lstrip().lower()
-                        if head.startswith(QUIET_MARKER[:-1]):
-                            quiet = True
+            for _ in range(1 + MAX_RESUMES):
+                with self.client.beta.messages.stream(
+                    model=self.model,
+                    max_tokens=MAX_TOKENS,
+                    system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
+                    tools=self.tools,
+                    messages=messages,
+                    output_config={"effort": self.effort},
+                    betas=[FALLBACK_BETA],
+                    fallbacks="default",
+                ) as stream:
+                    for event in stream:
+                        if event.type == "text":
+                            timing.setdefault("first_token", time.monotonic() - t0)
+                            if "search" in timing:
+                                timing.setdefault("answer", time.monotonic() - t0)
+                            new = lines.feed(event.text)
+                        elif event.type == "content_block_start" and event.content_block.type == "server_tool_use":
+                            timing.setdefault("search", time.monotonic() - t0)
+                            timing.pop("answer", None)  # the answer comes after the last search
+                            new = lines.flush()
+                            if not said and not new and not lines.quiet:
+                                new = [random.choice(LOOKING)]
+                        else:
                             continue
-                        if QUIET_MARKER[:-1].startswith(head):
-                            continue
-                        decided = True
-                    while m := _SENTENCE_END.match(buf):
-                        buf = buf[m.end():]
-                        line = f"{held} {speakable(m.group(1))}".strip()
-                        if len(line.split()) < MIN_WORDS:
-                            held = line
-                            continue
-                        held = ""
-                        said.append(line)
-                        yield line
-                if not quiet and (line := f"{held} {speakable(buf)}".strip()):
-                    said.append(line)
-                    yield line
-                final = stream.get_final_message()
-                u = final.usage
-                log.info("claude %s: %d in (%d cached), %d out, stop=%s%s",
-                         final.model, u.input_tokens, u.cache_read_input_tokens or 0,
-                         u.output_tokens, final.stop_reason, ", quiet" if quiet else "")
-                if final.stop_reason == "refusal" and not said:
-                    quiet = False
-                    said.append("Hmm. Armo can't talk about that one.")
-                    yield said[-1]
+                        for line in new:
+                            said.append(line)
+                            yield line
+                    final = stream.get_final_message()
+                self._log(final, lines.quiet)
+                if final.stop_reason != "pause_turn":
+                    break
+                # The server stopped its search loop partway: send the turn back
+                # as it is and it carries on.
+                messages = messages + [{"role": "assistant", "content": final.content}]
+            for line in lines.flush():
+                said.append(line)
+                yield line
+            if final is not None and final.stop_reason == "refusal" and not said:
+                said.append("Hmm. Armo can't talk about that one.")
+                yield said[-1]
         finally:
+            quiet = lines.quiet and not said
             timing["quiet"] = quiet
             self._remember(user_text, QUIET_MARKER if quiet else " ".join(said))
+
+    @staticmethod
+    def _log(final, quiet: bool) -> None:
+        u = final.usage
+        searches = [b.input.get("query") for b in final.content
+                    if b.type == "server_tool_use" and isinstance(b.input, dict)]
+        log.info("claude %s: %d in (%d cached), %d out, stop=%s%s%s",
+                 final.model, u.input_tokens, u.cache_read_input_tokens or 0,
+                 u.output_tokens, final.stop_reason, ", quiet" if quiet else "",
+                 f", searched {searches}" if searches else "")
 
     def _remember(self, user_text: str, reply: str) -> None:
         self.history += [

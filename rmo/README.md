@@ -31,7 +31,7 @@ Leave off `--robot` to play on the Mac.
 Each turn:
 
 1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO doesn't listen while it's talking, so wait for it to finish.
-2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; no tools yet). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message.
+2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; it can search the web). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message.
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
 4. **Move.** The head tilts while RMO thinks, and nods and sways its antennas while it talks.
 
@@ -50,6 +50,17 @@ Tested on 2026-12-06 with the Mac's `say` voices playing two family members thro
 
 The robot's direction-of-arrival estimate (`get_DoA()`) isn't used: it says where a voice comes from, not who it's talking to.
 
+### Looking things up
+
+RMO has Claude's web search tool, so it can answer the weather, the news, scores and anything else current. The search runs on Anthropic's side, inside the same streamed request, so there's no tool loop in the app.
+
+- **While it searches.** The moment a search starts, RMO says a line like "Ooh, let Armo check the internet!" (one of `LOOKING` in `brain.py`), so nobody waits in silence. The prompt tells Claude not to announce searches itself: at low effort it often searches before writing anything, and its own "Let me look!" then arrived after the results, doubling up. If Claude does write something before searching, that's said instead, right away.
+- **The answer.** Its first sentence streams like a reply's first sentence, since everyone is waiting again.
+- **No links or sources out loud.** Citations arrive as data beside the text and are never spoken. The prompt asks Claude not to name websites or weather services ("the forecast", not "AccuWeather"), and `speakable()` strips anything that slips through: links, web addresses, "(source: ...)", "weather.com" (read as "weather"), `[1]`, and turns °F, °C and % into words.
+- **History.** Only what RMO said goes into the history, never the search results. Follow-ups still work ("And what about tomorrow there?"), with a new search.
+- **Where RMO is.** The search gets the Mac's timezone and the country it's in, so "the news" means the US news. Set `RMO_CITY` (and `RMO_REGION`) to give it a home for "What's the weather?"; without one, RMO asks which city, or uses the last city talked about.
+- **Which tool.** It uses `web_search_20250305`, not the newer `web_search_20260209`. The newer one filters results by having Claude write and run code over them, and at low effort that put the answer at 7.3 to 9.5 seconds after the request instead of 3.3 to 4.0, with worse answers: twice a regional Indian news roundup for "What's the big news today?", and a stale weather page. `RMO_SEARCH_TOOL` switches it. At most three searches per reply.
+
 ### Time to first word
 
 Measured on the robot on 2026-12-06, from when the person stopped talking to when RMO's first word played:
@@ -58,8 +69,12 @@ Measured on the robot on 2026-12-06, from when the person stopped talking to whe
 | --- | --- |
 | Typical | 2.7 to 3.5 seconds |
 | First sentence remade by the pitch guard | about 0.65 seconds more per remake (3.7 and 5.0 seconds seen) |
+| Search turn, the "looking it up" line | 2.6 to 3.2 seconds (5.0 once, with speech-to-text slowed by a busy Mac) |
+| Search turn, the answer | 6.5 to 7.9 seconds |
 
 A typical turn: 0.7 seconds of quiet to know the person finished, 0.2 to 0.3 seconds of speech-to-text, 1.0 to 1.8 seconds for Claude's first sentence, and 0.7 seconds for the voice to make the first second of audio. Every turn logs its own breakdown.
+
+On a search turn, Claude starts the search 0.8 to 2.0 seconds into the request; the search and the answer's first sentence take another 2.4 to 4 seconds. Adding the search tool didn't slow normal turns: over 16 alternating normal questions each, Claude's first token came at a median of 0.71 seconds with the tool and 0.76 without. Search turns log `time to answer` as well as `time to first word`.
 
 With Claude Haiku 5.5, Claude's part was about half as long, but its answers were looser (it said its camera could see the sun). Opus 5.5 took about 1.5 seconds and sometimes up to 3.
 
@@ -99,6 +114,9 @@ Claude credentials come from `ant auth login` (or set `ANTHROPIC_API_KEY`). In `
 ```
 RMO_MODEL=claude-sonnet-5-5   # or claude-haiku-5-5 (faster), claude-opus-5-5
 RMO_EFFORT=low
+RMO_CITY=...                  # optional: RMO's home city, for the weather and local results
+RMO_REGION=...                # optional: its state or region
+RMO_SEARCH_TOOL=web_search_20250305
 ```
 
 After changing `profile.md`, the voice or the app, restart the app (stop and start it in the Control app).

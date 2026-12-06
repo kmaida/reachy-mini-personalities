@@ -90,6 +90,7 @@ class RMOChat(ReachyMiniApp):
         chosen: set[str] = set()  # the accent's R-word picks, kept across the reply
         gap = np.zeros(int(SAMPLE_RATE * SENTENCE_GAP_S), dtype=np.float32)
         first = True
+        answer_logged = False
         try:
             claude_start = time.monotonic()
             for sentence in brain.reply(text, timing):
@@ -102,14 +103,31 @@ class RMOChat(ReachyMiniApp):
                         if first:
                             now = time.monotonic()
                             motion.set(SPEAKING)
+                            # On a search turn the first line is said as the
+                            # search starts, before Claude has written anything.
+                            lead = (f"first token {timing['first_token']:.2f}" if "first_token" in timing
+                                    else f"search started {timing['search']:.2f}" if "search" in timing
+                                    else "no text")
                             log.info(
                                 "time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
-                                " + Claude %.2f (first token %.2f) + voice %.2f",
+                                " + Claude %.2f (%s) + voice %.2f",
                                 now - speech_end, heard_at - speech_end, stt_s,
-                                got_sentence - claude_start, timing.get("first_token", float("nan")),
-                                now - got_sentence,
+                                got_sentence - claude_start, lead, now - got_sentence,
                             )
                             first = False
+                        mic.play(chunk, SAMPLE_RATE, wait=False)
+                elif "answer" in timing and not answer_logged:
+                    # The first sentence after a search: everyone is waiting
+                    # again (the announcement finished during the search), so it
+                    # streams like the first one.
+                    mic.play(gap, SAMPLE_RATE, wait=False)
+                    for chunk in voice.stream(sentence, chosen):
+                        if not answer_logged:
+                            now = time.monotonic()
+                            log.info("time to answer %.2fs after a search: Claude %.2f (search started %.2f)"
+                                     " + voice %.2f", now - speech_end, got_sentence - claude_start,
+                                     timing["search"], now - got_sentence)
+                            answer_logged = True
                         mic.play(chunk, SAMPLE_RATE, wait=False)
                 else:
                     audio = voice.sentence(sentence, chosen)
