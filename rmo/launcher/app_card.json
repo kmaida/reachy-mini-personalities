@@ -1,0 +1,29 @@
+{
+  "id": "local/rmo",
+  "author": "local",
+  "private": true,
+  "isPythonApp": true,
+  "sdk": "static",
+  "tags": [
+    "static",
+    "reachy_mini",
+    "reachy_mini_python_app"
+  ],
+  "cardData": {
+    "title": "RMO",
+    "emoji": "🤖",
+    "short_description": "Talk with RMO, a playful little robot with its own voice.",
+    "sdk": "static",
+    "tags": [
+      "reachy_mini",
+      "reachy_mini_python_app"
+    ],
+    "colorFrom": "green",
+    "colorTo": "blue",
+    "pinned": false
+  },
+  "createdAt": "2026-12-06T00:00:00.000Z",
+  "lastModified": "2026-12-06T00:00:00.000Z",
+  "likes": 0,
+  "downloads": 0
+}

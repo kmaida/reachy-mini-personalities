@@ -12,3 +12,4 @@ candidates/
 # Conversation app logs
 logs/
 *.egg-info/
+settings.json

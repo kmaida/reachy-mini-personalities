@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RMO settings</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --text: #1d1d1b; --muted: #6b6a64;
+    --line: #e2e0d8; --accent: #2f7d5b; --accent-text: #ffffff; --warn: #a3471f;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --card: #20201e; --text: #ecebe6; --muted: #a09f98;
+            --line: #33332f; --accent: #5fb38c; --accent-text: #0e1a14; --warn: #e08a5f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+            padding: 18px 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 1.05rem; margin: 0 0 14px; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+  .hint { color: var(--muted); font-size: 0.88rem; margin: 4px 0 0; }
+  select, textarea { width: 100%; font: inherit; color: var(--text); background: var(--bg);
+                     border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  textarea { min-height: 340px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+             font-size: 0.85rem; resize: vertical; }
+  .range { display: flex; align-items: center; gap: 12px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  output { min-width: 3.5ch; text-align: right; font-variant-numeric: tabular-nums; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+  button { font: inherit; font-weight: 600; border-radius: 6px; padding: 8px 14px; cursor: pointer;
+           border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #status { margin: 0 0 16px; min-height: 1.4em; color: var(--muted); }
+  #status.warn { color: var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <h1>RMO</h1>
+  <p class="lede">How RMO thinks, sounds and behaves. Saving restarts RMO, which takes about fifteen seconds.</p>
+  <p id="status" role="status">Loading…</p>
+
+  <section>
+    <h2>Thinking and voice</h2>
+    <label for="model">Claude model</label>
+    <select id="model"></select>
+
+    <label for="accent">Accent</label>
+    <select id="accent"></select>
+    <p class="hint">How many L and R sounds are respelled in Korean letters.</p>
+
+    <label for="robot_fx">Robot effect</label>
+    <div class="range"><input id="robot_fx" type="range" min="0" step="0.05"><output id="robot_fx_out"></output></div>
+    <p class="hint">0 is a clean voice. The tuned amount is 0.4.</p>
+
+    <div class="row">
+      <button class="primary" id="save">Save and restart RMO</button>
+      <button id="defaults">Back to tuned voice</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Volume</h2>
+    <div class="range"><input id="volume" type="range" min="0" max="100" step="1"><output id="volume_out"></output></div>
+    <p class="hint">The robot's speaker. Changes right away.</p>
+  </section>
+
+  <section>
+    <h2>Personality</h2>
+    <p class="hint" style="margin-top:0">RMO's instructions, from profile.md. Changes apply when RMO restarts.</p>
+    <label for="profile" style="margin-top:12px">Instructions</label>
+    <textarea id="profile" spellcheck="true"></textarea>
+    <div class="row">
+      <button class="primary" id="save_profile">Save and restart RMO</button>
+      <button id="restart">Just restart RMO</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const status = (text, warn = false) => { $("status").textContent = text; $("status").className = warn ? "warn" : ""; };
+let defaults = {};
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+
+function fill(select, options, value) {
+  select.replaceChildren(...Object.entries(options).map(([v, label]) => new Option(label, v, false, v === value)));
+}
+
+function show(s) {
+  $("model").value = s.model;
+  $("accent").value = s.accent;
+  $("robot_fx").value = s.robot_fx;
+  $("robot_fx_out").value = Number(s.robot_fx).toFixed(2);
+}
+
+async function load() {
+  const d = await api("/api/settings");
+  defaults = d.defaults;
+  fill($("model"), d.models, d.settings.model);
+  fill($("accent"), d.accents, d.settings.accent);
+  $("robot_fx").max = d.robot_fx_max;
+  show(d.settings);
+  if (d.volume !== null) { $("volume").value = d.volume; $("volume_out").value = d.volume; }
+  else { $("volume").disabled = true; $("volume_out").value = "–"; }
+  $("profile").value = (await api("/api/profile")).body;
+  $("restart").disabled = !d.can_restart;
+  status(d.can_restart ? "RMO is running." : "RMO was started by hand: settings save, and apply the next time it starts.");
+}
+
+// After a restart, this page's server is gone for a few seconds; wait for it.
+async function waitForRestart() {
+  status("Restarting RMO…");
+  await new Promise((r) => setTimeout(r, 3000));
+  for (let i = 0; i < 60; i++) {
+    try { await load(); status("RMO restarted with the new settings."); return; }
+    catch { await new Promise((r) => setTimeout(r, 1000)); }
+  }
+  status("RMO hasn't come back yet. Check the Control app.", true);
+}
+
+async function run(action) {
+  document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try { await action(); }
+  catch (e) { status(`Something went wrong: ${e.message}`, true); }
+  finally { document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+}
+
+$("robot_fx").addEventListener("input", (e) => ($("robot_fx_out").value = Number(e.target.value).toFixed(2)));
+$("defaults").addEventListener("click", () => show(defaults));
+
+$("save").addEventListener("click", () => run(async () => {
+  const r = await api("/api/settings", {model: $("model").value, accent: $("accent").value, robot_fx: Number($("robot_fx").value)});
+  if (r.restarting) await waitForRestart(); else status("Saved. The new settings apply the next time RMO starts.");
+}));
+
+$("save_profile").addEventListener("click", () => run(async () => {
+  const r = await api("/api/profile", {body: $("profile").value, restart: true});
+  if (r.restarting) await waitForRestart(); else status("Saved. The new personality applies the next time RMO starts.");
+}));
+
+$("restart").addEventListener("click", () => run(async () => { await api("/api/restart", {}); await waitForRestart(); }));
+
+let volumeTimer;
+$("volume").addEventListener("input", (e) => {
+  $("volume_out").value = e.target.value;
+  clearTimeout(volumeTimer);
+  volumeTimer = setTimeout(() => api("/api/volume", {volume: Number(e.target.value)})
+    .then(() => status(`Volume set to ${e.target.value}.`))
+    .catch((err) => status(`The robot didn't take the volume: ${err.message}`, true)), 250);
+});
+
+load().catch((e) => status(`Couldn't load the settings: ${e.message}`, true));
+</script>
+</body>
+</html>

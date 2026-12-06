@@ -95,6 +95,12 @@ The daemon runs every app in one shared Python environment (`apps_venv`). RMO's 
 
 - `rmo` is the startup app. The daemon starts it after the first wake-up following a power-up (or a daemon restart). Later, touching an antenna while no app is running starts it again, and the Reachy Mini Control app can start it any time.
 
+- The Control app shows RMO with a card (title, 🤖, description) from `~/Library/Application Support/com.pollen-robotics.reachy-mini/.app_metadata/rmo.json`. Apps installed from Hugging Face get theirs automatically; RMO's is a copy of `launcher/app_card.json`, marked private and local. If RMO ever shows up by name only, copy it back:
+
+  ```bash
+  cp launcher/app_card.json "$HOME/Library/Application Support/com.pollen-robotics.reachy-mini/.app_metadata/rmo.json"
+  ```
+
 To go back to Pollen's conversation app at startup:
 
 ```bash
@@ -113,7 +119,17 @@ Logs go to the terminal (or the daemon's log) and to `logs/rmo.log` (gitignored)
 
 ### Settings
 
-Claude credentials come from `ant auth login` (or set `ANTHROPIC_API_KEY`). In `personalities/.env`:
+While RMO runs, its settings page is at http://127.0.0.1:8043, linked from RMO in the Control app. It's served by RMO itself and only reachable from this Mac. It sets:
+
+- **Claude model:** Sonnet 5.5 (default), Haiku 5.5 or Opus 5.5.
+- **Accent:** off, subtle, medium, L and R (the tuned accent), or strong.
+- **Robot effect:** 0 to 0.8; the tuned amount is 0.4. "Back to tuned voice" resets these.
+- **Volume:** the robot's speaker, at once.
+- **Personality:** edits the body of `profile.md` (its `+++` front matter is kept).
+
+Saving restarts RMO through the daemon, which takes about fifteen seconds. The page's choices are kept in `settings.json` (gitignored) and win over `personalities/.env`. If RMO was started by hand, the daemon can't restart it: settings save and apply the next time it starts.
+
+Claude credentials come from `ant auth login` (or set `ANTHROPIC_API_KEY`). Other settings go in `personalities/.env`:
 
 ```
 RMO_MODEL=claude-sonnet-5-5   # or claude-haiku-5-5 (faster), claude-opus-5-5
@@ -123,14 +139,14 @@ RMO_REGION=...                # optional: its state or region
 RMO_SEARCH_TOOL=web_search_20250305
 ```
 
-After changing `profile.md`, the voice or the app, restart the app (stop and start it in the Control app).
+After changing `profile.md`, the voice or the app by hand, restart RMO: "Just restart RMO" on the settings page, or stop and start it in the Control app.
 
 ## Files
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears a turn; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (copied from Mystery Night: restarting it sends sound to the Mac's speakers).
-- `launcher/`: the app the daemon sees (see "How it starts").
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears a turn; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `settings.py` and `static/index.html` are the settings page; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (copied from Mystery Night: restarting it sends sound to the Mac's speakers).
+- `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.
 - `accent.py` and `lr_words.py`: the Korean-letter respelling for the L/R accent. Every word in `lr_words.py` passed a check that the voice still says it clearly.

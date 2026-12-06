@@ -29,6 +29,7 @@ Usage:
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
 from collections.abc import Iterator
@@ -87,7 +88,9 @@ def max_duration(text: str) -> float:
 
 class RMOVoice:
     def __init__(self, reference: Path = REFERENCE_WAV, temperature: float = TEMPERATURE,
-                 language: str = LANGUAGE, accent: str = ACCENT, robot_fx: float = ROBOT_FX):
+                 language: str = LANGUAGE, accent: str | None = None, robot_fx: float | None = None):
+        """`accent` and `robot_fx` default to RMO_ACCENT and RMO_ROBOT_FX (set from
+        the settings page, rmo_chat/settings.py), then to the tuned values."""
         from mlx_audio.tts.utils import load_model
         from mlx_audio.utils import load_audio
 
@@ -96,8 +99,8 @@ class RMOVoice:
         self.ref_text = reference.with_suffix(".txt").read_text().strip()
         self.temperature = temperature
         self.language = language
-        self.accent = accent
-        self.robot_fx = robot_fx
+        self.accent = accent or os.environ.get("RMO_ACCENT") or ACCENT
+        self.robot_fx = robot_fx if robot_fx is not None else float(os.environ.get("RMO_ROBOT_FX", ROBOT_FX))
 
     def warm_up(self) -> None:
         """The first generation and the first pitch check are slow (compiling,
