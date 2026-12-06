@@ -83,7 +83,7 @@ class RMOChat(ReachyMiniApp):
         moves = Moves()
         brain = Brain(tags=moves.tags, notes=Notes())
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes)",
-                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(brain.notes_at_start))
+                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(brain.known()))
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).

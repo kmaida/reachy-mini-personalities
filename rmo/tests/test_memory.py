@@ -3,8 +3,11 @@
   - [remember: ...] and [forget: ...] in a reply are found, and never spoken
   - notes are saved, read back after a restart, and forgotten
   - no duplicates, a cap on how many and how long, and nothing dropped to make room
-  - nothing is stored from a turn where RMO stayed quiet or said nothing
-  - the system prompt stays the same all session; what changed goes with each message
+  - a note is removed only by its exact words, or by "everything"
+  - nothing is stored from a turn where RMO stayed quiet or said nothing, or
+    from a reply that was cut off
+  - the system prompt never changes; the notes go with each message, as the
+    file has them at that moment
 
 Claude is replaced here by a stand-in that streams a reply written in the test.
 """
@@ -118,9 +121,16 @@ class Store(unittest.TestCase):
             self.assertEqual(self.notes.add(again), DUPLICATE)
         self.assertEqual(len(self.notes.load()), 1)
 
+    def test_other_alphabets(self):
+        self.assertEqual(self.notes.add("할머니 생신은 오월이에요"), SAVED)
+        self.assertEqual(self.notes.add("Zoë's favorite food is 김치"), SAVED)
+        self.assertEqual(self.notes.add("할머니 생신은 오월이에요!"), DUPLICATE)
+        self.assertEqual(self.notes.forget("zoës favorite food is 김치"), ["Zoë's favorite food is 김치"])
+
     def test_empty_and_too_long_are_not_kept(self):
         self.assertEqual(self.notes.add("  "), EMPTY)
         self.assertEqual(self.notes.add("?!"), EMPTY)
+        self.assertEqual(self.notes.add("Everything."), EMPTY)  # it would be forgotten only with all the rest
         self.assertEqual(self.notes.add("Sam " + "really " * 12 + "likes green"), TOO_LONG)
         self.assertEqual(self.notes.load(), [])
 
@@ -128,34 +138,19 @@ class Store(unittest.TestCase):
         first = ["Kim is the mom", "Sam is twelve", "The cat is called Miso", "Sam's birthday is in May"]
         for note in first:
             self.assertEqual(self.notes.add(note), SAVED)
-        self.assertTrue(self.notes.full())
         self.assertEqual(self.notes.add("Kim plays the cello"), FULL)
         self.assertEqual(self.notes.load(), first)
         self.notes.forget("The cat is called Miso")
         self.assertEqual(self.notes.add("Kim plays the cello"), SAVED)
         self.assertEqual(len(self.notes.load()), 4)
 
-    def test_forget_the_same_words(self):
+    def test_forget_needs_the_same_words(self):
         self.notes.add("Sam's favorite color is green")
         self.notes.add("Kim plays the cello")
+        for near in ("Sam", "Sam's favorite color", "Sam's favorite color is green and blue", "the cello", ""):
+            self.assertEqual(self.notes.forget(near), [], near)
+        self.assertEqual(len(self.notes.load()), 2)
         self.assertEqual(self.notes.forget("sams favorite color is green."), ["Sam's favorite color is green"])
-        self.assertEqual(self.notes.load(), ["Kim plays the cello"])
-
-    def test_forget_by_part_only_when_one_note_fits(self):
-        self.notes.add("Sam's birthday is in May")
-        self.notes.add("Sam's birthday party is at the zoo")
-        self.notes.add("Kim plays the cello")
-        self.assertEqual(self.notes.forget("Sam's birthday"), [])  # two notes fit: neither goes
-        self.assertEqual(self.notes.forget("the cello"), ["Kim plays the cello"])
-        self.assertEqual(self.notes.forget("Sam's birthday party is at the zoo on Sunday"),
-                         ["Sam's birthday party is at the zoo"])
-        self.assertEqual(self.notes.forget("cell"), [])  # whole words only
-        self.assertEqual(self.notes.load(), ["Sam's birthday is in May"])
-
-    def test_forget_something_not_there(self):
-        self.notes.add("Kim plays the cello")
-        self.assertEqual(self.notes.forget("Sam likes soccer"), [])
-        self.assertEqual(self.notes.forget(""), [])
         self.assertEqual(self.notes.load(), ["Kim plays the cello"])
 
     def test_forget_everything(self):
@@ -224,6 +219,10 @@ class Remembering(unittest.TestCase):
     def saved(self) -> list[str]:
         return Notes(self.path).load()
 
+    def sent(self) -> str:
+        """What went with the last message beside the person's words: the time and the notes."""
+        return self.claude.sent[-1]["messages"][-1]["content"]
+
     def test_a_note_is_saved_and_its_tag_not_spoken(self):
         said = self.turn("Armo, remember that Sam's birthday is in May.",
                          "Okay, Armo will keep that safe! [remember: Sam's birthday is in May]")
@@ -244,35 +243,39 @@ class Remembering(unittest.TestCase):
         self.assertEqual(self.turn("Sam's birthday is in May.", "[happy] [remember: Sam's birthday is in May]"), "")
         self.assertEqual(self.saved(), [])
 
-    def test_known_after_a_restart(self):
-        self.assertNotIn("Miso", self.brain.system)
-        self.assertIn("You have no notes yet.", self.brain.system)
-        self.turn("Armo, our cat is called Miso.", "Miso is a very good name! [remember: The family's cat is called Miso]")
-        later = self.start()
-        self.assertIn("\n## YOUR NOTES\n- The family's cat is called Miso\n", later.system)
-        self.assertNotIn("You have no notes yet.", later.system)
+    def test_nothing_is_stored_from_a_reply_that_was_cut_off(self):
+        # Someone talks over RMO after its first sentence: the app closes the reply.
+        self.claude.replies.append("Okay, Armo will keep that safe! [remember: Sam's birthday is in May] It is a very good day.")
+        reply = self.brain.reply("Armo, remember that Sam's birthday is in May.")
+        self.assertEqual(next(reply).text, "Okay, Armo will keep that safe!")
+        self.assertEqual(next(reply).text, "It is a very good day.")  # the tag has streamed in by now
+        reply.close()
+        self.assertEqual(self.saved(), [])
 
-    def test_system_prompt_stays_the_same_all_session(self):
-        before = self.brain.system
+    def test_known_after_a_restart(self):
+        self.turn("Armo, our cat is called Miso.", "Miso is a very good name! [remember: The family's cat is called Miso]")
+        self.assertIn("Your notes: none yet.", self.sent())
+        later = self.start()
+        self.turn("Armo, what is our cat called?", "Your cat is Miso, of course!", later)
+        self.assertTrue(self.sent().endswith("\nYour notes (1 of 40).\n- The family's cat is called Miso"))
+
+    def test_system_prompt_never_changes(self):
         self.turn("Armo, our cat is called Miso.", "Miso is a very good name! [remember: The family's cat is called Miso]")
         self.turn("Armo, what is our cat called?", "Your cat is Miso, of course!")
-        self.assertEqual(self.brain.system, before)
-        first, second = self.claude.sent
+        self.turn("Armo, what is our cat called?", "Your cat is Miso, of course!", self.start())
+        first, second, after_restart = self.claude.sent
         self.assertEqual(first["system"], second["system"])
-        # What changed goes with the message instead.
-        self.assertNotIn("Miso", first["messages"][-1]["content"])
-        self.assertIn('Notes added since this conversation started: "The family\'s cat is called Miso".',
-                      second["messages"][-1]["content"])
+        self.assertEqual(first["system"], after_restart["system"])
+        self.assertNotIn("Miso", first["system"][0]["text"])
+        # The notes aren't kept in the history either: only the newest message carries them.
+        self.assertEqual([m["role"] for m in second["messages"]], ["user", "assistant", "user", "system"])
 
     def test_forgetting(self):
         self.turn("Armo, remember Kim plays the cello.", "Armo will remember, Kim! [remember: Kim plays the cello]")
-        brain = self.start()
-        self.turn("Armo, forget that I play the cello.", "Poof, it is gone! [forget: Kim plays the cello]", brain)
+        self.turn("Armo, forget that I play the cello.", "Poof, it is gone! [forget: Kim plays the cello]")
         self.assertEqual(self.saved(), [])
-        self.turn("Armo, what do I play?", "Armo does not remember that.", brain)
-        self.assertIn('Notes no longer kept (forget these): "Kim plays the cello".',
-                      self.claude.sent[-1]["messages"][-1]["content"])
-        self.assertNotIn("cello", self.start().system.split("## YOUR NOTES")[1])
+        self.turn("Armo, what do I play?", "Armo does not remember that.")
+        self.assertNotIn("cello", self.sent())  # gone from the next request, without a restart
 
     def test_forget_everything(self):
         self.turn("Armo, I'm Kim and our cat is Miso.",
@@ -291,13 +294,10 @@ class Remembering(unittest.TestCase):
         brain = self.start(max_notes=2)
         self.turn("Armo, I'm Kim.", "Hello, Kim! [remember: Kim is the mom]", brain)
         self.turn("Armo, this is Sam.", "Hello, Sam! [remember: Sam is twelve]", brain)
-        self.turn("Armo, our cat is Miso.", "Miso! [remember: The family's cat is called Miso]", brain)
+        self.turn("Armo, our cat is Miso.", "Miso! Armo likes cats. [remember: The family's cat is called Miso]", brain)
+        self.assertIn("Your notes (2 of 2). They are full: you can't save another.", self.sent())
         self.assertEqual(self.saved(), ["Kim is the mom", "Sam is twelve"])  # nothing dropped to make room
         self.assertNotIn("[remember", brain.history[-1]["content"])  # and Claude doesn't see a save that didn't happen
-        self.turn("Armo, remember the cat.",
-                  "Okay, Armo has it! [remember: The family's cat is called Miso] [forget: Sam is twelve]", brain)
-        self.assertIn("Your notes are full (2)", self.claude.sent[-1]["messages"][-1]["content"])
-        self.assertEqual(self.saved(), ["Kim is the mom", "The family's cat is called Miso"])
 
     def test_not_you_takes_back_what_that_line_saved(self):
         self.turn("Armo, hello.", "Hello, hello! [remember: Kim plays the cello]")
@@ -305,20 +305,29 @@ class Remembering(unittest.TestCase):
         self.brain.told_not_you("Armo, not you.")
         self.assertEqual(self.saved(), ["Kim plays the cello"])
 
+    def test_not_you_takes_back_only_the_last_line(self):
+        self.turn("Armo, remember Kim plays the cello.", "Armo will remember! [remember: Kim plays the cello]")
+        self.turn("Can you pass the salt?", "[quiet]")
+        self.brain.told_not_you("Armo, not you.")
+        self.turn("Armo, remember Sam loves soccer.", "Armo will remember! [remember: Sam loves soccer]")
+        self.turn("Armo, what time is it?", "It is five o'clock, my friends.")
+        self.brain.told_not_you("Armo, not you.")
+        self.assertEqual(self.saved(), ["Kim plays the cello", "Sam loves soccer"])
+
     def test_edits_to_the_file_reach_the_next_message(self):
         self.path.write_text("- Kim plays the cello\n")
         brain = self.start()
         self.path.write_text("- Kim plays the violin\n")
         self.turn("Armo, what do I play?", "The violin, Kim!", brain)
-        context = self.claude.sent[-1]["messages"][-1]["content"]
-        self.assertIn('added since this conversation started: "Kim plays the violin".', context)
-        self.assertIn('no longer kept (forget these): "Kim plays the cello".', context)
+        self.assertIn("- Kim plays the violin", self.sent())
+        self.assertNotIn("cello", self.sent())
 
     def test_without_notes_rmo_says_it_cannot_remember(self):
         self.assertIn("or remember things between conversations", system_prompt([]))
-        self.assertNotIn("YOUR NOTES", system_prompt([]))
+        self.assertNotIn("WHAT YOU REMEMBER", system_prompt([]))
         self.assertNotIn("or remember things between conversations", self.brain.system)
         self.turn("Armo, remember this.", "Armo cannot do that yet. [remember: Kim plays the cello]", Brain())
+        self.assertNotIn("Your notes", self.sent())
         self.assertFalse(self.path.exists())
 
 

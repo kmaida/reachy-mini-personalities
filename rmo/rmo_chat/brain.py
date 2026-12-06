@@ -22,12 +22,12 @@ sentence (the tags are in moves.py). Each line handed to the voice carries the
 tag of its sentence, and the app plays that move as the line starts.
 
 RMO's notes about the family (memory.py) work the same way, with no extra
-request: the notes are part of the system prompt, and Claude ends a reply with
-[remember: ...] or [forget: ...] to change them. Those tags are never spoken.
-They take effect when the reply ends, and only if RMO said something: a quiet
-turn stores nothing. The system prompt holds the notes as they were when RMO
-started, so its cached copy stays valid for the whole session; what changed
-since goes in the short system message after each user turn, beside the time.
+request: Claude ends a reply with [remember: ...] or [forget: ...] to change
+them. Those tags are never spoken. They take effect when the reply ends, and
+only if it got to its end and RMO said something: a quiet turn stores nothing,
+and neither does a reply that was cut off. The notes themselves go with each
+message, beside the time, read fresh from the file; they are not in the system
+prompt, so a forgotten note is gone from the next request on.
 
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
 client picks either up. In the environment or personalities/.env:
@@ -120,25 +120,19 @@ CANNOT_NO_MEMORY = ("Right now you can't use the camera or remember things betwe
                     " If someone asks for one of those, say so simply.")
 REMEMBERING = """
 ## WHAT YOU REMEMBER
-- You keep a few notes about this family from one conversation to the next. They are at the end, under YOUR NOTES. They are all you have from earlier conversations: you don't remember the conversations themselves.
+- You keep a few notes about this family from one conversation to the next. They come with each message, under "Your notes". They are all you have from earlier conversations: you don't remember the conversations themselves. The list with the newest message is what you know now, whatever was said or saved earlier.
 - To save a note, write [remember: ...] at the very end of your reply, after your last sentence: "Okay, Armo will keep that safe! [remember: Sam's birthday is May the third]" The tag is never spoken.
 - Save a note when someone asks you to remember something, and when someone talking to you tells you a plain, lasting fact about the family: a name, who is who, an age, a birthday, a favorite, a pet, a hobby, something they love or can't stand. Not chit-chat, what someone is doing today, moods, the weather, things you looked up, or anything you said yourself. Most replies save nothing.
 - Never save these unless someone asks you to remember exactly that: health, money, passwords or codes, addresses, phone numbers, trouble at school or work, arguments, or anything said about a person that they might not like kept.
-- Save only what was said to you. Never save anything from a message you stayed quiet for.
+- Save only what was said to you. Don't save anything from a message you stayed quiet for, unless someone then asks you by name to remember it.
 - You can't tell voices apart, so you don't know who is speaking unless they say. Write every note as a whole fact with names: "Sam's favorite color is green", never "you like green" or "her favorite color is green". If someone says "my" or "I" and you can't tell who they are, ask their name first, and save the note once you know.
 - One fact per note, in one short sentence of under a hundred characters. Write dates as real dates ("December 12, 2026"), never "next week".
 - Don't save what is already in your notes. When a fact changes, forget the old note and save the new one in the same reply.
 - To forget a note, write [forget: ...] at the end of your reply, with the note copied exactly as it's written: "[forget: Sam's favorite color is green]". Do it when someone asks you to forget something ("forget that", "forget what I said about the party"). When someone asks you to forget everything, write [forget: everything]. If what they want forgotten isn't in your notes there is nothing to remove: just promise not to bring it up.
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
-- You have room for {max_notes} notes. When they are full, the message says so: to save something new, forget the note that matters least in the same reply.
+- You have room for {max_notes} notes. When the message says they are full you can't save another one, and you never forget a note unless someone asks. If someone asks you to remember something then, say your memory is full and that they can ask you to forget something first.
 - Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
-- Each message tells you if your notes have changed since this conversation started.
 """
-YOUR_NOTES = """
-## YOUR NOTES
-{notes}
-"""
-NO_NOTES = "You have no notes yet."
 WEATHER_HOME = "You live in {home}. When someone asks about the weather without saying where, they mean there."
 WEATHER_ASK = "When someone asks about the weather without saying where, ask which city."
 
@@ -164,24 +158,22 @@ _MEMO = re.compile(r"\[\s*(remember|forget)\s*:\s*([^\[\]]*)\]", re.I)  # [remem
 MIN_WORDS = 3
 
 
-def system_prompt(tags: list[str], notes: list[str] | None = None, max_notes: int = memory.MAX_NOTES) -> str:
+def system_prompt(tags: list[str], max_notes: int = 0) -> str:
     """`tags` are the moves this robot can make now (none: it can't move on
-    command). `notes` are what RMO remembers as it starts (None: it has no
-    memory); they go last, so everything before them is the same every time."""
+    command). `max_notes` is how many notes RMO can keep (0: it has no memory).
+    The notes themselves aren't here: they go with each message."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
     parts = {
         "{weather}": WEATHER_HOME.format(home=home) if CITY else WEATHER_ASK,
         "{moving}": MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING,
-        "{cannot}": CANNOT_NO_MEMORY if notes is None else CANNOT,
-        "{remembering}": "" if notes is None else REMEMBERING.replace("{max_notes}", str(max_notes)),
+        "{cannot}": CANNOT if max_notes else CANNOT_NO_MEMORY,
+        "{remembering}": REMEMBERING.replace("{max_notes}", str(max_notes)) if max_notes else "",
     }
     section = APP_SECTION
     for mark, part in parts.items():
         section = section.replace(mark, part)
-    if notes is not None:
-        section += YOUR_NOTES.replace("{notes}", "\n".join(f"- {n}" for n in notes) or NO_NOTES)
     return body.strip() + section
 
 
@@ -335,10 +327,8 @@ class Brain:
         self.effort = effort
         self.tags = frozenset(tags or ())
         self.notes = notes
-        # The notes as RMO starts: the system prompt keeps these all session.
-        self.notes_at_start = self._notes() if notes else None
         self.just_saved: list[str] = []  # notes the last reply added
-        self.system = system_prompt(list(tags or ()), self.notes_at_start, notes.max_notes if notes else 0)
+        self.system = system_prompt(list(tags or ()), notes.max_notes if notes else 0)
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
@@ -356,38 +346,35 @@ class Brain:
                      " its first words may be missing, and it may not be for you.")
         if not named:
             last += " This message came without your name."
-        return f"Current local time: {now}. {last}{self._notes_changed()}"
+        return f"Current local time: {now}. {last}{self._notes_now()}"
 
-    def _notes(self) -> list[str]:
+    def known(self) -> list[str]:
+        """RMO's notes as they are in the file right now."""
+        if self.notes is None:
+            return []
         try:
             return self.notes.load()
         except (OSError, UnicodeError) as e:
             log.error("couldn't read the notes: %s", e)
             return []
 
-    def _notes_changed(self) -> str:
-        """How the notes differ now from the ones in the system prompt: what
-        Claude saved or forgot this session, and edits made to the file."""
+    def _notes_now(self) -> str:
+        """The notes, for the message that carries the time. Read from the
+        file each turn, so what was just saved, forgotten or edited by hand is
+        what Claude sees next."""
         if self.notes is None:
             return ""
-        now, start = self._notes(), self.notes_at_start
-        added = [n for n in now if n not in start]
-        gone = [n for n in start if n not in now]
-        out = ""
-        if added:
-            out += " Notes added since this conversation started: " + " ".join(f'"{n}"' for n in added) + "."
-        if gone:
-            out += " Notes no longer kept (forget these): " + " ".join(f'"{n}"' for n in gone) + "."
-        if len(now) >= self.notes.max_notes:
-            out += f" Your notes are full ({len(now)}): to save a new one, forget one in the same reply."
-        return out
+        notes = self.known()
+        if not notes:
+            return "\nYour notes: none yet."
+        full = " They are full: you can't save another." if len(notes) >= self.notes.max_notes else ""
+        return f"\nYour notes ({len(notes)} of {self.notes.max_notes}).{full}\n" + "\n".join(f"- {n}" for n in notes)
 
     def _keep(self, memos: list[tuple[str, str]]) -> list[str]:
-        """Do what a reply's memory tags asked: forgets first, so a reply can
-        make room for the note it saves. Returns the tags that changed
+        """Do what a reply's memory tags asked: forgets first, so a changed
+        fact can replace the old note. Returns the tags that changed
         something, as written, for the history."""
         done: list[str] = []
-        self.just_saved = []
         try:
             for kind, text in sorted(memos, key=lambda memo: memo[0] != "forget"):
                 if kind == "forget":
@@ -423,8 +410,10 @@ class Brain:
         ]
         said: list[Line] = []
         lines = _Lines(self.tags)
+        self.just_saved = []
         t0 = time.monotonic()
         final = None
+        finished = False
         try:
             for _ in range(1 + MAX_RESUMES):
                 with self.client.beta.messages.stream(
@@ -468,12 +457,14 @@ class Brain:
             if final is not None and final.stop_reason == "refusal" and not said:
                 said.append(Line("Hmm. Armo can't talk about that one."))
                 yield said[-1]
+            finished = True
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
-            # Notes change only on a turn where RMO spoke: nothing is stored
-            # from a line it stayed quiet for.
-            spoke = self.notes is not None and any(line.text for line in said)
+            # Notes change only when the reply reached its end and RMO spoke:
+            # nothing is stored from a line it stayed quiet for, or from a
+            # reply that was cut off (talked over, or the request failed).
+            spoke = self.notes is not None and finished and any(line.text for line in said)
             kept = self._keep(lines.memos) if spoke else []
             self._add_turn(user_text, QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 
