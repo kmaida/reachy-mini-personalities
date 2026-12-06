@@ -13,6 +13,10 @@
     notes   a reply that ends with [remember: ...] or [forget: ...] changes
             what RMO knows about the family from one conversation to the next
             (memory.py); the tags are never spoken
+    timers  a reply that ends with [timer: ...] or [remind: ...] sets one
+            (timers.py). When it comes due RMO says so by itself, in the next
+            moment nobody is speaking, napping or not, and once more half a
+            minute later unless someone answers
 
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
@@ -45,12 +49,13 @@ from reachy_mini.utils.interpolation import distance_between_poses
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 
 from .brain import Brain
-from .gate import Gate, nap_command, not_you, only_name
+from .gate import Gate, has_name, nap_command, not_you, only_name
 from .listen import Listener
 from .memory import Notes
 from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion
 from .moves import Moves
 from .robot_audio import RobotAudio
+from .timers import Timers
 
 log = logging.getLogger("rmo")
 
@@ -69,6 +74,10 @@ WAKE_LINES = [
     "Beep boop, Armo is awake again! What did I miss?",
     "Good morning, good morning! Armo had a very nice nap.",
 ]
+# A due timer's line is made this long before its time, so it's said on time:
+# the voice takes 1.3 to 2.5 seconds to make one.
+PREPARE_S = 4.0
+DUE_MOVE = "excited"
 
 
 class RMOChat(ReachyMiniApp):
@@ -82,9 +91,11 @@ class RMOChat(ReachyMiniApp):
         listener.warm_up()
         moves = Moves()
         notes = Notes()
-        brain = Brain(notes, tags=moves.tags)
-        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes)",
-                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(notes.load()))
+        timers = Timers()
+        brain = Brain(notes, timers, tags=moves.tags)
+        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders)",
+                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(notes.load()),
+                 len(timers.items))
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
@@ -92,69 +103,125 @@ class RMOChat(ReachyMiniApp):
         motion = Motion(reachy_mini, moves).start()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
-        gate = Gate()
-        napping = False
         try:
-            self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
-            brain.spoke_at = time.monotonic()
-            gate.spoke(brain.spoke_at)
-            while not stop_event.is_set():
-                if not napping:
-                    motion.set(LISTENING)
-                    log.info("listening")
-                turn = listener.next_turn(stop_event)
-                if turn is None:
-                    break
-                heard_at = time.monotonic()
-                text = listener.transcribe(turn.audio)
-                stt_s = time.monotonic() - heard_at
-                order = nap_command(text)
-                # What follows never logs the words of a line that stays on this Mac.
-                if napping:
-                    if order != "wake":
-                        log.info("napping: heard %.1fs of speech, not the wake phrase", turn.voiced_s)
-                        continue
-                    log.info("heard the wake phrase: waking up")
-                    napping = False
-                    wake(reachy_mini, motion)
-                    self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello")
-                    brain.spoke_at = time.monotonic()
-                    gate.spoke(brain.spoke_at)
-                    continue
-                if not text:
-                    log.info("heard %.1fs of speech but no words", turn.voiced_s)
-                    continue
-                if order == "sleep":
-                    log.info("told to nap: sleeping until the wake phrase")
-                    self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy")
-                    nap(reachy_mini, motion)
-                    napping = True
-                    continue
-                why = gate.passes(text, turn.started, turn.interrupted)
-                if why is None:
-                    log.info("heard %d words without RMO's name: not sent", len(text.split()))
-                    continue
-                if only_name(text):  # "Armo?" and a pause: listen for what comes next
-                    log.info("heard RMO's name alone: listening for a follow-up")
-                    motion.perk()
-                    gate.spoke(time.monotonic())
-                    continue
-                if not_you(text):  # RMO answered something that wasn't for it
-                    log.info("told that wasn't for RMO: quiet until its name")
-                    motion.cancel()
-                    motion.play("oops")
-                    brain.told_not_you(text)
-                    gate.close()
-                    continue
-                log.info("heard (%s): %s", why, text)
-                motion.set(THINKING)
-                if self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s, named=why == "name"):
-                    gate.spoke(time.monotonic())
-                else:
-                    gate.close()  # not for RMO: the next line needs the name again
+            self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, stop_event)
         finally:
             motion.stop()
             mic.close()
+
+    def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, stop_event) -> None:
+        """Greet, then take turns until stopped. (Apart from `run` so that
+        tests/test_timers.py can drive it with stand-ins and no robot.)"""
+        napping = False
+        self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
+        brain.spoke_at = time.monotonic()
+        gate.spoke(brain.spoke_at)
+        while not stop_event.is_set():
+            if not napping:
+                motion.set(LISTENING)
+                log.info("listening")
+            # Waits for someone to speak, or for a timer to come due in a
+            # moment when nobody is speaking.
+            turn = listener.next_turn(stop_event, or_when=lambda: bool(timers.due(PREPARE_S)))
+            if turn is None:
+                if stop_event.is_set() or listener.dead:
+                    break
+                self._announce(mic, motion, voice, listener, brain, gate, timers, napping, stop_event)
+                continue
+            heard_at = time.monotonic()
+            text = listener.transcribe(turn.audio)
+            stt_s = time.monotonic() - heard_at
+            order = nap_command(text)
+            # Someone who says RMO's name has heard the timer it just said,
+            # napping or not: it isn't said again.
+            if has_name(text):
+                self._settled(timers)
+            # What follows never logs the words of a line that stays on this Mac.
+            if napping:
+                if order != "wake":
+                    log.info("napping: heard %.1fs of speech, not the wake phrase", turn.voiced_s)
+                    continue
+                log.info("heard the wake phrase: waking up")
+                napping = False
+                wake(reachy_mini, motion)
+                self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello")
+                brain.spoke_at = time.monotonic()
+                gate.spoke(brain.spoke_at)
+                continue
+            if not text:
+                log.info("heard %.1fs of speech but no words", turn.voiced_s)
+                continue
+            if order == "sleep":
+                log.info("told to nap: sleeping until the wake phrase")
+                self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy")
+                nap(reachy_mini, motion)
+                napping = True
+                continue
+            why = gate.passes(text, turn.started, turn.interrupted)
+            if why is None:
+                log.info("heard %d words without RMO's name: not sent", len(text.split()))
+                continue
+            if only_name(text):  # "Armo?" and a pause: listen for what comes next
+                log.info("heard RMO's name alone: listening for a follow-up")
+                motion.perk()
+                gate.spoke(time.monotonic())
+                continue
+            if not_you(text):  # RMO answered something that wasn't for it
+                log.info("told that wasn't for RMO: quiet until its name")
+                motion.cancel()
+                motion.play("oops")
+                brain.told_not_you(text)
+                gate.close()
+                continue
+            log.info("heard (%s): %s", why, text)
+            motion.set(THINKING)
+            if self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s, named=why == "name"):
+                gate.spoke(time.monotonic())
+                self._settled(timers)  # RMO answered someone: they are there, and heard
+            else:
+                gate.close()  # not for RMO: the next line needs the name again
+
+    _made: tuple[str, np.ndarray] | None = None  # a due line, voiced and waiting for its moment
+
+    def _announce(self, mic, motion, voice, listener, brain, gate, timers, napping: bool, stop_event) -> None:
+        """Say the timer or reminder that is due (or will be within PREPARE_S),
+        in a moment when nobody is speaking. If someone starts before its
+        time, nothing is said now: the line keeps, and the loop comes back
+        here in the next quiet moment. Once begun the line is said to the end,
+        whoever talks over it: it's short, and it is there to be heard. During
+        a nap RMO says it lying down, without moving, and stays asleep."""
+        due = timers.due(PREPARE_S)
+        if not due:  # dropped as too late since the loop looked
+            return
+        item, line = due[0], timers.line(due[0])
+        if self._made is None or self._made[0] != line:
+            mic.resume()
+            audio = voice.line(line)
+            if mic.stopped:  # someone spoke as RMO's last words faded, and the voice gave up on the line
+                return
+            self._made = (line, audio)
+        while timers.now() < item.next:
+            if stop_event.is_set() or listener.busy:
+                return
+            time.sleep(0.05)
+        # Still due, in these words? (Not if the Mac slept through its time.)
+        if stop_event.is_set() or listener.busy or item not in timers.due() or timers.line(item) != line:
+            return
+        audio, self._made = self._made[1], None
+        if audio.size == 0:
+            log.warning("the voice couldn't make this line; counting it as said: %s", line)
+        log.info("%s%s: %s", "napping, but saying it: " if napping else "", item.name, line)
+        self._play(mic, None if napping else motion, audio, move=DUE_MOVE, hold=True)
+        timers.said(item)
+        brain.announced(item.name, line)
+        brain.spoke_at = time.monotonic()
+        if not napping:
+            gate.spoke(brain.spoke_at)  # "thanks!" needs no name
+
+    @staticmethod
+    def _settled(timers) -> None:
+        for item in timers.answered():
+            log.info("%s: someone answered, so it isn't said again", item.name)
 
     def _respond(self, mic, motion, voice, brain, text, turn, heard_at, stt_s, named: bool = True) -> bool:
         """Answer a line. False if RMO said nothing (it wasn't for RMO)."""
@@ -252,18 +319,30 @@ class RMOChat(ReachyMiniApp):
             end = span[1]
         return None if start is None else (start, end)
 
-    @staticmethod
-    def _say(mic: RobotAudio, motion: Motion, voice: RMOVoice, line: str, move: str | None = None) -> None:
+    def _say(self, mic: RobotAudio, motion: Motion, voice: RMOVoice, line: str, move: str | None = None) -> None:
         """Say a fixed line, with a move if one is named, and wait for it to
         finish (or be interrupted)."""
         mic.resume()
-        audio = voice.line(line)
-        motion.set(SPEAKING)
-        if move:
-            motion.play(move)
-        mic.play(audio, SAMPLE_RATE)
-        while mic.speaking:
-            time.sleep(0.05)
+        self._play(mic, motion, voice.line(line), move)
+
+    @staticmethod
+    def _play(mic: RobotAudio, motion: Motion | None, audio: np.ndarray, move: str | None = None,
+              hold: bool = False) -> None:
+        """Play a line that is already voiced, and wait for it to finish (or
+        be interrupted). With no `motion` (a nap) the body stays as it is.
+        With `hold`, talking over it doesn't stop it (see robot_audio.py)."""
+        mic.resume()
+        if motion is not None:
+            motion.set(SPEAKING)
+            if move:
+                motion.play(move)
+        try:
+            mic.play(audio, SAMPLE_RATE, hold=hold)
+            # A held line is held until its sound has left the room too.
+            while mic.echoing if hold else mic.speaking:
+                time.sleep(0.05)
+        finally:
+            mic.release()
 
 
 def heard_before(played: list[tuple[str, float, float]], cut: float) -> str:

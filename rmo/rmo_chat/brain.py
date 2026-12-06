@@ -27,6 +27,11 @@ Claude ends a reply with [remember: ...] or [forget: ...] to change them. Those
 tags are never spoken, and they count only once the reply has reached its end
 and RMO has said something.
 
+Timers and reminders (timers.py) work the same way: Claude ends a reply with
+[timer: 300 | pasta], [remind: 2026-12-07 07:00 | take the trash out] or
+[cancel: pasta], and what is waiting goes with each message, with how long each
+has left. Saying that one is due needs no Claude: the app does that by itself.
+
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
 client picks either up. In the environment or personalities/.env:
     RMO_MODEL, RMO_EFFORT   override the model and effort
@@ -52,6 +57,7 @@ import anthropic
 
 from .memory import Notes
 from .moves import TAGS, describe
+from .timers import Timers
 
 log = logging.getLogger("rmo.brain")
 
@@ -108,6 +114,18 @@ APP_SECTION = """
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
 - Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
 
+## TIMERS AND REMINDERS
+- You can set timers and reminders. When one comes due your voice says so by itself, with no message reaching you, and says it once more half a minute later if nobody answers. The ones waiting come with each message, under "Your timers and reminders", with how long each has left. That list is what is really set, whatever was said earlier.
+- To set a timer, end your reply with [timer: seconds | label], after your last sentence: "Okay, five minutes, starting now! [timer: 300 | pasta]" The seconds are a plain number: an hour and a half is 5400. The label is what it's for in a word or two ("pasta", "tooth brushing"), or its length when nobody said ("five minute"). Your voice will say "the pasta timer is done".
+- To set a reminder, end with [remind: when | what]: "Okay, Armo will remind you at seven tomorrow morning! [remind: 2026-12-07 07:00 | take the trash out]" "When" is the local date and time, written exactly like that with a twenty-four hour clock, worked out from the current time that comes with the message. For "in twenty minutes" write the seconds instead: [remind: 1200 | check the oven]. "What" is the thing itself, as your voice will say it after "Armo has a reminder:": "take the trash out", "Sam's piano lesson". Write its numbers as words.
+- A clock time with no day means the next time the clock shows it: "at seven", asked at six in the evening, is seven this evening; asked at eight in the evening, it is seven tomorrow morning. If you really can't tell when they mean, ask.
+- To cancel one, end with [cancel: label], the label copied from the list. [cancel: everything] cancels them all. To change one, cancel it and set it again in the same reply.
+- A timer or reminder exists only because of its tag. Never say you set or cancelled one without writing the tag, and write a tag only when someone asks you to, in a message meant for you.
+- These tags are never spoken. Say in a few words what you set or cancelled, and for when.
+- At most ten can wait at once, none sooner than five seconds or further than a year ahead. When the message says they are full, say so, and that one has to be cancelled first. You can't make one that repeats ("every morning at eight"): say you can't do that yet, and offer to set the next one.
+- When someone asks how long is left, or what is set, answer from the list, rounded the way a person would say it. If the list has nothing like it, say there is none.
+- When your voice has just said one is due, you'll see that in the conversation. A "thank you" or "stop" right after it is for you: answer in a few words.
+
 ## WHEN TO STAY QUIET
 - Your microphone is always on, but only some of what it hears reaches you: what someone says with your name in it, what's said in the ten seconds after you speak, and what's said over you while you talk. So some of what reaches you still isn't meant for you: people carrying on with each other after you answered, or mentioning you to someone else. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Arlo", "Arvo", "Armand", "Arnold", "Remo" or "Elmo". You also answer to "Reachy" and "Reachy Mini".
 - If a message isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
@@ -146,7 +164,8 @@ _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", re.I)
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
-_MEMO = re.compile(r"\[\s*(remember|forget)\s*:\s*([^\[\]]*)\]", re.I)  # [remember: Sam's birthday is in May]
+# [remember: Sam's birthday is in May], [timer: 300 | pasta]: what a reply asks RMO to keep or drop
+_MEMO = re.compile(r"\[\s*(remember|forget|timer|remind|cancel)\s*:\s*([^\[\]]*)\]", re.I)
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
 # such lines up to three times before RMO's first word.
@@ -228,14 +247,15 @@ class _Lines:
     """Streamed text in, lines for the voice out: a sentence at a time, short
     ones joined onto the next, each with the move its tag asked for. Holds back
     a reply that starts like the quiet marker until it's clear whether it is
-    one. [remember: ...] and [forget: ...] are taken out and listed in `memos`."""
+    one. [remember: ...] and [forget: ...], and [timer: ...], [remind: ...] and
+    [cancel: ...], are taken out and listed in `memos`."""
 
     def __init__(self, tags: frozenset[str] = frozenset(TAGS)) -> None:
         self.tags = tags
         self.buf = ""
         self.held = ""
         self.move: str | None = None  # the tag waiting for its line
-        self.memos: list[tuple[str, str]] = []  # ("remember" or "forget", the note)
+        self.memos: list[tuple[str, str]] = []  # ("remember", the note), ("timer", "300 | pasta")
         self.decided = False
         self.quiet = False
 
@@ -298,15 +318,19 @@ class _Lines:
 
 
 class Brain:
-    def __init__(self, notes: Notes, model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None):
-        """`notes` is where RMO keeps what it remembers (see memory.py). `tags`
-        are the moves the robot can make (see moves.py); none by default."""
+    def __init__(self, notes: Notes, timers: Timers, model: str = MODEL, effort: str = EFFORT,
+                 tags: list[str] | None = None):
+        """`notes` is where RMO keeps what it remembers (see memory.py), and
+        `timers` its timers and reminders (see timers.py). `tags` are the
+        moves the robot can make (see moves.py); none by default."""
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
         self.notes = notes
+        self.timers = timers
         self.just_saved: list[str] = []  # the notes the last reply added
+        self.just_set: list = []  # and the timers and reminders it set
         self.system = system_prompt(list(tags or ()))
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
@@ -325,7 +349,7 @@ class Brain:
                      " its first words may be missing, and it may not be for you.")
         if not named:
             last += " This message came without your name."
-        return f"Current local time: {now}. {last}{self._notes_now()}"
+        return f"Current local time: {now}. {last}{self._notes_now()}\n{self.timers.listing()}"
 
     def _notes_now(self) -> str:
         """The notes as the file has them at this moment, for the message that
@@ -337,19 +361,30 @@ class Brain:
         full = " They are full: you can't save another." if len(notes) >= self.notes.max_notes else ""
         return f"\nYour notes ({len(notes)} of {self.notes.max_notes}).{full}\n" + "\n".join(f"- {n}" for n in notes)
 
-    def _keep(self, memos: list[tuple[str, str]]) -> None:
-        """Do what memory tags asked: forgets first, so a changed fact can
-        replace its old note even when the notes are full."""
+    def _keep(self, memos: list[tuple[str, str]], asked: float | None = None) -> None:
+        """Do what the tags at the end of a reply asked. Forgets and cancels go
+        first, so a changed fact or timer can replace its old one even when
+        they are full. A timer's seconds count from `asked`."""
         try:
-            for kind, note in sorted(memos, key=lambda memo: memo[0] != "forget"):
+            for kind, text in sorted(memos, key=lambda memo: memo[0] not in ("forget", "cancel")):
                 if kind == "forget":
                     # The words of a forgotten note stay out of the log.
-                    log.info("notes forgotten: %d", len(self.notes.forget(note)))
-                elif why := self.notes.add(note):
-                    log.info("note not saved: %s", why)
+                    log.info("notes forgotten: %d", len(self.notes.forget(text)))
+                elif kind == "remember":
+                    if why := self.notes.add(text):
+                        log.info("note not saved: %s", why)
+                    else:
+                        log.info("remembered: %s", text)
+                        self.just_saved.append(text)
+                elif kind == "cancel":
+                    log.info("cancelled: %s", ", ".join(item.name for item in self.timers.cancel(text)) or "nothing")
                 else:
-                    log.info("remembered: %s", note)
-                    self.just_saved.append(note)
+                    item = self.timers.set(kind, text, asked)
+                    if isinstance(item, str):
+                        log.info("%s not set (%s): %s", kind, item, text)
+                    else:
+                        log.info("set: %s, due in %.0fs", item.name, item.at - self.timers.now())
+                        self.just_set.append(item)
         except OSError as e:
             log.error("couldn't change the notes: %s", e)
 
@@ -369,9 +404,10 @@ class Brain:
             {"role": "system", "content": self._context(interrupting, named)},
         ]
         said: list[Line] = []
-        kept: list[str] = []  # the memory tags acted on, as written
+        kept: list[str] = []  # the memory and timer tags acted on, as written
         lines = _Lines(self.tags)
-        self.just_saved = []
+        self.just_saved, self.just_set = [], []
+        asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
         t0 = time.monotonic()
         final = None
         try:
@@ -417,16 +453,16 @@ class Brain:
             if final is not None and final.stop_reason == "refusal" and not said:
                 said.append(Line("Hmm. Armo can't talk about that one."))
                 yield said[-1]
-            # Notes change only here: the reply reached its end and RMO spoke.
-            # A quiet turn stores nothing, and neither does a reply that was
-            # cut off (talked over, or the request failed).
+            # Notes and timers change only here: the reply reached its end and
+            # RMO spoke. A quiet turn stores and sets nothing, and neither does
+            # a reply that was cut off (talked over, or the request failed).
             if any(line.text for line in said):
-                self._keep(lines.memos)
-                kept = [f"[{kind}: {note}]" for kind, note in lines.memos]
+                self._keep(lines.memos, asked)
+                kept = [f"[{kind}: {text}]" for kind, text in lines.memos]
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
-            # Claude sees its own tags in the history, memory tags included.
+            # Claude sees its own tags in the history, memory and timer tags included.
             self._add_turn(user_text, QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 
     @staticmethod
@@ -442,9 +478,20 @@ class Brain:
     def told_not_you(self, user_text: str) -> None:
         """Someone said RMO's last answer wasn't for it. Nothing is sent now;
         Claude sees this with the next message. A note saved from that line
-        is taken back."""
+        is taken back, and so is a timer or reminder it set."""
         self._keep([("forget", note) for note in self.just_saved])
+        for item in self.just_set:
+            self.timers.drop(item)
+            log.info("taken back: %s", item.name)
+        self.just_saved, self.just_set = [], []
         self._add_turn(f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
+
+    def announced(self, what: str, line: str) -> None:
+        """RMO said by itself that a timer or reminder came due. Nothing is
+        sent now; Claude sees it in the history with the next message, so
+        "thanks, Armo" or "what was that for?" makes sense to it."""
+        self.just_saved, self.just_set = [], []  # "not you" now is about this line
+        self._add_turn(f"[Nobody spoke. Your {what} came due, and your voice said this by itself.]", line)
 
     def cut_short(self, heard: str) -> None:
         """RMO was interrupted: the history keeps only the words that played."""

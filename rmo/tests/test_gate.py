@@ -47,7 +47,10 @@ class Nap(unittest.TestCase):
     def test_talk_about_sleep_is_not_an_order(self):
         for line in ("Armo, did you sleep well?", "Armo, I need to go to sleep soon.", "Armo, when do you go to sleep?",
                      "Armo, what happens if I say good night?", "Armo, why did she wake up so early?",
-                     "Armo, how do I wake up earlier?", "Armo, tell me a story about a sleepy bear."):
+                     "Armo, how do I wake up earlier?", "Armo, tell me a story about a sleepy bear.",
+                     # A reminder about bedtime is for Claude, not an order to nap.
+                     "Armo, remind me at ten to go to sleep.", "Armo, remind Sam at eight that it's time for bed.",
+                     "Armo, set a timer for nap time, twenty minutes.", "Armo, set a reminder to wake up Sam at seven."):
             self.assertIsNone(nap_command(line), line)
 
 

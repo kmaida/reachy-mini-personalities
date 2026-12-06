@@ -14,6 +14,8 @@ calls `stop()`, which empties the speaker within about 50 ms (the SDK's
 `clear_player()`; later playback still comes out of the robot, checked
 2026-12-06). After `stop()`, `play()` does nothing until `resume()`, so a
 sentence that was still being made can't start playing after the interruption.
+A line played with `hold` (a timer coming due) is the exception: `stop()` leaves
+it alone, so it is said to the end whoever talks over it.
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ class RobotAudio:
         self._lock = threading.Lock()
         self._until = 0.0
         self.stopped = False  # someone interrupted; set by stop(), cleared by resume()
+        self.hold = False  # a line is playing that stop() must leave alone; cleared by release()
         self.stopped_at = 0.0
 
     # -- lifecycle -------------------------------------------------------
@@ -59,29 +62,40 @@ class RobotAudio:
 
     # -- speaker -----------------------------------------------------------
 
-    def play(self, audio: np.ndarray, sample_rate: int) -> tuple[float, float] | None:
+    def play(self, audio: np.ndarray, sample_rate: int, hold: bool = False) -> tuple[float, float] | None:
         """Queue audio behind what's already queued. Returns when it starts and
-        ends (time.monotonic()), or None if RMO has been interrupted."""
+        ends (time.monotonic()), or None if RMO has been interrupted. With
+        `hold` it plays whatever happened a moment ago, and stop() does
+        nothing until release()."""
         data = resample(audio, sample_rate, self.out_rate)
         with self._lock:
-            if self.stopped:
+            if hold:
+                self.hold, self.stopped = True, False
+            elif self.stopped:
                 return None
             self.mini.media.push_audio_sample(data)
             start = max(self._until, time.monotonic())
             self._until = start + data.size / self.out_rate
             return start, self._until
 
-    def stop(self) -> None:
-        """Someone interrupted: drop queued playback, and refuse more until resume()."""
+    def stop(self) -> bool:
+        """Someone interrupted: drop queued playback, and refuse more until
+        resume(). False if nothing was stopped: it already was, or the line
+        that is playing is held."""
         with self._lock:
-            if self.stopped:
-                return
+            if self.stopped or self.hold:
+                return False
             self.stopped, self.stopped_at = True, time.monotonic()
             self.mini.media.audio.clear_player()
             self._until = 0.0
+            return True
 
     def resume(self) -> None:
         self.stopped = False
+
+    def release(self) -> None:
+        """The held line is over."""
+        self.hold = False
 
     @property
     def speaking(self) -> bool:

@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat.brain import Brain, Line, _Lines  # noqa: E402
 from rmo_chat.memory import MAX_CHARS, Notes  # noqa: E402
+from rmo_chat.timers import Timers  # noqa: E402
 
 
 def parse(reply: str, chunk: int = 3) -> tuple[list[Line], list[tuple[str, str]]]:
@@ -170,7 +171,7 @@ class Remembering(unittest.TestCase):
 
     def start(self, max_notes: int = 40) -> Brain:
         """RMO starting up: a new Brain reading the same notes file."""
-        return Brain(Notes(self.path, max_notes=max_notes))
+        return Brain(Notes(self.path, max_notes=max_notes), Timers(self.path.with_name("timers.json")))
 
     def turn(self, heard: str, reply: str, brain: Brain | None = None) -> str:
         """One turn; what RMO said out loud."""
@@ -212,7 +213,7 @@ class Remembering(unittest.TestCase):
         self.turn("Armo, our cat is called Miso.", "Miso is a very good name! [remember: The family's cat is called Miso]")
         self.assertIn("Your notes: none yet.", self.sent())
         self.turn("Armo, what is our cat called?", "Your cat is Miso, of course!", self.start())  # after a restart
-        self.assertTrue(self.sent().endswith("\nYour notes (1 of 40).\n- The family's cat is called Miso"))
+        self.assertIn("\nYour notes (1 of 40).\n- The family's cat is called Miso\n", self.sent())
         first, second = self.claude.sent
         self.assertEqual(first["system"], second["system"])
         self.assertNotIn("Miso", first["system"][0]["text"])

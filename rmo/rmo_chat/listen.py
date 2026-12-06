@@ -20,6 +20,7 @@ import queue
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -82,6 +83,8 @@ class Listener:
         self._torch = torch
         self.vad = load_silero_vad()
         self._turns: queue.Queue[Turn | None] = queue.Queue()
+        self.hearing = False  # someone is in the middle of saying something
+        self.dead = False  # the listener thread stopped
 
     def warm_up(self) -> None:
         """Load Whisper's weights and compile, so the first turn isn't slow."""
@@ -92,21 +95,30 @@ class Listener:
     def start(self, mic: RobotAudio, stop: threading.Event) -> None:
         threading.Thread(target=self._run, args=(mic, stop), name="rmo-listen", daemon=True).start()
 
-    def next_turn(self, stop: threading.Event) -> Turn | None:
+    def next_turn(self, stop: threading.Event, or_when: Callable[[], bool] | None = None) -> Turn | None:
         """Block until someone has said something and stopped. None if `stop`
-        was set first, or the listener thread died."""
+        was set first, or the listener thread died (`dead`), or `or_when()`
+        turned true in a moment when nobody was speaking: the app has
+        something to say by itself (a timer)."""
         while not stop.is_set():
             try:
                 return self._turns.get(timeout=0.2)
             except queue.Empty:
-                continue
+                if or_when is not None and not self.busy and or_when():
+                    return None
         return None
+
+    @property
+    def busy(self) -> bool:
+        """Someone is speaking, or what they said is waiting for the app."""
+        return self.hearing or not self._turns.empty()
 
     def _run(self, mic: RobotAudio, stop: threading.Event) -> None:
         try:
             self._listen(mic, stop)
         except Exception:
             log.exception("the listener stopped")
+        self.dead = True
         self._turns.put(None)  # the app ends rather than go on deaf
 
     def _listen(self, mic: RobotAudio, stop: threading.Event) -> None:
@@ -128,19 +140,22 @@ class Listener:
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
                 if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing:
-                    log.info("speech-like sound for %.2fs while RMO talked: not enough to stop", run * FRAME_S)
+                    log.info("speech-like sound for %.2fs while RMO talked: %s", run * FRAME_S,
+                             "not stopped, it was saying a timer" if mic.hold else "not enough to stop")
                 run = run + 1 if p >= SPEECH_PROB else 0
                 # While RMO's voice is in the air, only a longer run counts, and
-                # it stops RMO first.
+                # it stops RMO first. A timer coming due is the exception:
+                # mic.stop() leaves that line alone, it is said to the end, and
+                # nothing said over it starts a turn.
                 talking = mic.echoing
-                if talking and run >= BARGE_IN_FRAMES:
-                    mic.stop()
+                if talking and run >= BARGE_IN_FRAMES and mic.stop():
                     log.info("someone spoke over RMO: stopped talking")
                     interrupted, talking = True, False
                 if not started:
                     pre.append(frame)
                     if run >= START_FRAMES and not talking:
                         started, voiced, quiet, last_voiced = True, run, 0, now
+                        self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
                     continue
                 frames.append(frame)
@@ -156,7 +171,7 @@ class Listener:
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
                     self.vad.reset_states()
-                    started = interrupted = False
+                    started = interrupted = self.hearing = False
                     run, frames = 0, []
                     pre.clear()
 

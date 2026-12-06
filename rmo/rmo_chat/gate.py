@@ -42,7 +42,9 @@ _SLEEP = re.compile(r"\b(?:go (?:back )?to sleep|go to bed|take a nap|nap ?time|
 _WAKE = re.compile(r"\b(?:wake up|wakey|good morning|rise and shine|time to (?:wake|get) up)\b", re.I)
 # Words that make it talk about sleep, not an order: "I need to go to sleep
 # soon", "when do you go to sleep?". ("Can you go to sleep" is still an order.)
-_NOT_AN_ORDER = re.compile(r"\b(?:i|i'm|i'll|we|we're|he|she|they|when|why|how|what|if|did|does|didn't|doesn't)\b", re.I)
+# Nor is a reminder or timer about bedtime: "remind me at nine to go to bed".
+_NOT_AN_ORDER = re.compile(r"\b(?:i|i'm|i'll|we|we're|he|she|they|when|why|how|what|if|did|does|didn't|doesn't"
+                           r"|remind|reminder|timer|alarm)\b", re.I)
 
 
 _NOT_YOU = re.compile(r"\b(?:not you|not (?:talking|speaking) to you|not for you|not meant for you"

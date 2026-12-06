@@ -1,0 +1,631 @@
+"""Checks for RMO's timers and reminders that need no robot and no Claude: `.venv/bin/python -m unittest discover tests`.
+
+  - [timer: ...], [remind: ...] and [cancel: ...] in a reply are found, and never spoken
+  - seconds count from when the person asked; a date and time is the Mac's local time
+  - limits on how soon, how far ahead and how many; cancelling by label; the file, read back after a restart
+  - each is said when due and once more half a minute later, unless someone answers
+  - in the app's own loop, with stand-ins for the robot: said on time, never over a person or over RMO's own
+    reply, said during a nap without getting up, and said late if it came due while RMO was off
+
+The clock is a made-up one that only moves when the test (or a stand-in) moves it.
+"""
+
+from __future__ import annotations
+
+import queue
+import sys
+import tempfile
+import threading
+import unittest
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_memory import _Claude  # noqa: E402
+
+from rmo_chat import app as app_mod  # noqa: E402
+from rmo_chat import brain as brain_mod  # noqa: E402
+from rmo_chat import listen as listen_mod  # noqa: E402
+from rmo_chat.app import DUE_MOVE, RMOChat  # noqa: E402
+from rmo_chat.brain import Brain, Line, _Lines  # noqa: E402
+from rmo_chat.gate import Gate  # noqa: E402
+from rmo_chat.listen import Listener  # noqa: E402
+from rmo_chat.memory import Notes  # noqa: E402
+from rmo_chat.motion import SPEAKING  # noqa: E402
+from rmo_chat.robot_audio import RobotAudio  # noqa: E402
+from rmo_chat.timers import AGAIN_S, LATE_S, MAX_LABEL, Timers  # noqa: E402
+
+SIX_PM = datetime(2026, 12, 6, 18, 0).timestamp()  # a Sunday
+
+
+class Clock:
+    """The Mac's clock, made up: it moves only when told to."""
+
+    def __init__(self, t: float = SIX_PM):
+        self.t = t
+
+    def __call__(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        self.t += seconds
+
+
+class _Case(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.path = Path(self.dir.name) / "memory" / "timers.json"
+        self.clock = Clock()
+        self.timers = self.start()
+
+    def start(self, **kw) -> Timers:
+        """RMO starting up: a new reader of the same file."""
+        return Timers(self.path, now=self.clock, **kw)
+
+
+def parse(reply: str, chunk: int = 3) -> tuple[list[Line], list[tuple[str, str]]]:
+    """Feed a reply the way it streams in; the lines to say and the tags."""
+    lines, out = _Lines(), []
+    for i in range(0, len(reply), chunk):
+        out += lines.feed(reply[i:i + chunk])
+    return out + lines.flush(), lines.memos
+
+
+class Tags(unittest.TestCase):
+    def test_found_and_never_spoken_however_it_streams_in(self):
+        replies = {
+            "Okay, five minutes, starting now! [timer: 300 | pasta]": ("timer", "300 | pasta"),
+            "[yes] Armo will remind you at seven! [remind: 2026-12-07 07:00 | take the trash out.]":
+                ("remind", "2026-12-07 07:00 | take the trash out."),
+            "Okay! [ Timer : 5400|Dr. Lee's cake ] It will be yummy.": ("timer", "5400|Dr. Lee's cake"),
+            "The pasta timer is gone! [cancel: pasta]": ("cancel", "pasta"),
+        }
+        for reply, tag in replies.items():
+            for chunk in (1, 2, 5, 9, 200):
+                said, memos = parse(reply, chunk)
+                spoken = " ".join(line.text for line in said)
+                self.assertEqual(memos, [tag], (reply, chunk))
+                for word in ("[", "]", "|", "300", "5400", "2026", "cancel", "trash", "Lee"):
+                    self.assertNotIn(word, spoken, (reply, chunk))
+
+    def test_beside_a_memory_tag(self):
+        said, memos = parse("Armo has both! [remember: Sam's recital is on December 19, 2026]"
+                            " [remind: 2026-12-19 09:00 | Sam's recital]")
+        self.assertEqual(said, [Line("Armo has both!")])
+        self.assertEqual([kind for kind, _ in memos], ["remember", "remind"])
+
+    def test_a_quiet_reply_and_a_cut_off_tag_set_nothing(self):
+        self.assertEqual(parse("[quiet] [timer: 300 | pasta]"), ([], []))
+        lines = _Lines()
+        self.assertEqual(lines.feed("Okay, five minutes! [timer: 300 | pas"), [Line("Okay, five minutes!")])
+        self.assertEqual((lines.flush(), lines.memos), ([], []))
+
+
+class Setting(_Case):
+    def test_seconds_count_from_when_the_person_asked(self):
+        asked = self.clock()
+        self.clock.sleep(4)  # RMO's reply took four seconds
+        item = self.timers.set("timer", "300 | pasta", asked)
+        self.assertEqual((item.kind, item.label, item.at), ("timer", "pasta", asked + 300))
+        self.assertEqual(self.timers.set("timer", " 90 seconds |").at, self.clock() + 90)
+
+    def test_a_date_and_time_is_the_macs_local_time(self):
+        item = self.timers.set("remind", "2026-12-07 07:00 | take the trash out.")
+        self.assertEqual((item.kind, item.label), ("reminder", "take the trash out"))
+        self.assertEqual(datetime.fromtimestamp(item.at), datetime(2026, 12, 7, 7, 0))
+        # "At six", asked at six and a few seconds, is now, not too late.
+        self.clock.sleep(20)
+        self.assertEqual(self.timers.set("remind", "2026-12-06T18:00 | dinner").at, SIX_PM)
+
+    def test_what_is_not_set(self):
+        for text, why in {
+            "4 | too quick": "too soon",
+            "soon | pasta": "no time it can read",
+            "| pasta": "no time it can read",
+            "2026-12-07 25:00 | pasta": "no time it can read",
+            "7:00 | trash": "no time it can read",
+            "2026-12-06 17:00 | an hour ago": "in the past",
+            "2028-12-07 07:00 | two years on": "too far ahead",
+            "99999999 | three years of seconds": "too far ahead",
+            "300 | " + "x" * (MAX_LABEL + 1): "label too long",
+            "300 | Everything.": "no label it can use",  # it would cancel all the others with it
+        }.items():
+            self.assertEqual(self.timers.set("timer", text), why, text)
+        self.assertEqual(self.timers.items, [])
+        self.assertFalse(self.path.exists())
+
+    def test_full_keeps_what_it_has(self):
+        timers = self.start(max_waiting=3)
+        for label in ("pasta", "eggs", "tea"):
+            timers.set("timer", f"300 | {label}")
+        self.assertEqual(timers.set("timer", "300 | rice"), "full")
+        self.assertEqual([item.label for item in timers.items], ["pasta", "eggs", "tea"])
+        self.assertIn("(3 of 3). They are full: you can't set another.", timers.listing())
+
+    def test_cancel_by_label(self):
+        for label in ("pasta", "pasta", "Sam's eggs", "five minute"):
+            self.timers.set("timer", f"300 | {label}")
+        self.timers.set("remind", "2026-12-07 07:00 | take the trash out")
+        for near in ("past", "eggs", "trash", "take the trash", ""):
+            self.assertEqual(self.timers.cancel(near), [], near)
+        self.assertEqual(len(self.timers.cancel("The pasta timers.")), 2)  # both of that name
+        self.assertEqual(len(self.timers.cancel("sams eggs")), 1)
+        self.assertEqual(len(self.timers.cancel("Take the trash out!")), 1)
+        self.assertEqual([item.label for item in self.start().items], ["five minute"])
+        self.timers.set("timer", "60 |")
+        self.assertEqual(self.timers.cancel(" "), [])  # an empty tag cancels nothing
+        self.assertEqual(len(self.timers.cancel("timer")), 1)  # the one with no label
+        self.assertEqual(len(self.timers.cancel("Everything.")), 1)
+        self.assertEqual(self.start().items, [])
+
+    def test_saved_and_read_back_by_a_new_reader(self):
+        self.assertEqual(self.timers.items, [])  # no file yet
+        self.timers.set("timer", "300 | pasta")
+        self.timers.set("remind", "2026-12-07 07:00 | take the trash out")
+        self.assertEqual(self.start().items, self.timers.items)
+        self.assertEqual(len(self.start().items), 2)
+
+    def test_a_broken_file_starts_empty(self):
+        self.path.parent.mkdir(parents=True)
+        for broken in ("{not json", '{"kind": "timer"}', '[{"kind": "timer"}]', "[3]",
+                       '[{"kind": "timer", "label": "pasta", "at": NaN}]',
+                       '[{"kind": "timer", "label": "pasta", "at": 1e300}]'):
+            self.path.write_text(broken)
+            with self.assertLogs("rmo.timers", "ERROR"):
+                self.assertEqual(self.start().items, [])
+
+    def test_what_claude_is_told(self):
+        self.assertEqual(self.timers.listing(), "Your timers and reminders: none.")
+        self.timers.set("remind", "2026-12-07 07:00 | take the trash out")
+        self.timers.set("timer", "250 | pasta")
+        self.timers.set("timer", "5400 |")
+        self.timers.set("remind", "2026-12-09 09:20 | Sam's recital")
+        self.clock.sleep(10)
+        self.assertEqual(self.timers.listing(), "\n".join([
+            "Your timers and reminders (4 of 10).",
+            '- timer "pasta": due in 4 minutes, on Sunday, December 6, 2026, 6:04 PM',
+            "- timer with no label: due in 1 hour 30 minutes, on Sunday, December 6, 2026, 7:30 PM",  # 10 seconds less
+            '- reminder "take the trash out": due in 13 hours, on Monday, December 7, 2026, 7:00 AM',
+            '- reminder "Sam\'s recital": due in 2 days 15 hours, on Wednesday, December 9, 2026, 9:20 AM',
+        ]))
+
+
+class ComingDue(_Case):
+    def test_said_when_due_and_once_more(self):
+        pasta = self.timers.set("timer", "300 | pasta")
+        self.clock.sleep(299)
+        self.assertEqual(self.timers.due(), [])
+        self.assertEqual(self.timers.due(within=4), [pasta])  # the app makes the line a little early
+        self.clock.sleep(1)
+        self.assertEqual(self.timers.due(), [pasta])
+        self.assertEqual(self.timers.line(pasta), "Ding ding ding, the pasta timer is done!")
+        self.timers.said(pasta)
+        self.assertEqual(self.timers.due(), [])
+        self.assertIn("your voice just said it's due", self.timers.listing())
+        self.clock.sleep(AGAIN_S)
+        self.assertEqual(self.start().due(), [pasta])  # even across a restart
+        self.assertEqual(self.timers.line(pasta), "Armo says it one more time, the pasta timer is done!")
+        self.timers.said(pasta)
+        self.clock.sleep(3600)
+        self.assertEqual((self.timers.due(), self.start().items), ([], []))  # twice, and gone
+
+    def test_not_said_again_once_someone_answered(self):
+        pasta = self.timers.set("timer", "300 | pasta")
+        eggs = self.timers.set("timer", "600 | eggs")
+        self.assertEqual(self.timers.answered(), [])  # nothing has been said yet: both stay
+        self.clock.sleep(300)
+        self.timers.said(pasta)
+        self.assertEqual(self.timers.answered(), [pasta])
+        self.assertEqual(self.start().items, [eggs])
+
+    def test_the_lines(self):
+        says = {
+            ("timer", "pasta"): "Ding ding ding, the pasta timer is done!",
+            ("timer", "The pasta timer"): "Ding ding ding, the pasta timer is done!",
+            ("timer", "five minute"): "Ding ding ding, the five minute timer is done!",
+            ("timer", ""): "Ding ding ding, the timer is done!",
+            ("remind", "take the trash out"): "Ding dong, Armo has a reminder: take the trash out!",
+            ("remind", ""): "Ding dong, Armo has a reminder for you!",
+        }
+        for (kind, label), line in says.items():
+            self.assertEqual(self.timers.line(self.timers.set(kind, f"60 | {label}")), line)
+        self.timers.cancel("everything")
+        eggs = self.timers.set("timer", "60 | Sam's eggs")
+        trash = self.timers.set("remind", "60 | take the trash out")
+        self.clock.sleep(600)  # RMO was off, or the Mac asleep
+        self.assertEqual(self.timers.line(eggs), "Oh no, Armo is late! The Sam's eggs timer finished a while ago.")
+        self.assertEqual(self.timers.line(trash), "Oh no, Armo is late with a reminder: take the trash out!")
+        self.timers.said(trash)
+        self.assertEqual(self.timers.line(trash), "Armo says it one more time, here is your reminder: take the trash out!")
+
+    def test_the_second_time_is_not_said_long_after(self):
+        # Said once, then RMO was stopped; started again two days later, it isn't said "one more time".
+        pasta = self.timers.set("timer", "300 | pasta")
+        self.clock.sleep(300)
+        self.timers.said(pasta)
+        self.clock.sleep(AGAIN_S + LATE_S - 1)
+        self.assertEqual(self.start().due(), [pasta])
+        self.clock.sleep(2 * 86400)
+        with self.assertLogs("rmo.timers", "INFO"):
+            self.assertEqual(self.start().due(), [])
+
+    def test_too_late_to_say_is_dropped(self):
+        self.timers.set("timer", "300 | pasta")
+        trash = self.timers.set("remind", "2026-12-07 07:00 | take the trash out")
+        self.clock.sleep(12.5 * 3600)  # 6:30 the next morning
+        with self.assertLogs("rmo.timers", "INFO"):
+            self.assertEqual(self.start().due(), [])
+            self.assertEqual(self.timers.due(), [])
+        self.assertEqual(self.start().items, [trash])
+
+
+class Asking(_Case):
+    """Claude's replies set and cancel them (Claude is a stand-in that says what the test wrote)."""
+
+    def setUp(self):
+        super().setUp()
+        self.claude = _Claude()
+        patch = mock.patch.object(brain_mod.anthropic, "Anthropic", return_value=self.claude)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), self.timers)
+
+    def turn(self, heard: str, reply: str) -> str:
+        self.claude.replies.append(reply)
+        return " ".join(line.text for line in self.brain.reply(heard))
+
+    def sent(self) -> str:
+        return self.claude.sent[-1]["messages"][-1]["content"]
+
+    def test_a_timer_is_set_and_its_tag_not_spoken(self):
+        said = self.turn("Armo, set a timer for five minutes.", "Okay, five minutes, starting now! [timer: 300 | pasta]")
+        self.assertEqual(said, "Okay, five minutes, starting now!")
+        self.assertEqual([(i.kind, i.label, i.at) for i in self.start().items], [("timer", "pasta", SIX_PM + 300)])
+        # Claude sees its own tag in the history.
+        self.assertEqual(self.brain.history[-1]["content"], "Okay, five minutes, starting now! [timer: 300 | pasta]")
+
+    def test_what_is_waiting_goes_with_each_message_and_the_system_prompt_never_changes(self):
+        self.turn("Armo, remind me at seven to take the trash out.",
+                  "Okay, seven tomorrow morning! [remind: 2026-12-07 07:00 | take the trash out]")
+        self.assertTrue(self.sent().endswith("\nYour timers and reminders: none."))
+        self.clock.sleep(3600)
+        self.turn("Armo, what reminders do I have?", "Just one, the trash at seven tomorrow morning!")
+        self.assertTrue(self.sent().endswith('\nYour timers and reminders (1 of 10).\n- reminder "take the trash out":'
+                                             " due in 12 hours, on Monday, December 7, 2026, 7:00 AM"))
+        first, second = self.claude.sent
+        self.assertEqual(first["system"], second["system"])
+        self.assertNotIn("due in", first["system"][0]["text"])
+
+    def test_cancelling_and_changing(self):
+        self.turn("Armo, set a pasta timer for ten minutes.", "Ten minutes for the pasta! [timer: 600 | pasta]")
+        self.turn("Armo, make it twelve.", "Twelve minutes it is! [timer: 720 | pasta] [cancel: pasta]")  # cancel goes first
+        self.assertEqual([(i.label, i.at) for i in self.timers.items], [("pasta", SIX_PM + 720)])
+        self.turn("Armo, cancel the pasta timer.", "No more pasta timer! [cancel: pasta timer]")
+        self.assertEqual(self.start().items, [])
+        self.turn("Armo, how long is left?", "There is no timer right now.")
+        self.assertIn("Your timers and reminders: none.", self.sent())
+
+    def test_nothing_is_set_when_rmo_says_nothing_or_is_cut_off(self):
+        for reply in ("[quiet] [timer: 300 | pasta]", "[timer: 300 | pasta]", "[happy] [timer: 300 | pasta]"):
+            self.assertEqual(self.turn("Set a timer for five minutes, would you?", reply), "")
+        # Someone talks over RMO after its first sentence: the app closes the reply.
+        self.claude.replies.append("Okay, five minutes! [timer: 300 | pasta] Armo is counting.")
+        reply = self.brain.reply("Armo, set a timer for five minutes.")
+        next(reply), next(reply)
+        reply.close()
+        self.assertEqual(self.timers.items, [])
+        self.assertFalse(self.path.exists())
+
+    def test_not_you_takes_back_only_what_the_last_line_set(self):
+        self.turn("Armo, set a timer for five minutes.", "Okay, five minutes! [timer: 300 | pasta]")
+        self.turn("Can you pass the salt?", "[quiet]")
+        self.brain.told_not_you("Armo, not you.")  # the pasta timer is from an earlier line: it stays
+        self.turn("Give it ten minutes.", "Okay, ten minutes! [timer: 600 | ten minute]")
+        self.brain.told_not_you("Armo, not you.")
+        self.assertEqual([item.label for item in self.start().items], ["pasta"])
+
+
+class _Clip(np.ndarray):
+    """A line as the stand-in voice makes it: one sample, and its words."""
+
+
+def clip(text: str) -> _Clip:
+    audio = np.zeros(1, dtype=np.float32).view(_Clip)
+    audio.text = text
+    return audio
+
+
+class _Voice:
+    MAKING_S = 1.5  # a fixed line takes this long to make
+
+    def __init__(self, clock: Clock, speaker):
+        self.clock, self.speaker = clock, speaker
+        self.made: list[str] = []
+
+    def line(self, text: str) -> _Clip:
+        self.made.append(text)
+        self.clock.sleep(self.MAKING_S)
+        if self.speaker.spoken_over_while_making and "timer" in text:  # as the real voice does when RMO is interrupted
+            self.speaker.spoken_over_while_making -= 1
+            self.speaker.stopped = True
+            return clip("")[:0]
+        return clip(text)
+
+    def sentence(self, text: str, chosen=None) -> _Clip:
+        return clip(text)
+
+    def stream(self, text: str, chosen=None):
+        self.clock.sleep(0.7)  # the first sound of a reply takes this long
+        yield clip(text)
+
+
+class _Speaker:
+    """Stands in for the robot's speaker: every line takes LINE_S to play, one
+    after another, and `played` keeps when each started."""
+
+    LINE_S = 2.0
+
+    def __init__(self, clock: Clock):
+        self.clock, self.t0 = clock, clock()
+        self.played: list[tuple[float, str]] = []
+        self.until = 0.0
+        self.stopped, self.stopped_at, self.hold = False, 0.0, False
+        self.held: set[str] = set()  # the lines that talking over could not have stopped
+        self.spoken_over_while_making = 0  # times someone speaks as the next fixed line is made
+
+    def resume(self) -> None:
+        self.stopped = False
+
+    def release(self) -> None:
+        self.hold = False
+
+    def play(self, audio, sample_rate, hold=False):
+        self.hold = hold
+        text = getattr(audio, "text", None)  # the gap between sentences has none
+        start = max(self.until, self.clock())
+        self.until = start + (self.LINE_S if text else 0.0)
+        if text:
+            self.played.append((round(start - self.t0, 2), text))
+            if self.hold:
+                self.held.add(text)
+        return start, self.until
+
+    @property
+    def speaking(self) -> bool:
+        return self.clock() < self.until
+
+    echoing = speaking
+
+
+class _Ears:
+    """Stands in for the listener: people say what the test wrote, at the
+    times it wrote, and the clock runs to `until`. Like the real one, it hands
+    the app a line when the person has finished, and lets a timer through only
+    in a moment when nobody is speaking."""
+
+    dead = False
+
+    def __init__(self, clock: Clock, until: float):
+        self.clock, self.t0 = clock, clock()
+        self.until = self.t0 + until
+        self.lines: list[tuple[float, float, str]] = []  # start, end, words
+
+    def says(self, at: float, text: str, lasts: float = 1.0) -> None:
+        self.lines.append((self.t0 + at, self.t0 + at + lasts, text))
+
+    @property
+    def busy(self) -> bool:
+        return any(start <= self.clock() for start, _, _ in self.lines)
+
+    def next_turn(self, stop, or_when=None):
+        while self.clock() < self.until:
+            if self.lines and self.lines[0][1] <= self.clock():
+                start, end, text = self.lines.pop(0)
+                return SimpleNamespace(audio=text, speech_end=end, voiced_s=end - start, interrupted=False, started=start)
+            if or_when is not None and not self.busy and or_when():
+                return None
+            self.clock.sleep(0.2)
+        stop.set()
+        return None
+
+    def transcribe(self, audio) -> str:
+        return audio
+
+
+class InTheApp(_Case):
+    """The app's own loop, from the greeting on, with stand-ins for the robot,
+    the voice, the ears and Claude. Times are seconds after RMO started."""
+
+    def setUp(self):
+        super().setUp()
+        self.claude = _Claude()
+        for patch in (
+            mock.patch.object(brain_mod.anthropic, "Anthropic", return_value=self.claude),
+            # The app's own waits move the made-up clock.
+            mock.patch.object(app_mod, "time", SimpleNamespace(monotonic=self.clock, sleep=self.clock.sleep)),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.robot, self.motion = mock.MagicMock(), mock.MagicMock()
+
+    def run_app(self, until: float, lines: list[tuple], replies: list[str], timers: Timers | None = None,
+                spoken_over_while_making: int = 0):
+        """Run RMO for `until` seconds while people say `lines` (when, what,
+        and perhaps for how long) and Claude answers with `replies`. Returns
+        what RMO said aloud and when, the greeting left out."""
+        timers = timers or self.timers
+        self.claude.replies += replies
+        speaker = _Speaker(self.clock)
+        self.ears, self.voice = _Ears(self.clock, until), _Voice(self.clock, speaker)
+        for line in lines:
+            self.ears.says(*line)
+        brain = Brain(Notes(Path(self.dir.name) / "notes.md"), timers)
+        app = RMOChat.__new__(RMOChat)
+        # Nothing due after all (it went stale since the loop looked): nothing happens.
+        self.assertIsNone(app._announce(speaker, self.motion, self.voice, self.ears, brain, Gate(), Timers(self.path.with_name("none.json")), False, threading.Event()))
+        speaker.spoken_over_while_making = spoken_over_while_making
+        app._converse(self.robot, speaker, self.motion, self.voice, self.ears, brain, Gate(), timers, threading.Event())
+        self.assertEqual(self.claude.replies, [])  # every reply the test wrote was asked for
+        # Timer lines, and only those, are said to the end whoever talks over them.
+        self.assertEqual(speaker.held, {text for _, text in speaker.played if "timer" in text or "reminder" in text}
+                         - {text for _, text in speaker.played if text.startswith("Okay")})
+        self.assertFalse(speaker.hold)
+        return speaker.played[1:]
+
+    def test_said_on_time_and_once_more_when_nobody_answers(self):
+        said = self.run_app(120, [(5, "Armo, set a timer for twenty seconds.")], ["Okay, twenty seconds! [timer: 20 | egg]"])
+        self.assertEqual([text for _, text in said], ["Okay, twenty seconds!", "Ding ding ding, the egg timer is done!",
+                                                      "Armo says it one more time, the egg timer is done!"])
+        # The person finished at 6 seconds and the line reached the app within 0.2. The timer is
+        # said 20 seconds after that, not later by the 1.5 seconds its line takes to make.
+        self.assertAlmostEqual(said[1][0], 26.1, delta=0.15)
+        self.assertAlmostEqual(said[2][0], said[1][0] + 2 + AGAIN_S, delta=0.3)
+        self.assertEqual(self.start().items, [])
+        self.motion.play.assert_any_call(DUE_MOVE)
+
+    def test_thanks_without_the_name_is_enough(self):
+        # RMO has just spoken, so "Thanks!" reaches it like any follow-up.
+        said = self.run_app(120, [(5, "Armo, set a timer for twenty seconds."), (30, "Thanks!")],
+                            ["Okay, twenty seconds! [timer: 20 | egg]", "You are welcome!"])
+        self.assertEqual([text for _, text in said], ["Okay, twenty seconds!", "Ding ding ding, the egg timer is done!",
+                                                      "You are welcome!"])
+        # Claude was told what its voice had said by itself.
+        history = self.claude.sent[-1]["messages"]
+        self.assertEqual(history[2]["content"],
+                         '[Nobody spoke. Your timer "egg" came due, and your voice said this by itself.]')
+        self.assertEqual(history[3]["content"], "Ding ding ding, the egg timer is done!")
+
+    def test_table_talk_is_not_an_answer(self):
+        # Claude stays quiet for a line that wasn't for RMO: the timer is still said once more.
+        said = self.run_app(120, [(5, "Armo, set a timer for twenty seconds."), (30, "Did you feed the cat?")],
+                            ["Okay, twenty seconds! [timer: 20 | egg]", "[quiet]"])
+        self.assertEqual([text for _, text in said][1:], ["Ding ding ding, the egg timer is done!",
+                                                          "Armo says it one more time, the egg timer is done!"])
+
+    def test_waits_for_a_person_to_finish(self):
+        # Someone at the table talks from 24 to 33 seconds; the timer is due at 26.
+        said = self.run_app(60, [(5, "Armo, set a timer for twenty seconds."),
+                                 (24, "So how was school today? Did the math test go all right in the end?", 9)],
+                            ["Okay, twenty seconds! [timer: 20 | egg]"])
+        self.assertEqual(said[1][1], "Ding ding ding, the egg timer is done!")
+        self.assertAlmostEqual(said[1][0], 33.2, delta=0.25)  # as soon as they stop, and not before
+        self.assertEqual(self.voice.made.count(said[1][1]), 1)  # the line was made once and kept
+        self.assertEqual(len(self.claude.sent), 1)  # their talk had no name in it: it went nowhere
+
+    def test_waits_for_rmos_own_reply_to_finish(self):
+        story = "Once there was a little robot. It lived on a kitchen table. It loved the smell of toast."
+        said = self.run_app(60, [(5, "Armo, set a timer for ten seconds."), (13, "Armo, tell me a story.")],
+                            ["Okay, ten seconds! [timer: 10 | tea]", story])
+        self.assertEqual([text for _, text in said][1:4], story.replace(". ", ".|").split("|"))
+        self.assertEqual(said[4][1], "Ding ding ding, the tea timer is done!")
+        self.assertGreater(said[1][0], 10)  # the story was being told at 16 seconds, when the timer was due
+        self.assertGreaterEqual(said[4][0], said[3][0] + 2)  # so it came after the last sentence
+        # Answering someone settles only what was already said: this one is still said twice.
+        self.assertEqual(said[5][1], "Armo says it one more time, the tea timer is done!")
+
+    def test_said_during_a_nap_without_getting_up(self):
+        lines = [(5, "Armo, set a timer for one minute."), (15, "Armo, go to sleep."), (75, "Is that the pasta?")]
+        said = self.run_app(140, lines, ["Okay, one minute! [timer: 60 | pasta]"])
+        self.assertEqual([text for _, text in said][2:], ["Ding ding ding, the pasta timer is done!",
+                                                          "Armo says it one more time, the pasta timer is done!"])
+        self.assertAlmostEqual(said[2][0], 66.1, delta=0.15)
+        # Still asleep: never told to get up, and nothing moved for the timer.
+        self.robot.disable_motors.assert_called_once()
+        self.robot.enable_motors.assert_not_called()
+        self.assertNotIn(mock.call(DUE_MOVE), self.motion.play.mock_calls)
+        asleep = self.motion.set.mock_calls[-1]
+        self.assertNotEqual(asleep, mock.call(SPEAKING))
+        self.assertEqual(len(self.claude.sent), 1)  # "Is that the pasta?" stayed on the Mac
+
+    def test_during_a_nap_the_name_is_an_answer(self):
+        lines = [(5, "Armo, set a timer for one minute."), (15, "Armo, go to sleep."), (72, "Thanks, Armo.")]
+        said = self.run_app(140, lines, ["Okay, one minute! [timer: 60 | pasta]"])
+        self.assertEqual([text for _, text in said][2:], ["Ding ding ding, the pasta timer is done!"])
+        self.robot.enable_motors.assert_not_called()  # and it naps on
+        self.assertEqual(len(self.claude.sent), 1)
+
+    def test_a_line_the_voice_gave_up_on_is_made_again(self):
+        # Someone speaks just as RMO's "Okay" fades, while the timer's line is being made: the voice
+        # gives up on it (as for any interrupted line). The line is made again, and said whole.
+        said = self.run_app(30, [(5, "Armo, set a timer for five seconds.")], ["Okay, five seconds! [timer: 5 | egg]"],
+                            spoken_over_while_making=1)
+        self.assertEqual([text for _, text in said], ["Okay, five seconds!", "Ding ding ding, the egg timer is done!"])
+        self.assertEqual(self.voice.made.count("Ding ding ding, the egg timer is done!"), 2)
+
+    def test_one_that_came_due_while_rmo_was_off(self):
+        self.timers.set("remind", "2026-12-06 18:05 | take the trash out")
+        self.timers.set("timer", "3600 | bread")
+        self.timers.set("remind", "2026-12-06 18:10 | call Grandma")
+        self.clock.sleep(20 * 60)  # RMO is off from 6:00 to 6:20
+        said = self.run_app(100, [], [], self.start())
+        self.assertEqual([text for _, text in said], [
+            "Oh no, Armo is late with a reminder: take the trash out!",
+            "Oh no, Armo is late with a reminder: call Grandma!",
+            "Armo says it one more time, here is your reminder: take the trash out!",
+            "Armo says it one more time, here is your reminder: call Grandma!",
+        ])
+        self.assertEqual([item.label for item in self.start().items], ["bread"])  # still waiting for its time
+
+
+class Hearing(unittest.TestCase):
+    """The real listener's part: a timer gets its turn only when nobody is speaking."""
+
+    def setUp(self):
+        self.ears = Listener.__new__(Listener)  # without loading the voice detector
+        self.ears._turns, self.ears.hearing, self.ears.dead = queue.Queue(), False, False
+        self.stop = threading.Event()
+
+    def test_a_due_timer_ends_the_wait(self):
+        self.assertIsNone(self.ears.next_turn(self.stop, or_when=lambda: True))
+        self.assertFalse(self.stop.is_set())
+
+    def test_but_not_while_someone_is_speaking(self):
+        self.ears.hearing = True
+        threading.Timer(0.5, self.stop.set).start()
+        self.assertIsNone(self.ears.next_turn(self.stop, or_when=lambda: True))
+        self.assertTrue(self.stop.is_set())  # it waited until stopped
+
+    def heard_over(self, hold: bool) -> tuple[int, int]:
+        """Someone talks for a second and a half while RMO's voice is in the
+        air. How many times RMO was stopped, and how many turns came of it."""
+        frames = [0.0] * 5 + [0.9] * 45 + [0.0] * 30  # how sure the voice detector is, frame by frame
+        mic = RobotAudio.__new__(RobotAudio)  # the real one's stop(), with no robot behind it
+        mic.in_rate, mic.hold, mic.stopped, mic.stops = listen_mod.RATE, hold, False, 0
+        mic._lock, mic._until = threading.Lock(), float("inf")  # RMO's voice is in the air
+        mic.mini = mock.MagicMock()
+        mic.mini.media.audio.clear_player.side_effect = lambda: setattr(mic, "stops", mic.stops + 1)
+
+        def read():
+            if not frames:
+                self.stop.set()
+                return None
+            return np.full(listen_mod.FRAME, frames.pop(0), dtype=np.float32)
+
+        mic.read = read
+        self.ears._torch = SimpleNamespace(from_numpy=lambda frame: frame)
+        self.ears.vad = mock.Mock(side_effect=lambda frame, rate: SimpleNamespace(item=lambda: frame[0]))
+        self.ears._listen(mic, self.stop)
+        return mic.stops, self.ears._turns.qsize()
+
+    def test_talking_over_rmo_stops_it_and_is_the_next_turn(self):
+        self.assertEqual(self.heard_over(hold=False), (1, 1))
+        self.assertTrue(self.ears._turns.get().interrupted)
+
+    def test_but_a_timer_line_is_said_to_the_end(self):
+        self.assertEqual(self.heard_over(hold=True), (0, 0))  # not stopped, and nothing said over it is kept
+
+    def test_and_a_finished_line_comes_first(self):
+        self.ears._turns.put("what someone said")
+        self.assertTrue(self.ears.busy)
+        self.assertEqual(self.ears.next_turn(self.stop, or_when=lambda: True), "what someone said")
+
+
+if __name__ == "__main__":
+    unittest.main()
