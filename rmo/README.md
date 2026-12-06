@@ -61,7 +61,7 @@ Limits:
 - **Real names on the list.** Someone called Arlo, Arnold, Harlow or Elmo will open the gate when spoken to. Take the spelling out of `NAMES` in `gate.py` if that's a problem.
 - **The hint can invent the name.** In the 16-voice test, about 9 of 384 clean clips came back with a name nobody said. Such a line goes to Claude, which usually stays quiet.
 - **RMO no longer overhears.** It can't answer "What did she just say?" about a line that never reached it.
-- **Family voices at the robot's mic are untested**; all of the numbers above are Mac voices, some of which mispronounce "Reachy".
+- **Family voices at the robot's mic are untested** (`voice_check.py` is there for that: see "Checking real voices"); all of the numbers above are Mac voices, some of which mispronounce "Reachy".
 
 The window was 20 seconds at first. That was long enough for the table to move on, and RMO answered lines that weren't for it, so it's 10 now (`FOLLOW_UP_S` in `gate.py`). A later follow-up just needs the name.
 
@@ -82,6 +82,23 @@ Tried on the robot on 2026-12-06 with a Mac voice: a line to "Mike" was dropped 
 Limits: waking needs Whisper to catch the name, so it may take a second try. Told to sleep while it's talking, RMO may miss it, because the mic chip mutes the first words spoken over it and the name usually comes first. RMO doesn't nap by itself after a long silence.
 
 The robot's direction-of-arrival estimate (`get_DoA()`) isn't used for this: it says where a voice comes from, not who it's talking to. RMO does use it to turn toward the voice (see "Moving").
+
+### Checking real voices
+
+Every number above was measured with Mac voices. `voice_check.py` measures a real person at the robot:
+
+```bash
+.venv/bin/python voice_check.py --who Sam
+```
+
+- **What it does.** It shows 18 lines, one at a time, and waits for the person to read each one to the robot. Ten have RMO's name at the start, in the middle or at the end. The rest are "Armo?" by itself, the nap and wake phrases, "Armo, not you", and three lines without the name that sound a little like it. It hears through the app's own listener (the robot's mic, voice detection, Whisper with the name hint), and `gate.py`'s own tests say whether each line would have worked.
+- **Other talk in the room** isn't taken for the line: a line counts once at least half of its words were heard, the name aside. Until then the script says it heard something else and goes on waiting.
+- **What it reports.** Each line beside what was heard, then how often the name was caught and how it was spelled, what was written where the name was missed (a spelling to add to `NAMES` in `gate.py`), the nap phrases, any line that grew a name nobody said, and how many lines came out word for word. It's printed, and saved under `logs/voice_check/` (gitignored).
+- **Nothing leaves the Mac.** No line goes to Claude and RMO says nothing. RMO's app has to let go of the mic, so the script stops it first and starts it again at the end. It comes back awake: say "Armo, go to sleep" if it was napping.
+- **Recordings** aren't kept unless you pass `--keep-audio`. Then they are saved beside the report, and `--replay <that folder>` checks the same voices again later, with no robot, after a change to the hint or to the spellings.
+- **Worth running more than once per person:** from where they usually sit, from across the table, and with the TV on. `--who "Sam, far side"` keeps the reports apart.
+
+Checked on 2026-12-06 with clips of two Mac voices through `--replay`: the name was caught in 8 and 9 of 10 lines, the misses being "Reachy" written "Riachi" by both (Mac voices mispronounce it) and one leading "Armo," left out. Everything else passed: "Armo?", the nap, wake and "not you" lines, and the three lines without the name. `tests/test_voice_check.py` covers the scoring. The script has not yet been run live on the robot's mic.
 
 ### Interrupting RMO
 
@@ -259,8 +276,9 @@ RMO_SEARCH_TOOL=web_search_20250305
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
 - `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `memory.py` keeps RMO's notes about the family; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
 - `memory/notes.md`: what RMO remembers (see "Memory"). Gitignored; it appears when the first note is saved.
-- `tests/`: checks that need no robot, for the moves (see "Moving"), for the name gate and nap phrases, and for the memory.
+- `tests/`: checks that need no robot, for the moves (see "Moving"), for the name gate and nap phrases, for the memory, and for the voice check's scoring.
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
+- `voice_check.py`: reads real voices at the robot's mic and reports how well RMO's name and phrases are caught (see "Checking real voices").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.
 - `accent.py` and `lr_words.py`: the Korean-letter respelling for the L/R accent. Every word in `lr_words.py` passed a check that the voice still says it clearly.
