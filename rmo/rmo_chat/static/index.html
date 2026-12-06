@@ -39,15 +39,16 @@
   button:disabled { opacity: 0.5; cursor: default; }
   #status { margin: 0 0 16px; min-height: 1.4em; color: var(--muted); }
   #status.warn { color: var(--warn); }
-  #back { border: none; background: none; padding: 4px 0; margin: 0 0 14px; color: var(--accent); }
-  #back:hover { text-decoration: underline; }
+  #embedded-hint { display: none; color: var(--muted); font-size: 0.88rem; margin: -12px 0 20px; }
+  body.embedded main { padding-top: 16px; }
+  body.embedded #embedded-hint { display: block; }
 </style>
 </head>
 <body>
 <main>
-  <button id="back" title="Esc">← Back to the Control app</button>
   <h1>RMO</h1>
   <p class="lede">How RMO thinks, sounds and behaves. Saving restarts RMO, which takes about fifteen seconds.</p>
+  <p id="embedded-hint">RMO keeps running while this panel is open. To see the Control app's menu again, open this page in its own window with the button above.</p>
   <p id="status" role="status">Loading…</p>
 
   <section>
@@ -143,18 +144,27 @@ async function run(action) {
   finally { document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
 
-// The Control app shows this page in place of its own screen, with no way back
-// of its own. Going back in history returns to it; if the page has a window of
-// its own instead (no history), close that.
-function backToControlApp() {
-  if (history.length > 1) history.back();
-  else window.close();
-}
-$("back").addEventListener("click", backToControlApp);
-document.addEventListener("keydown", (e) => {
-  const typing = e.target.matches("textarea, input, select");
-  if ((e.key === "Escape" && !typing) || (e.metaKey && e.key === "[")) { e.preventDefault(); backToControlApp(); }
-});
+// Inside the Control app (?embedded=1), take its colors: it passes theme, bg,
+// fg and accent (hex without #) in the address.
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get("embedded") !== "1") return;
+  document.body.classList.add("embedded");
+  const hex = (v) => (/^[0-9a-fA-F]{6}$/.test(v || "") ? `#${v}` : null);
+  const bg = hex(q.get("bg")), fg = hex(q.get("fg")), accent = hex(q.get("accent"));
+  const set = (k, v) => document.documentElement.style.setProperty(k, v);
+  if (bg && fg) {
+    set("--bg", bg); set("--text", fg);
+    set("--card", q.get("theme") === "light" ? "#ffffff" : `color-mix(in srgb, ${bg} 92%, ${fg})`);
+    set("--line", `color-mix(in srgb, ${bg} 82%, ${fg})`);
+    set("--muted", `color-mix(in srgb, ${fg} 62%, ${bg})`);
+  }
+  if (accent) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16) / 255);
+    set("--accent", accent);
+    set("--accent-text", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? "#1d1d1b" : "#ffffff");
+  }
+})();
 
 $("robot_fx").addEventListener("input", (e) => ($("robot_fx_out").value = Number(e.target.value).toFixed(2)));
 $("defaults").addEventListener("click", () => show(defaults));
@@ -181,6 +191,7 @@ $("volume").addEventListener("input", (e) => {
 });
 
 load().catch((e) => status(`Couldn't load the settings: ${e.message}`, true));
+
 </script>
 </body>
 </html>

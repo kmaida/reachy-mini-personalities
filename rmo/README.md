@@ -119,7 +119,9 @@ Logs go to the terminal (or the daemon's log) and to `logs/rmo.log` (gitignored)
 
 ### Settings
 
-While RMO runs, its settings page is at http://127.0.0.1:8043, linked from RMO in the Control app. It's served by RMO itself and only reachable from this Mac. It sets:
+While RMO runs, its settings page is at http://127.0.0.1:8043. It's served by RMO itself and only reachable from this Mac.
+
+The Control app opens it in its right-hand panel, in place of its menu, whenever RMO starts (it does this for every running app with a settings page, and matches the page to its colors). The page has no way out of that panel itself. To get the menu back while RMO keeps running, use "Open in separate window" in the bar above the page; "Stop app" there stops RMO. The page sets:
 
 - **Claude model:** Sonnet 5.5 (default), Haiku 5.5 or Opus 5.5.
 - **Accent:** off, subtle, medium, L and R (the tuned accent), or strong.
