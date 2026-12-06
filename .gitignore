@@ -13,3 +13,4 @@ candidates/
 logs/
 *.egg-info/
 settings.json
+control_app_theme.json

@@ -144,18 +144,17 @@ async function run(action) {
   finally { document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
 
-// Inside the Control app (?embedded=1), take its colors: it passes theme, bg,
-// fg and accent (hex without #) in the address.
-(() => {
-  const q = new URLSearchParams(location.search);
-  if (q.get("embedded") !== "1") return;
-  document.body.classList.add("embedded");
+// The Control app's colors. In its panel (?embedded=1) it passes theme, bg, fg
+// and accent (hex without #) in the address. Its "Open in separate window"
+// opens the bare address in a window that always reports light mode, so the
+// panel hands the colors to RMO's server, and the pop-out asks for them there.
+function applyTheme(t) {
   const hex = (v) => (/^[0-9a-fA-F]{6}$/.test(v || "") ? `#${v}` : null);
-  const bg = hex(q.get("bg")), fg = hex(q.get("fg")), accent = hex(q.get("accent"));
+  const bg = hex(t.bg), fg = hex(t.fg), accent = hex(t.accent);
   const set = (k, v) => document.documentElement.style.setProperty(k, v);
   if (bg && fg) {
     set("--bg", bg); set("--text", fg);
-    set("--card", q.get("theme") === "light" ? "#ffffff" : `color-mix(in srgb, ${bg} 92%, ${fg})`);
+    set("--card", t.theme === "light" ? "#ffffff" : `color-mix(in srgb, ${bg} 92%, ${fg})`);
     set("--line", `color-mix(in srgb, ${bg} 82%, ${fg})`);
     set("--muted", `color-mix(in srgb, ${fg} 62%, ${bg})`);
   }
@@ -163,6 +162,22 @@ async function run(action) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16) / 255);
     set("--accent", accent);
     set("--accent-text", 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? "#1d1d1b" : "#ffffff");
+  }
+}
+
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get("embedded") === "1") {
+    document.body.classList.add("embedded");
+    const theme = Object.fromEntries(["theme", "bg", "fg", "accent"].map((k) => [k, q.get(k)]));
+    applyTheme(theme);
+    api("/api/theme", theme).catch(() => {});
+    return;
+  }
+  // The Control app's own windows are bare WebKit views: no "Safari" in the
+  // user agent, unlike a browser tab, which keeps its own light or dark.
+  if (!/Safari\//.test(navigator.userAgent) && /AppleWebKit/.test(navigator.userAgent)) {
+    api("/api/theme").then((t) => t && t.bg && applyTheme(t)).catch(() => {});
   }
 })();
 

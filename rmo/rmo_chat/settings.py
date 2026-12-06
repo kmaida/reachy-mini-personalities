@@ -25,6 +25,7 @@ log = logging.getLogger("rmo.settings")
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTINGS_FILE = ROOT / "settings.json"
+THEME_FILE = ROOT / "control_app_theme.json"  # the Control app's colors, for its pop-out
 PROFILE = ROOT / "profile.md"
 URL = "http://127.0.0.1:8043"
 DAEMON = "http://127.0.0.1:8000"
@@ -186,6 +187,21 @@ def mount(app) -> None:
             restart_soon()
         log.info("personality saved (restarting: %s)", restarting)
         return {"restarting": restarting}
+
+    @app.get("/api/theme")
+    def get_theme() -> dict:
+        try:
+            return json.loads(THEME_FILE.read_text())
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    @app.post("/api/theme")
+    def post_theme(t: dict = Body(...)) -> dict:
+        """The Control app's colors, as its panel passed them, for its pop-out
+        window, which gets none (see static/index.html)."""
+        theme = {k: str(t.get(k) or "")[:16] for k in ("theme", "bg", "fg", "accent")}
+        THEME_FILE.write_text(json.dumps(theme) + "\n")
+        return theme
 
     @app.post("/api/restart")
     def post_restart() -> dict:
