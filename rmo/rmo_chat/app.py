@@ -5,6 +5,9 @@
     speak   each sentence in RMO's voice (rmo_tts.py), queued on the robot's
             speaker while the next one is made; the first sentence plays while
             it is still being made
+    move    the body follows along by itself (motion.py); a sentence that
+            starts with a tag such as [laugh] also gets that move (moves.py),
+            started as the sentence starts playing
 
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
@@ -38,6 +41,7 @@ from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 from .brain import Brain
 from .listen import Listener
 from .motion import LISTENING, SPEAKING, THINKING, Motion
+from .moves import Moves
 from .robot_audio import RobotAudio
 
 log = logging.getLogger("rmo")
@@ -60,17 +64,19 @@ class RMOChat(ReachyMiniApp):
         voice.warm_up()
         listener = Listener()
         listener.warm_up()
-        brain = Brain()
-        log.info("ready in %.1fs (model %s, effort %s)", time.monotonic() - t0, brain.model, brain.effort)
+        moves = Moves()
+        brain = Brain(tags=moves.tags)
+        log.info("ready in %.1fs (model %s, effort %s, %d moves)",
+                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags))
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
         mic = RobotAudio(reachy_mini).open()
-        motion = Motion(reachy_mini).start()
+        motion = Motion(reachy_mini, moves).start()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
         try:
-            self._say(mic, motion, voice, random.choice(GREETINGS))
+            self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
             brain.spoke_at = time.monotonic()
             while not stop_event.is_set():
                 motion.set(LISTENING)
@@ -97,15 +103,19 @@ class RMOChat(ReachyMiniApp):
         timing: dict = {}
         chosen: set[str] = set()  # the accent's R-word picks, kept across the reply
         gap = np.zeros(int(SAMPLE_RATE * SENTENCE_GAP_S), dtype=np.float32)
-        played: list[tuple[str, float, float]] = []  # each sentence, and when it starts and ends
+        played: list[tuple[str, float, float]] = []  # each line, and when it starts and ends
         answer_logged = False
         claude_start = time.monotonic()
         reply = brain.reply(text, timing, interrupting=turn.interrupted)
         try:
-            for sentence in reply:
+            for line in reply:
                 if mic.stopped:
                     break
                 got_sentence = time.monotonic()
+                sentence = line.text
+                if not sentence:  # a move with no words to go with it
+                    motion.play(line.move)
+                    continue
                 # The first sentence plays while it's being made: it's what
                 # everyone is waiting for. So does the first one after a search
                 # (the announcement finished during the search). The rest are
@@ -114,7 +124,7 @@ class RMOChat(ReachyMiniApp):
                 answer = "answer" in timing and not answer_logged
                 if not first:
                     mic.play(gap, SAMPLE_RATE)
-                span = self._speak(mic, motion, voice, sentence, chosen, stream=first or answer)
+                span = self._speak(mic, motion, voice, line, chosen, stream=first or answer)
                 if span is not None:
                     played.append((sentence, *span))
                 if mic.stopped:
@@ -145,6 +155,8 @@ class RMOChat(ReachyMiniApp):
                 return
         finally:
             reply.close()  # ends Claude's stream if RMO was interrupted
+        if mic.stopped:
+            motion.cancel()  # someone talked over RMO: stop mid-move too, and listen
         if not played and not mic.stopped:
             # Nothing played (usually Claude stayed quiet: not for RMO).
             log.info("stayed quiet (%s): decided in %.2fs",
@@ -159,10 +171,11 @@ class RMOChat(ReachyMiniApp):
         brain.spoke_at = time.monotonic()
 
     @staticmethod
-    def _speak(mic, motion, voice, sentence, chosen, stream: bool) -> tuple[float, float] | None:
-        """Voice a sentence and queue it on the speaker. Returns when it starts
-        and ends, or None if none of it was queued (RMO had been interrupted)."""
-        chunks = voice.stream(sentence, chosen) if stream else [voice.sentence(sentence, chosen)]
+    def _speak(mic, motion, voice, line, chosen, stream: bool) -> tuple[float, float] | None:
+        """Voice a line and queue it on the speaker; its move, if it has one,
+        starts when its first sound does. Returns when it starts and ends, or
+        None if none of it was queued (RMO had been interrupted)."""
+        chunks = voice.stream(line.text, chosen) if stream else [voice.sentence(line.text, chosen)]
         start = end = None
         for chunk in chunks:
             if chunk.size == 0:
@@ -173,15 +186,20 @@ class RMOChat(ReachyMiniApp):
             if start is None:
                 start = span[0]
                 motion.set(SPEAKING)
+                if line.move:
+                    motion.play(line.move, at=start)
             end = span[1]
         return None if start is None else (start, end)
 
     @staticmethod
-    def _say(mic: RobotAudio, motion: Motion, voice: RMOVoice, line: str) -> None:
-        """Say a fixed line and wait for it to finish (or be interrupted)."""
+    def _say(mic: RobotAudio, motion: Motion, voice: RMOVoice, line: str, move: str | None = None) -> None:
+        """Say a fixed line, with a move if one is named, and wait for it to
+        finish (or be interrupted)."""
         mic.resume()
         audio = voice.line(line)
         motion.set(SPEAKING)
+        if move:
+            motion.play(move)
         mic.play(audio, SAMPLE_RATE)
         while mic.speaking:
             time.sleep(0.05)

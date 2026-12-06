@@ -33,7 +33,7 @@ Each turn:
 1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO").
 2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; it can search the web). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message.
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
-4. **Move.** The head tilts while RMO thinks, and nods and sways its antennas while it talks.
+4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
 
 ### When RMO stays quiet
 
@@ -52,7 +52,7 @@ Tested on 2026-12-06 with the Mac's `say` voices playing two family members thro
 
 The known gap: an opening remark that names no one, like "Did you see the Lakers won last night?", could be for RMO, so RMO answers it (with a search), and then tends to keep answering the people who carry on that conversation. With a name ("Hey Mike, did you see...") RMO stays out of it.
 
-The robot's direction-of-arrival estimate (`get_DoA()`) isn't used: it says where a voice comes from, not who it's talking to.
+The robot's direction-of-arrival estimate (`get_DoA()`) isn't used for this: it says where a voice comes from, not who it's talking to. RMO does use it to turn toward the voice (see "Moving").
 
 ### Interrupting RMO
 
@@ -64,6 +64,44 @@ Talk over RMO and it stops, the way Pollen's conversation app does. What you sai
 - **What you said.** The recording keeps the second before RMO stopped, since the chip mutes a person's first words while RMO is still talking. Claude is told the message cut RMO off, that its first words may be missing, and that it may not be for RMO. So quiet mode still applies: say "Hey Sarah, are you coming to dinner?" over RMO and it stops, then stays quiet.
 - **Limits.** While RMO is talking loudly the chip sometimes erases the other voice completely, and RMO talks on: in the tests, 2 of 15 interruptions went unheard, both short ("Armo, stop.", "Armo, wait a second."). Say it again, or a little longer. Speaking softly over RMO doesn't stop it either: a Mac voice at a quarter of its volume never did. Short words spoken over RMO are also the ones Whisper mishears most. Anything that sounds like speech for 0.32 seconds stops RMO, a TV included. And if Claude is in the middle of a web search, RMO's voice stops at once but the answer to what you said waits for the search to finish.
 - **Checking it.** In eight minutes of RMO telling stories with nobody talking, it never stopped itself, and never came close: the log would show `speech-like sound ... while RMO talked` for any run over 0.13 seconds. The same held for four more stories with a soft voice talking over the start of each. One stop during testing came with no test voice speaking and garbled words heard ("Here we go."); a movie trailer was probably playing in the room at the time. Time to first word is the same as before.
+
+### Moving
+
+RMO moves in three ways, all from one loop in `rmo_chat/motion.py` that sends the robot a new pose 50 times a second.
+
+- **By itself.** While listening it breathes slowly and flicks an antenna every 6 to 18 seconds. While thinking it tilts its head and fidgets one antenna. While talking it nods and sways.
+- **When a reply asks.** Claude can start a sentence with a tag, like `[laugh] Ha ha, that is a good one!`, and the robot plays that move as the sentence's first sound plays. The tag is never spoken. There are 27 tags, listed with their moves in `rmo_chat/moves.py`: feelings (happy, sad, proud, shy, scared, grumpy...), gestures (yes, no, hello, thanks, oops), and things to ask for (dance, wiggle, peekaboo, look left / right / up / down, and a pretend-fierce karate move). The prompt asks for a tag in about one reply out of three. "Armo, dance for me" gets `[dance]`; "do a backflip" gets told there's no such move yet.
+- **Toward a voice.** While listening, RMO turns its head and body toward whoever is talking, and stays turned that way while it answers. After two minutes without a voice it faces forward again.
+
+The moves are Pollen's recordings: the emotions library (about 85 moves, 2 to 20 seconds) and the dances library (19 dance steps of about 2 seconds, chained into longer dances here). The daemon downloads both when it starts; RMO only reads what is already on the Mac. The recordings come with sounds (laughs, whines), which RMO doesn't play: it has its own voice. Each tag has a few moves to pick from, never the same one twice in a row.
+
+How it behaves:
+
+- **One move at a time.** A new tag replaces a move that is still running. A move longer than the reply (a dance is about 17 seconds) carries on while RMO listens.
+- **Talking over RMO stops the move too**, and it goes back to listening.
+- **Blending.** Each tick moves only part of the way toward where the head should be, so nothing jumps: not between listening and talking, and not into or out of a move.
+- **History.** Claude sees its own tags in the conversation history. Without that it would learn from its own earlier replies that it doesn't use them.
+
+#### Keeping the head off the body
+
+Played exactly as recorded, some dance steps whipped the head around and knocked it on the front lip of the body: loud, and it looked out of control. Three things stop that, all measured on the robot on 2026-12-06:
+
+- **A top speed and softer corners.** The head turns at most 150 degrees a second, and follows a recording 35% of the way each tick instead of exactly. Some dance steps jump 40 degrees between two frames (square waves, and the seams between chained steps); the first setting tried, 400 degrees a second, kept that snap. In the robot's own mic, the gentler setting made the same steps 7 to 14 dB quieter.
+- **Nine dance steps are not used**: `chin_lead`, `head_tilt_roll`, `polyrhythm_combo`, `groovy_sway_and_roll`, `neck_recoil`, `sharp_side_tilt`, `simple_nod`, `pendulum_swing` and `chicken_peck`. Each was played twice on its own and these were the loudest by far (the big ear-to-shoulder rolls and the forward lunges). The emotion `dance3` is left out for one hard knock. The karate move, first built from three of those steps, went from peaks of about -4 dB in the mic to about -19 dB with its new steps.
+- **A limit on nodding down when the head is low or forward.** The head was nodded down from 29 positions to see where it stopped following. At rest height it nods 28 degrees freely. Lower, the chin meets the lip sooner: about 24 degrees with the head 20 mm down, 16 at 30 mm, 9 at 40 mm, and about 11 degrees less for every 10 mm the head sits forward. Turning the whole robot changes nothing. The head also really nods 3 to 10 degrees further than it's told, so the loop stays 10 degrees short of those numbers (`clear_of_lip` in `motion.py`). Peekaboo, which ducks 40 mm while nodding, is the recording this changes most.
+
+The mic numbers are rough: the room wasn't silent, so single loud moments could be the room. The chained dances still showed an occasional knock, and nobody has yet watched all 27 tags for how they look.
+
+#### Turning toward a voice
+
+The mic chip reports where sound comes from, measured from wherever the head points: 0 at RMO's left, a quarter turn straight ahead, a half turn at its right. Checked with a Mac voice straight ahead of the robot: turned 45, 30 and 50 degrees away to either side, RMO turned back to within 10 to 22 degrees of the voice in one to three seconds. That is as close as the chip gets in this room; it reads a voice to the side as nearer the middle than it is. It can't tell front from back, and it will turn toward a TV. RMO ignores differences under 10 degrees, turns at most 55 degrees either way, and doesn't listen for direction while it talks.
+
+#### What was checked
+
+- **Does Claude use the tags well?** In a text-only run of 18 answered turns, 13 got a fitting move (a dance, a wiggle, a look, a no, celebrating a spelling test, sadness for a goldfish, the karate move, peekaboo) and plain facts (seven times eight, the capital of Australia, the distance to the moon) got none. Claude's first token came no later than before.
+- **On the robot**, with a Mac voice asking: every move started with its sentence, and the voice's first sound took 0.66 seconds as before.
+- **Can the motors' noise pass for speech?** No. With the first, sharper playback: 73 seconds of the sharpest moves in silence started no turn, and a 31-second story with those moves the whole time had no speech-like run long enough to log. Four more karate moves and a dance in the app: the same.
+- `tests/test_moves.py` needs no robot (`.venv/bin/python -m unittest discover tests`): tags land on the right sentences and are never spoken, the quiet marker still works beside them, every recording a tag names is on this Mac and plays to its end, the loop never moves faster than its top speed, nothing it sends nods past the lip limit, and it turns toward a made-up voice.
 
 ### Looking things up
 
@@ -150,7 +188,8 @@ RMO_SEARCH_TOOL=web_search_20250305
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `tests/`: checks that need no robot (see "Moving").
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.

@@ -16,6 +16,10 @@ a search is spoken right away; if it says nothing (the prompt asks it not to
 announce searches), RMO says one of the LOOKING lines as the search starts.
 Only the spoken words go into the history, never the search results.
 
+A reply can also ask for a move: a tag such as [laugh] at the start of a
+sentence (the tags are in moves.py). Each line handed to the voice carries the
+tag of its sentence, and the app plays that move as the line starts.
+
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
 client picks either up. In the environment or personalities/.env:
     RMO_MODEL, RMO_EFFORT   override the model and effort
@@ -35,8 +39,11 @@ import time
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 import anthropic
+
+from .moves import TAGS, describe
 
 log = logging.getLogger("rmo.brain")
 
@@ -73,10 +80,10 @@ APP_SECTION = """
 - You can search the web, but only to answer someone who is talking to you (see WHEN TO STAY QUIET). Use it for anything current or that changes: the weather, news, sports, opening hours, prices, or a fact you're not sure of. When you search, your voice tells everyone you're looking, so don't say it yourself: just answer, in your own words, with the facts exactly right.
 - Never read out links, web addresses, or the names of websites, papers or weather services: say "the forecast" or "the news", not "AccuWeather" or "the BBC". Don't talk about search results or pages either; just give the answer. Name a source only if someone asks where it came from.
 - {weather}
-- Right now you can't move on command, use the camera or remember things between conversations. If someone asks for one of those, say so simply. You do know the current time and date: they arrive with each message.
+- Right now you can't use the camera or remember things between conversations. If someone asks for one of those, say so simply. You do know the current time and date: they arrive with each message.
 - People can interrupt you. When someone talks over you, you stop, and their message says so. Answer what they said; don't pick up where you left off unless they ask.
 - Speech-to-text can mishear. If a message meant for you looks garbled or cut off, ask them to say it again.
-
+{moving}
 ## WHEN TO STAY QUIET
 - Your microphone is always on and there's no wake word, so you hear everything said near you, including people talking to each other. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Arlo", "Arvo", "Armand", "Arnold", "Remo" or "Elmo".
 - If a message clearly isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Clearly not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
@@ -84,6 +91,16 @@ APP_SECTION = """
 - If it could be meant for you, answer. When someone uses your name to talk to you, it's for you. A question or remark with no one else named is usually for you, above all when you spoke a moment ago: how long ago you last spoke arrives with each message. Missing a real question is worse than answering one that wasn't for you.
 - Once people are talking to each other, their next lines are usually still for each other, even without a name, until someone talks to you.
 - You still heard what you stayed quiet for. If someone then asks you about it, you can use it.
+"""
+MOVING = """
+## MOVING YOUR BODY
+- Your head and antennas already move by themselves while you listen, think and talk. You can add one bigger move by writing its tag at the very start of the sentence it goes with: "[laugh] Ha ha, that is a good one!" The tag is never spoken.
+- The tags: {tags}.
+- Use a tag when a feeling or a gesture really fits, in about one reply out of three, and at most one in a reply. A plain answer to a plain question needs none.
+- When someone asks you to move (dance, nod, shake your head, look up, wiggle), do it with the tag and say a few words to go with it. If there's no tag for what they ask, say you can't do that one yet.
+- Write only tags from this list, exactly as they are. Never describe a movement in words.
+"""
+NO_MOVING = """- Right now you can't move on command either.
 """
 WEATHER_HOME = "You live in {home}. When someone asks about the weather without saying where, they mean there."
 WEATHER_ASK = "When someone asks about the weather without saying where, ask which city."
@@ -102,18 +119,21 @@ _MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")  # [text](url) -> text
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", re.I)
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
+_TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
 # such lines up to three times before RMO's first word.
 MIN_WORDS = 3
 
 
-def system_prompt() -> str:
+def system_prompt(tags: list[str]) -> str:
+    """`tags` are the moves this robot can make now (none: it can't move on command)."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
     weather = WEATHER_HOME.format(home=home) if CITY else WEATHER_ASK
-    return body.strip() + APP_SECTION.replace("{weather}", weather)
+    moving = MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING
+    return body.strip() + APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
 
 
 def speakable(text: str) -> str:
@@ -164,18 +184,34 @@ def web_search_tool() -> dict:
     return tool
 
 
+class Line(NamedTuple):
+    """Something for RMO to say, and the move to make as it starts. `text` is
+    empty when the reply asked for a move with no words after it."""
+
+    text: str
+    move: str | None = None
+
+    def written(self) -> str:
+        """As Claude wrote it, for the history: seeing its own tags there is
+        what keeps Claude using them."""
+        return f"[{self.move}] {self.text}".strip() if self.move else self.text
+
+
 class _Lines:
     """Streamed text in, lines for the voice out: a sentence at a time, short
-    ones joined onto the next. Holds back a reply that starts like the quiet
-    marker until it's clear whether it is one."""
+    ones joined onto the next, each with the move its tag asked for. Holds back
+    a reply that starts like the quiet marker until it's clear whether it is
+    one."""
 
-    def __init__(self) -> None:
+    def __init__(self, tags: frozenset[str] = frozenset(TAGS)) -> None:
+        self.tags = tags
         self.buf = ""
         self.held = ""
+        self.move: str | None = None  # the tag waiting for its line
         self.decided = False
         self.quiet = False
 
-    def feed(self, text: str) -> list[str]:
+    def feed(self, text: str) -> list[Line]:
         if self.quiet:
             return []
         self.buf += text
@@ -192,32 +228,45 @@ class _Lines:
         out = []
         while m := _SENTENCE_END.match(self.buf):
             self.buf = self.buf[m.end():]
-            line = f"{self.held} {speakable(m.group(1))}".strip()
-            if len(line.split()) < MIN_WORDS:
-                self.held = line
+            text = self._take(m.group(1))
+            if len(text.split()) < MIN_WORDS:
+                self.held = text
                 continue
-            self.held = ""
-            out.append(line)
+            out.append(self._line(text))
         return out
 
-    def flush(self) -> list[str]:
+    def flush(self) -> list[Line]:
         """Everything not yet said, short or not: at the end of the reply, and
         before a search, so the line before it isn't held for the search."""
         if not self.decided and self.buf.strip():
             self.quiet = True  # cut off partway through the marker ("[qui")
         if self.quiet:
             return []
-        line = f"{self.held} {speakable(self.buf)}".strip()
-        self.buf = self.held = ""
-        return [line] if line else []
+        text, self.buf = self._take(self.buf), ""
+        return [self._line(text)] if text or self.move else []
+
+    def _take(self, raw: str) -> str:
+        """A piece of the reply as the voice should read it, joined to any
+        short line held before it. Its tag, if it has one, is noted."""
+        for tag in _TAG.findall(raw):
+            if self.move is None and tag.lower() in self.tags:
+                self.move = tag.lower()
+        return f"{self.held} {speakable(raw)}".strip()
+
+    def _line(self, text: str) -> Line:
+        line = Line(text, self.move)
+        self.held, self.move = "", None
+        return line
 
 
 class Brain:
-    def __init__(self, model: str = MODEL, effort: str = EFFORT):
+    def __init__(self, model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None):
+        """`tags` are the moves the robot can make (see moves.py); none by default."""
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
-        self.system = system_prompt()
+        self.tags = frozenset(tags or ())
+        self.system = system_prompt(list(tags or ()))
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
@@ -235,8 +284,8 @@ class Brain:
                      " its first words may be missing, and it may not be for you.")
         return f"Current local time: {now}. {last}"
 
-    def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False) -> Iterator[str]:
-        """Yield RMO's reply a sentence at a time, as it streams in. Yields
+    def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False) -> Iterator[Line]:
+        """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
         "answer": seconds from the request to the first search and to the first
@@ -248,8 +297,8 @@ class Brain:
             {"role": "user", "content": user_text},
             {"role": "system", "content": self._context(interrupting)},
         ]
-        said: list[str] = []
-        lines = _Lines()
+        said: list[Line] = []
+        lines = _Lines(self.tags)
         t0 = time.monotonic()
         final = None
         try:
@@ -274,8 +323,9 @@ class Brain:
                             timing.setdefault("search", time.monotonic() - t0)
                             timing.pop("answer", None)  # the answer comes after the last search
                             new = lines.flush()
-                            if not said and not new and not lines.quiet:
-                                new = [random.choice(LOOKING)]
+                            if not lines.quiet and not any(line.text for line in said + new):
+                                # Nothing said yet (a tag alone doesn't count).
+                                new = [Line(random.choice(LOOKING), new[0].move if new else None)]
                         else:
                             continue
                         for line in new:
@@ -292,12 +342,12 @@ class Brain:
                 said.append(line)
                 yield line
             if final is not None and final.stop_reason == "refusal" and not said:
-                said.append("Hmm. Armo can't talk about that one.")
+                said.append(Line("Hmm. Armo can't talk about that one."))
                 yield said[-1]
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
-            self._remember(user_text, QUIET_MARKER if quiet else " ".join(said))
+            self._remember(user_text, QUIET_MARKER if quiet else " ".join(line.written() for line in said))
 
     @staticmethod
     def _log(final, quiet: bool) -> None:
