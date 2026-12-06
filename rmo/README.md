@@ -130,19 +130,13 @@ Logs go to the terminal (or the daemon's log) and to `logs/rmo.log` (gitignored)
 
 ### Settings
 
-While RMO runs, its settings page is at http://127.0.0.1:8043. It's served by RMO itself and only reachable from this Mac.
+RMO has no settings page, so the Control app keeps its own menu while RMO runs. To change something, change the code or `personalities/.env`, then stop and start RMO in the Control app.
 
-The Control app opens it in its right-hand panel, in place of its menu, whenever RMO starts (it does this for every running app with a settings page, and matches the page to its colors). The page has no way out of that panel itself. To get the menu back while RMO keeps running, use "Open in separate window" in the bar above the page; "Stop app" there stops RMO. The page sets:
+- **Personality:** `profile.md`.
+- **Accent and robot effect:** `ACCENT` and `ROBOT_FX` in `rmo_tts.py` (the tuned voice is `lr` and `0.4`).
+- **Volume:** the robot's own setting, kept by the daemon: `curl -X POST localhost:8000/api/volume/set -H 'Content-Type: application/json' -d '{"volume": 80}'`.
 
-- **Claude model:** Sonnet 5.5 (default), Haiku 5.5 or Opus 5.5.
-- **Accent:** off, subtle, medium, L and R (the tuned accent), or strong.
-- **Robot effect:** 0 to 0.8; the tuned amount is 0.4. "Back to tuned voice" resets these.
-- **Volume:** the robot's speaker, at once.
-- **Personality:** edits the body of `profile.md` (its `+++` front matter is kept).
-
-Saving restarts RMO through the daemon, which takes about fifteen seconds. The page's choices are kept in `settings.json` (gitignored) and win over `personalities/.env`. If RMO was started by hand, the daemon can't restart it: settings save and apply the next time it starts.
-
-Claude credentials come from `ant auth login` (or set `ANTHROPIC_API_KEY`). Other settings go in `personalities/.env`:
+Claude credentials come from `ant auth login` (or set `ANTHROPIC_API_KEY`). Other options go in `personalities/.env`:
 
 ```
 RMO_MODEL=claude-sonnet-5-5   # or claude-haiku-5-5 (faster), claude-opus-5-5
@@ -152,13 +146,11 @@ RMO_REGION=...                # optional: its state or region
 RMO_SEARCH_TOOL=web_search_20250305
 ```
 
-After changing `profile.md`, the voice or the app by hand, restart RMO: "Just restart RMO" on the settings page, or stop and start it in the Control app.
-
 ## Files
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `settings.py` and `static/index.html` are the settings page; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `brain.py` talks to Claude; `motion.py` moves the head and antennas; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.

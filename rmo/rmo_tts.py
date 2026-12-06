@@ -89,8 +89,8 @@ def max_duration(text: str) -> float:
 class RMOVoice:
     def __init__(self, reference: Path = REFERENCE_WAV, temperature: float = TEMPERATURE,
                  language: str = LANGUAGE, accent: str | None = None, robot_fx: float | None = None):
-        """`accent` and `robot_fx` default to RMO_ACCENT and RMO_ROBOT_FX (set from
-        the settings page, rmo_chat/settings.py), then to the tuned values."""
+        """`accent` and `robot_fx` default to RMO_ACCENT and RMO_ROBOT_FX, then to
+        the tuned values."""
         from mlx_audio.tts.utils import load_model
         from mlx_audio.utils import load_audio
 

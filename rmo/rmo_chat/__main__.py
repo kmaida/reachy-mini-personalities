@@ -1,8 +1,8 @@
 """Run RMO's conversation app: `.venv/bin/python -m rmo_chat` from personalities/rmo.
 
 The daemon's stop button sends SIGINT, which arrives here as KeyboardInterrupt.
-Logs go to stderr (the daemon shows them) and to logs/rmo.log. Settings come
-from the settings page (settings.json, see settings.py), then personalities/.env.
+Logs go to stderr (the daemon shows them) and to logs/rmo.log. Options such as
+RMO_MODEL come from the environment, then personalities/.env.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:  # rmo_tts, accent, effects and audio live beside 
 
 
 def load_env(path: Path = ROOT.parent / ".env") -> None:
-    """Settings from personalities/.env (gitignored), such as RMO_MODEL. Values
+    """Options from personalities/.env (gitignored), such as RMO_MODEL. Values
     already in the environment win."""
     if not path.exists():
         return
@@ -43,16 +43,9 @@ def setup_logging() -> None:
 def main() -> None:
     load_env()
     setup_logging()
-    from . import settings
-
-    settings.apply_to_env(settings.load())
     from .app import RMOChat
 
-    # The settings page: the SDK serves rmo_chat/static/ at this address while
-    # the app runs, and settings.mount adds its API.
-    RMOChat.custom_app_url = settings.URL
     app = RMOChat()
-    settings.mount(app.settings_app)
     try:
         app.wrapped_run()
     except KeyboardInterrupt:

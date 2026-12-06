@@ -52,11 +52,6 @@ class RMO(ReachyMiniApp):
     """The entry point the daemon lists. Never instantiated by the daemon,
     which runs this module as a script; `run` is here for completeness."""
 
-    # RMO's settings page, served by RMO's own process (rmo_chat/settings.py has
-    # the same address). The daemon reads it from this file's text, so it must
-    # stay a plain quoted string.
-    custom_app_url: str | None = "http://127.0.0.1:8043"
-
     def run(self, reachy_mini: ReachyMini, stop_event: threading.Event) -> None:
         raise RuntimeError("start RMO with `python -m rmo.main`, which runs it in its own environment")
 
