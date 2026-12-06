@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, only_name  # noqa: E402
+from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, not_you, only_name  # noqa: E402
 
 
 class Name(unittest.TestCase):
@@ -49,6 +49,20 @@ class Nap(unittest.TestCase):
                      "Armo, what happens if I say good night?", "Armo, why did she wake up so early?",
                      "Armo, how do I wake up earlier?", "Armo, tell me a story about a sleepy bear."):
             self.assertIsNone(nap_command(line), line)
+
+
+class NotYou(unittest.TestCase):
+    def test_telling_rmo_it_wasnt_for_it(self):
+        for line in ("Armo, not you.", "Not you, Armo.", "No, I wasn't talking to you.", "Armo, I'm not talking to you.",
+                     "We weren't talking to you, Arno.", "That was not for you.", "Never mind.", "Never mind, Armo.",
+                     "Oh, nevermind.", "Armo, never mind.", "Not you."):
+            self.assertTrue(not_you(line), line)
+
+    def test_ordinary_lines(self):
+        for line in ("Armo, never mind the weather, what time is it?", "Armo, what's the capital of France?",
+                     "Are you talking to me?", "Armo, do you mind if I ask a question?", "And what about Italy?",
+                     "Armo, were you talking to the cat?"):
+            self.assertFalse(not_you(line), line)
 
 
 class Window(unittest.TestCase):

@@ -11,6 +11,10 @@ it. Two things keep that on the Mac:
                   "Armo, wake up". Both phrases are matched here, with the name
                   required, so "Sarah, go to sleep" does nothing.
 
+  "not you"       "Armo, not you" (or "I wasn't talking to you", "never mind")
+                  when RMO answers something that wasn't for it: it stops, says
+                  nothing, and the follow-up window closes.
+
 Claude still decides whether a line that passes the gate is really for RMO
 (brain.py's [quiet]); when it isn't, the follow-up window closes at once.
 
@@ -39,6 +43,14 @@ _WAKE = re.compile(r"\b(?:wake up|wakey|good morning|rise and shine|time to (?:w
 _NOT_AN_ORDER = re.compile(r"\b(?:i|i'm|i'll|we|we're|he|she|they|when|why|how|what|if|did|does|didn't|doesn't)\b", re.I)
 
 
+_NOT_YOU = re.compile(r"\b(?:not you|not (?:talking|speaking) to you|not for you|not meant for you"
+                      r"|(?:wasn't|weren't|was not|were not|isn't|aren't|am not|i'm not|we're not) (?:talking|speaking) to you"
+                      r"|stay out of (?:it|this)|mind your own business)\b", re.I)
+# "Never mind" only when it's the whole line: "never mind the weather, what
+# time is it?" is a question.
+_NEVER_MIND = re.compile(rf"\W*(?:(?:no|oh|ok|okay|sorry)\W+)*(?:{_NAME}\W+)?never ?mind(?:\W+{_NAME})?\W*", re.I)
+
+
 def has_name(text: str) -> bool:
     return bool(_HAS_NAME.search(text))
 
@@ -57,6 +69,13 @@ def nap_command(text: str) -> str | None:
         if m and not _NOT_AN_ORDER.search(text[: m.start()]):
             return order
     return None
+
+
+def not_you(text: str) -> bool:
+    """The line tells RMO that what it answered wasn't meant for it. The app
+    acts on it only when the line has RMO's name, is a follow-up, or was spoken
+    over RMO: the same lines that would otherwise go to Claude."""
+    return bool(_NOT_YOU.search(text) or _NEVER_MIND.fullmatch(text))
 
 
 class Gate:

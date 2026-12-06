@@ -42,7 +42,7 @@ from reachy_mini.utils.interpolation import distance_between_poses
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 
 from .brain import Brain
-from .gate import Gate, nap_command, only_name
+from .gate import Gate, nap_command, not_you, only_name
 from .listen import Listener
 from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion
 from .moves import Moves
@@ -134,9 +134,16 @@ class RMOChat(ReachyMiniApp):
                     motion.perk()
                     gate.spoke(time.monotonic())
                     continue
+                if not_you(text):  # RMO answered something that wasn't for it
+                    log.info("told that wasn't for RMO: quiet until its name")
+                    motion.cancel()
+                    motion.play("oops")
+                    brain.told_not_you(text)
+                    gate.close()
+                    continue
                 log.info("heard (%s): %s", why, text)
                 motion.set(THINKING)
-                if self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s):
+                if self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s, named=why == "name"):
                     gate.spoke(time.monotonic())
                 else:
                     gate.close()  # not for RMO: the next line needs the name again
@@ -144,7 +151,7 @@ class RMOChat(ReachyMiniApp):
             motion.stop()
             mic.close()
 
-    def _respond(self, mic, motion, voice, brain, text, turn, heard_at, stt_s) -> bool:
+    def _respond(self, mic, motion, voice, brain, text, turn, heard_at, stt_s, named: bool = True) -> bool:
         """Answer a line. False if RMO said nothing (it wasn't for RMO)."""
         mic.resume()
         speech_end = turn.speech_end
@@ -154,7 +161,7 @@ class RMOChat(ReachyMiniApp):
         played: list[tuple[str, float, float]] = []  # each line, and when it starts and ends
         answer_logged = False
         claude_start = time.monotonic()
-        reply = brain.reply(text, timing, interrupting=turn.interrupted)
+        reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named)
         try:
             for line in reply:
                 if mic.stopped:

@@ -88,10 +88,12 @@ APP_SECTION = """
 {moving}
 ## WHEN TO STAY QUIET
 - Your microphone is always on, but only some of what it hears reaches you: what someone says with your name in it, what's said in the twenty seconds after you speak, and what's said over you while you talk. So some of what reaches you still isn't meant for you: people carrying on with each other after you answered, or mentioning you to someone else. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Arlo", "Arvo", "Armand", "Arnold", "Remo" or "Elmo". You also answer to "Reachy" and "Reachy Mini".
-- If a message clearly isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Clearly not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
+- If a message isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
 - Decide this before anything else, searching included.
-- If it could be meant for you, answer. When someone uses your name to talk to you, it's for you. A question or remark with no one else named is usually for you, above all when you spoke a moment ago: how long ago you last spoke arrives with each message. Missing a real question is worse than answering one that wasn't for you.
-- Once people are talking to each other, their next lines are usually still for each other, even without a name, until someone talks to you.
+- When someone uses your name to talk to you, it's for you: answer. (Someone mentioning you to another person, like "ask Armo later", is not talking to you.)
+- A message without your name reached you only because you spoke a moment ago, or were still talking; each message says which. Answer it only if it clearly carries on your conversation: it follows up on what you just said, answers a question you asked, or speaks to you as "you". If it changes the subject, sounds like people talking to each other, or you can't tell, write [quiet]. Anyone who wants you can say your name, so staying quiet costs little, and butting in is annoying.
+- Once people are talking to each other, their next lines are still for each other until someone says your name.
+- If someone tells you a line wasn't for you, you'll see it marked that way. Don't apologize and don't come back to that subject unless someone asks you by name.
 - You still heard what you stayed quiet for. If someone then asks you about it, you can use it. What never reached you (people talking without your name), you didn't hear at all: say so if asked.
 """
 MOVING = """
@@ -274,7 +276,7 @@ class Brain:
         # time.monotonic() when RMO last finished speaking; the app sets it.
         self.spoke_at: float | None = None
 
-    def _context(self, interrupting: bool) -> str:
+    def _context(self, interrupting: bool, named: bool) -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
         if self.spoke_at is None:
             last = "You haven't spoken yet."
@@ -284,20 +286,24 @@ class Brain:
         if interrupting:
             last += (" Someone just talked over you, so you stopped mid-reply. This message is what they said;"
                      " its first words may be missing, and it may not be for you.")
+        if not named:
+            last += " This message came without your name."
         return f"Current local time: {now}. {last}"
 
-    def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False) -> Iterator[Line]:
+    def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False,
+              named: bool = True) -> Iterator[Line]:
         """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
         "answer": seconds from the request to the first search and to the first
-        words after it. `interrupting` tells Claude this message cut RMO off.
+        words after it. `interrupting` tells Claude this message cut RMO off;
+        `named` says whether the message had RMO's name in it.
         The turn is added to the history when the generator finishes (or is
         closed early, with whatever was said)."""
         timing = timing if timing is not None else {}
         messages = self.history + [
             {"role": "user", "content": user_text},
-            {"role": "system", "content": self._context(interrupting)},
+            {"role": "system", "content": self._context(interrupting, named)},
         ]
         said: list[Line] = []
         lines = _Lines(self.tags)
@@ -360,6 +366,11 @@ class Brain:
                  final.model, u.input_tokens, u.cache_read_input_tokens or 0,
                  u.output_tokens, final.stop_reason, ", quiet" if quiet else "",
                  f", searched {searches}" if searches else "")
+
+    def told_not_you(self, user_text: str) -> None:
+        """Someone said RMO's last answer wasn't for it. Nothing is sent now;
+        Claude sees this with the next message."""
+        self._remember(f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
 
     def cut_short(self, heard: str) -> None:
         """RMO was interrupted: the history keeps only the words that played."""
