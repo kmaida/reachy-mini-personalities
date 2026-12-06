@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.DS_Store
+
+# Secrets and generated audio
+.env
+voice_samples/

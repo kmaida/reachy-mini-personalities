@@ -1,0 +1,18 @@
+[project]
+name = "rmo"
+version = "0.1.0"
+description = "A BMO-style personality and voice experiments for Reachy Mini."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # Pinned to the version the Reachy Mini Control app's daemon runs.
+    "reachy-mini==1.15.1",
+    "openai>=1.68",
+    "librosa",
+    "numpy",
+    "scipy",
+    "sounddevice",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'darwin'"]
