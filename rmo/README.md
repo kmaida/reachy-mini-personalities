@@ -98,7 +98,14 @@ Every number above was measured with Mac voices. `voice_check.py` measures a rea
 - **Recordings** aren't kept unless you pass `--keep-audio`. Then they are saved beside the report, and `--replay <that folder>` checks the same voices again later, with no robot, after a change to the hint or to the spellings.
 - **Worth running more than once per person:** from where they usually sit, from across the table, and with the TV on. `--who "Sam, far side"` keeps the reports apart.
 
-Checked on 2026-12-06 with clips of two Mac voices through `--replay`: the name was caught in 8 and 9 of 10 lines, the misses being "Reachy" written "Riachi" by both (Mac voices mispronounce it) and one leading "Armo," left out. Everything else passed: "Armo?", the nap, wake and "not you" lines, and the three lines without the name. `tests/test_voice_check.py` covers the scoring. The script has not yet been run live on the robot's mic.
+Checked on 2026-12-06 with clips of two Mac voices through `--replay`: the name was caught in 8 and 9 of 10 lines, the misses being "Reachy" written "Riachi" by both (Mac voices mispronounce it) and one leading "Armo," left out. Everything else passed: "Armo?", the nap, wake and "not you" lines, and the three lines without the name. `tests/test_voice_check.py` covers the scoring. Run live on the robot's mic the same day, with a Mac voice reading the lines while people were talking in the room: RMO was stopped, 16 of the 18 lines were heard, and the run was then stopped by hand. Seven of ten name lines passed (two came out mixed with the room's talk, and "Reachy" was written "Miyachi"), "Armo?" by itself was written "Anno", and the nap, wake and "not you" lines all passed. Nine times the script heard other talk and went on waiting.
+
+Limits:
+
+- **RMO is stopped while the check runs**, so it answers nobody. Tell the room first: during the test above it looked broken to the people at the table.
+- **Talk in the room gets into the lines.** A turn that contains the line plus other talk still counts, so the numbers above are not a clean measure of the Mac voice. For clean numbers the room has to be quiet; with `--keep-audio`, whatever was said nearby is in the recordings too (the ones from this test were deleted).
+- **Run it from a terminal.** Started by another Python program it crashes as the robot's audio library loads, before its cleanup can run, and RMO stays stopped.
+- **If the script is killed, RMO stays stopped.** Ctrl-C in a terminal is meant to stop early and start RMO again, but that path was not tried live. Start RMO from the Control app if it doesn't come back.
 
 ### Interrupting RMO
 

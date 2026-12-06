@@ -15,6 +15,10 @@ The report is printed and saved under logs/voice_check/ (gitignored). No audio
 is kept unless you pass --keep-audio; then the recordings are saved beside the
 report, and `--replay <that folder>` checks the same voices again later, with
 no robot, after a change to the hint or to the list of spellings.
+
+Run it from a terminal. Started by another Python program it crashes while the
+robot's audio library loads: that library's setup runs at Python startup, and a
+second run of it in the child doubles every path it set (seen 2026-12-06).
 """
 
 from __future__ import annotations
@@ -131,6 +135,12 @@ def daemon(method: str, path: str) -> dict | None:
         return json.loads(response.read() or "null")
 
 
+def warmed_up() -> Listener:
+    listener = Listener()
+    listener.warm_up()
+    return listener
+
+
 def stop_app() -> str | None:
     """Stop the app that holds the robot's mic. Returns its name, to start it again."""
     app = daemon("GET", "current-app-status")
@@ -145,7 +155,7 @@ def stop_app() -> str | None:
     return app["info"]["name"]
 
 
-def read_to_the_robot(listener: Listener, folder: Path | None) -> list[Result]:
+def read_to_the_robot(folder: Path | None) -> list[Result]:
     """Show each line and wait for someone to read it to the robot. With a
     `folder`, each recording is saved there."""
     import soundfile
@@ -155,33 +165,35 @@ def read_to_the_robot(listener: Listener, folder: Path | None) -> list[Result]:
 
     was_running = stop_app()
     stop = threading.Event()
-    mic = None
     results: list[Result] = []
     try:
-        mic = RobotAudio(ReachyMini()).open()
-        listener.start(mic, stop)
-        print("Read each line to the robot as it appears. Ctrl-C stops early.\n")
-        for i, (line, kind) in enumerate(LINES):
-            print(f"{i + 1:>2}/{len(LINES)}  say:   {line}")
-            while True:
-                turn = listener.next_turn(stop)
-                if turn is None:
-                    raise RuntimeError("the listener stopped")
-                heard = listener.transcribe(turn.audio)
-                if is_attempt(line, heard):
-                    break
-                print("       (heard something else; still waiting)")
-            results.append(Result(line, kind, heard))
-            print(f"       heard: {heard}   {'ok' if results[-1].ok else 'MISSED'}\n")
-            if folder:
-                soundfile.write(folder / f"{i:02d}.wav", turn.audio, RATE)
+        # The robot first, then the speech models: the order the app uses.
+        with ReachyMini() as mini:
+            mic = RobotAudio(mini).open()
+            listener = warmed_up()
+            listener.start(mic, stop)
+            print("Read each line to the robot as it appears. Ctrl-C stops early.\n")
+            try:
+                for i, (line, kind) in enumerate(LINES):
+                    print(f"{i + 1:>2}/{len(LINES)}  say:   {line}")
+                    while True:
+                        turn = listener.next_turn(stop)
+                        if turn is None:
+                            raise RuntimeError("the listener stopped")
+                        heard = listener.transcribe(turn.audio)
+                        if is_attempt(line, heard):
+                            break
+                        print("       (heard something else; still waiting)")
+                    results.append(Result(line, kind, heard))
+                    print(f"       heard: {heard}   {'ok' if results[-1].ok else 'MISSED'}\n")
+                    if folder:
+                        soundfile.write(folder / f"{i:02d}.wav", turn.audio, RATE)
+            finally:
+                stop.set()
+                time.sleep(0.1)  # the listener's thread reads the mic one last time before it closes
     except KeyboardInterrupt:
         print("\nStopped early.")
     finally:
-        stop.set()
-        time.sleep(0.1)  # the listener's thread reads the mic one last time
-        if mic:
-            mic.close()
         if was_running:
             daemon("POST", f"start-app/{was_running}")
             print(f"Started {was_running} again.")
@@ -212,17 +224,15 @@ def main() -> None:
     if not (args.who or args.replay):
         parser.error("say whose voice it is with --who, or give --replay a folder")
 
-    listener = Listener()
-    listener.warm_up()
     if args.replay:
-        results = replay(listener, args.replay)
+        results = replay(warmed_up(), args.replay)
         if not results:
             sys.exit(f"No recordings in {args.replay}.")
         print(report(args.who or args.replay.name, "replayed recordings", results))
         return
     folder = REPORTS / f"{datetime.now():%Y-%m-%d-%H%M}-{re.sub(r'[^A-Za-z0-9]+', '-', args.who).strip('-')}"
     folder.mkdir(parents=True, exist_ok=True)
-    results = read_to_the_robot(listener, folder if args.keep_audio else None)
+    results = read_to_the_robot(folder if args.keep_audio else None)
     if not results:
         sys.exit("Nothing was heard.")
     text = report(args.who, "robot mic", results)
