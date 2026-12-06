@@ -130,19 +130,15 @@ class RMOVoice:
                 lang_code=self.language, temperature=self.temperature,
                 max_tokens=int(limit * TOKENS_PER_S), stream=True, streaming_interval=STREAM_INTERVAL_S,
             )
-            head, finished = [], True
+            head = []
             for r in gen:
                 if self.cancel():
                     return
                 head.append(np.array(r.audio, dtype=np.float32))
                 if sum(h.size for h in head) >= PITCH_WINDOW_S * SAMPLE_RATE:
-                    finished = False
                     break
             first = np.concatenate(head) if head else np.zeros(0, dtype=np.float32)
             seconds = first.size / SAMPLE_RATE
-            if finished and seconds >= limit * 0.95:
-                log.info("remaking (ran to %.1fs, limit %.1fs): %s", seconds, limit, spoken[:60])
-                continue
             f0 = median_pitch(first, SAMPLE_RATE)
             log.info("voice: first %.2fs of audio in %.2fs, pitch %.0f Hz: %s", seconds, time.monotonic() - t0, f0, spoken[:60])
             last_try = attempt == MAX_TRIES - 1
@@ -153,11 +149,10 @@ class RMOVoice:
             fx = Robotizer(SAMPLE_RATE, self.robot_fx)
             yield fx(first)
             total = seconds
-            if not finished:
-                for r in gen:
-                    chunk = np.array(r.audio, dtype=np.float32)
-                    total += chunk.size / SAMPLE_RATE
-                    yield fx(chunk)
+            for r in gen:  # nothing more if the sentence ended inside that first second
+                chunk = np.array(r.audio, dtype=np.float32)
+                total += chunk.size / SAMPLE_RATE
+                yield fx(chunk)
             if total >= limit * 0.95:
                 log.warning("sentence ran to the %.1fs limit while playing: %s", limit, spoken[:60])
             return
