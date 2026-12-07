@@ -14,7 +14,7 @@ from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, not_you, onl
 class Name(unittest.TestCase):
     def test_spellings_speech_to_text_uses(self):
         for line in ("Armo, what time is it?", "Hey Arno, tell me a joke.", "arlo can you dance", "What do you think, Arnold?",
-                     "Harlow, look to your left.", "Ormo, hello!", "Reachy, what's the weather?", "Hey Reachy Mini."):
+                     "Harlow, look to your left.", "Ormo, hello!", "Anno, wake up.", "Reachy, what's the weather?", "Hey Reachy Mini."):
             self.assertTrue(has_name(line), line)
 
     def test_words_that_only_sound_like_it(self):

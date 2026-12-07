@@ -31,7 +31,7 @@ import re
 # answered lines that weren't for it. A later follow-up just needs the name.
 FOLLOW_UP_S = 10.0
 
-NAMES = ["armo", "arno", "arlo", "arvo", "amo", "ammo", "ormo", "armour", "armor", "armand", "arnold",
+NAMES = ["armo", "arno", "anno", "arlo", "arvo", "amo", "ammo", "ormo", "armour", "armor", "armand", "arnold",
          "harlow", "remo", "elmo", "reachy mini", "reachy"]
 _NAME = r"(?:" + "|".join(NAMES) + r")"
 _HAS_NAME = re.compile(rf"\b{_NAME}\b", re.I)
