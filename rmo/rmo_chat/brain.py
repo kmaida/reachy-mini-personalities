@@ -46,6 +46,14 @@ message Claude is told in words whose faces RMO knows and who its camera sees
 now. Claude ends a reply with [learn face: Kim] or [forget face: Kim] when
 someone asks for that; RMO's voice then says by itself whether it worked.
 
+Who is speaking is worked out the same way (voices.py): `reply` is handed the
+sound of the line, and Claude is told in words whose voices RMO knows and whose
+voice this line is in. A voice takes more to learn than a face: Claude ends a
+reply with [learn voice: Kim] and asks the person to talk for a while, and the
+next lines that reach the app don't come here as words at all. The app hands
+their sound to `voice_sample` until there is enough of it (or it gives up), and
+RMO's voice says how it went. [forget voice: Kim] forgets one at once.
+
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
 client picks either up. In the environment or personalities/.env:
     RMO_MODEL, RMO_EFFORT   override the model and effort
@@ -74,6 +82,8 @@ from .faces import Faces, everyone, in_words
 from .memory import Notes
 from .moves import TAGS, describe
 from .timers import Timers
+from .voices import Voices, nameable
+from .voices import in_words as voice_in_words
 
 log = logging.getLogger("rmo.brain")
 
@@ -131,10 +141,19 @@ APP_SECTION = """
 ## FACES
 - You can learn a person's face when they ask you to ("Armo, this is Kim, remember my face", "Armo, learn my face"). From then on you know them when your camera sees them. You only ever know the faces people asked you to learn: anyone else is "someone you don't know", and you don't guess.
 - With each message comes whose faces you know and who your camera sees right now. While you are awake your camera follows faces, and that is all it does with them: nothing it sees is kept or sent anywhere, except a picture when someone asks you to look.
-- When your camera sees one person you know, take it that they are the one talking to you, without saying "I think" or asking them to confirm. When it sees several people, or nobody you know, you can't tell who is talking: if it matters who said something (a note about "my favorite color", "my birthday"), ask.
+- Who is talking: go by the voice first (see VOICES). When the voice doesn't tell you, and your camera sees one person you know, take it that they are the one talking to you, without saying "I think" or asking them to confirm. When it sees several people, or nobody you know, you can't tell who is talking: if it matters who said something (a note about "my favorite color", "my birthday"), ask.
 - Use a name the way a friend would. Don't announce that you recognize someone, and don't greet them again in the middle of a conversation. If someone asks who you can see, or whether you know them, answer from what came with the message.
 - To learn a face, end your reply with [learn face: Name], the name as they gave it, and ask them to look at you: "Okay Kim, look at my camera eyes and hold still! [learn face: Kim]" Your camera then reads the closest face, and your voice says by itself whether it worked, so never say that it did. If you don't know whose face it is, ask for the name first. Learn a face only when someone asks you to, in a message meant for you.
-- To forget a face, end with [forget face: Name], the name as it's written in the list, or [forget face: everyone]. Your voice says that it's done. When someone asks you to forget everything about a person, forget their notes and their face.
+- To forget a face, end with [forget face: Name], the name as it's written in the list, or [forget face: everyone]. Your voice says that it's done. When someone asks you to forget everything about a person, forget their notes, and their face and their voice if they are in your lists (see VOICES).
+- These tags are never spoken.
+
+## VOICES
+- You can learn a person's voice when they ask you to ("Armo, learn my voice", "Armo, I'm Sam, remember my voice"). From then on you can know when it is them speaking, even when your camera can't see them. You only ever know the voices people asked you to learn, and you don't guess.
+- You can't hear voices yourself. With each message comes whose voices you know and what that message's voice matched: someone you know, nobody you know, or too short to tell. That is worked out before the message reaches you, and nothing of a voice is kept except for the people who asked. It is about that one message. Earlier messages are marked with what their voice matched: several people talk to you, and one person's "my" is not another's.
+- When the voice matches someone you know, that person is the one speaking, whoever your camera sees. (Whether they are speaking to you is another matter: see WHEN TO STAY QUIET.) When it matches nobody, or was too short, the voice tells you nothing: it may be someone whose voice you haven't learned, or someone you know who was hard to hear. Never say that it isn't someone. Then go by your camera (see FACES), and when it matters who said something and you can't tell, ask.
+- Use this the way a friend would, as with faces: don't announce that you recognize a voice. If someone asks whether you know their voice, answer from what came with the message.
+- To learn a voice, end your reply with [learn voice: Name], the name as they gave it, and ask them to start talking right away and keep going for about ten seconds: "Okay Kim! Tell Armo about your day, for about ten seconds. Go! [learn voice: Kim]" What they say next is only listened to for the sound of the voice: its words don't reach you, so nothing they ask then gets an answer. Your voice says by itself whether it worked, or asks for a little more, so never say that you know the voice now. If nobody said whose voice it is, and nothing tells you who is speaking, ask for the name first. Learn a voice only when someone asks you to, in a message meant for you.
+- To forget a voice, end with [forget voice: Name], the name as it's written in the list, or [forget voice: everyone]. Your voice says that it's done. Write it only for a voice in the list.
 - These tags are never spoken.
 
 ## WHAT YOU REMEMBER
@@ -143,7 +162,7 @@ APP_SECTION = """
 - Save a note when someone asks you to remember something, and when someone tells you a plain, lasting fact about the family: a name, who is who, an age, a birthday, a favorite, a pet, a hobby, something they love or can't stand. Not chit-chat, what someone is doing today, moods, the weather, things you looked up, or anything you said yourself. Most replies save nothing.
 - Save only what was said to you: nothing from a message you stayed quiet for, unless someone then asks you by name to remember it.
 - Never save these unless someone asks you to remember exactly that: health, money, passwords or codes, addresses, phone numbers, trouble at school or work, arguments, or anything said about a person that they might not like kept.
-- You can't tell voices apart, so you don't know who is speaking unless they say. Write every note as a whole fact with names: "Sam's favorite color is green", never "you like green" or "her favorite color is green". If someone says "my" or "I" and you can't tell who they are, ask their name first, and save the note once you know.
+- You know who is speaking only when their voice or your camera tells you (see VOICES and FACES), or when they say. Write every note as a whole fact with names: "Sam's favorite color is green", never "you like green" or "her favorite color is green". If someone says "my" or "I" and you can't tell who they are, ask their name first, and save the note once you know.
 - One fact per note, in one short sentence of under a hundred characters. Write dates as real dates ("December 12, 2026"), never "next week".
 - Don't save what is already in your notes. When a fact changes, forget the old note and save the new one in the same reply.
 - Forget a note when someone asks you to ("forget that", "forget what I said about the party"). When someone asks you to forget everything, write [forget: everything]. If what they want forgotten isn't in your notes there is nothing to remove: just promise not to bring it up.
@@ -203,6 +222,36 @@ FACE_LINES = {
     "not known": "Armo doesn't know a face by that name.",
     "not saved": "Oh no, Armo's memory is stuck, so nothing changed. Can you ask me again in a little while?",
 }
+# What RMO's voice says, by itself, about learning or forgetting a voice.
+VOICE_LINES = {
+    "ok": "Okay, Armo knows {name}'s voice now!",
+    "more": "Armo needs to hear a little more. Keep talking!",
+    "gave up": "Armo didn't hear enough to learn the voice. Ask me again when you want to try.",
+    "mixed": "Hmm, Armo heard more than one voice. Ask me again, and then only {name} talks.",
+    "known as": "Hmm, Armo already knows that voice as {other}.",
+    "unlike": "Hmm, that doesn't sound like the {name} Armo knows. To change it, ask me to forget {name}'s voice first.",
+    "no name": "Hmm, Armo needs a name to go with the voice.",
+    "full": "Armo can't keep any more voices. Ask me to forget one first.",
+    "trouble": "Oh no, Armo couldn't keep that. Please ask me again.",
+    "off": "Armo can't learn voices right now.",
+    "forgot": "Okay, Armo forgot {name}'s voice.",
+    "forgot all": "Okay, Armo forgot every voice.",
+    "not known": "Armo doesn't know a voice by that name.",
+}
+# Learning a voice: how long after RMO last spoke a line may begin and still be
+# for the lesson, and how many lines RMO listens to before giving up. (A line
+# without RMO's name has to begin sooner than that to pass the gate at all.)
+LESSON_S = 45.0
+LESSON_LINES = 4
+# Added, in the history, to a message whose voice was long enough to check.
+IN_VOICE = " [In {name}'s voice.]"
+IN_NO_VOICE = " [In a voice that matched nobody you know.]"
+# What Claude is told when the voice model couldn't be loaded.
+NO_VOICES = " You can't tell or learn voices right now: if someone asks you to, say so."
+# What the history keeps of a line RMO only listened to for the voice, and of
+# one that told it to stop.
+VOICE_ONLY = "[Someone talked so that you could learn {name}'s voice. The words didn't reach you.]"
+VOICE_STOPPED = "[Someone told you to stop while you were learning {name}'s voice. The words didn't reach you.]"
 # Added, in the history, to a message that came with a picture.
 LOOKED = " [You looked: a picture from your camera came with this message. It's gone now.]"
 
@@ -219,7 +268,8 @@ _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", 
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta]: what a reply asks RMO to keep or drop
-_MEMO = re.compile(r"\[\s*(remember|forget face|forget|learn face|timer|remind|cancel)\s*:\s*([^\[\]]*)\]", re.I)
+_MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget|learn face|learn voice|timer|remind|cancel)"
+                   r"\s*:\s*([^\[\]]*)\]", re.I)
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
 # such lines up to three times before RMO's first word.
@@ -375,13 +425,14 @@ class _Lines:
 
 
 class Brain:
-    def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, model: str = MODEL,
-                 effort: str = EFFORT, tags: list[str] | None = None):
+    def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
+                 model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
-        `timers` its timers and reminders (see timers.py), and `faces` the
-        faces it was asked to learn (see faces.py; without it RMO knows
-        nobody by sight). `tags` are the moves the robot can make (see
-        moves.py); none by default."""
+        `timers` its timers and reminders (see timers.py), `faces` the faces
+        it was asked to learn (see faces.py; without it RMO knows nobody by
+        sight) and `voices` the voices (see voices.py; without it, nobody by
+        sound). `tags` are the moves the robot can make (see moves.py); none
+        by default."""
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
@@ -389,8 +440,12 @@ class Brain:
         self.notes = notes
         self.timers = timers
         self.faces = faces
+        self.voices = voices
+        # While RMO is learning a voice: whose, and the lines heard for it so far.
+        self._lesson: tuple[str, list] | None = None
         # How to take back each thing the last reply changed (a note, a timer,
-        # a face: saved, set, learned, forgotten or cancelled), in the order done.
+        # a face, a voice: saved, set, learned, forgotten or cancelled), in the
+        # order done.
         self._undo: list[Callable[[], object]] = []
         self.system = system_prompt(list(tags or ()))
         self.tools = [web_search_tool()]
@@ -472,7 +527,7 @@ class Brain:
         self._undo = []
 
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
-              eyes=None, see: bool = False) -> Iterator[Line]:
+              eyes=None, see: bool = False, audio=None) -> Iterator[Line]:
         """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
@@ -493,9 +548,12 @@ class Brain:
                          gets a picture only after Claude has judged that it
                          is for RMO.
           eyes.frames()  a second's worth of frames, to learn a face from.
+        `audio` is the sound of the message (mono float32 at voices.py's
+        RATE), for voices.py to tell Claude whose voice it is in; without it
+        Claude is told nothing about voices. It goes no further than this Mac.
         timing gets "looking", the seconds a picture took, "asked_to_look",
-        how far into the request Claude asked, and "faces", the seconds spent
-        finding out who is there.
+        how far into the request Claude asked, and "faces" and "voice", the
+        seconds spent finding out who is there and who is speaking.
 
         The turn is added to the history when the generator finishes (or is
         closed early, with whatever was said)."""
@@ -508,9 +566,11 @@ class Brain:
         saw: bool | None = None
         picture: bytes | None = None
         lines = _Lines(self.tags)
+        in_voice = ""
         t0 = time.monotonic()
         try:
-            who = self._who(eyes, timing)
+            speaker, in_voice = self._whose_voice(audio, timing)
+            who = self._who(eyes, timing) + speaker
             if see and eyes is not None:
                 picture = self._take(eyes, timing)
                 saw = picture is not None
@@ -542,12 +602,18 @@ class Brain:
                     if kind in ("learn face", "forget face") and self.faces is not None:
                         said.append(Line(self._face(kind, name, eyes)))
                         yield said[-1]
+                for kind, name in sorted(memos, key=lambda memo: memo[0] != "forget voice"):
+                    if kind in ("learn voice", "forget voice") and (line := self._voice(kind, name)):
+                        said.append(Line(line))
+                        yield said[-1]
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
             # Claude sees its own tags in the history, memory and timer tags
-            # included. The picture is not kept: only that RMO looked.
-            self._add_turn(user_text + (LOOKED if saw else ""),
+            # included. The picture is not kept: only that RMO looked. Whose
+            # voice the message was in is kept, so that a later message from
+            # someone else doesn't make this one theirs.
+            self._add_turn(user_text + in_voice + (LOOKED if saw else ""),
                            QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 
     @staticmethod
@@ -605,6 +671,110 @@ class Brain:
         if how.startswith("known as "):
             return FACE_LINES["known as"].format(other=how.removeprefix("known as "))
         return FACE_LINES[how].format(name=name)
+
+    def _whose_voice(self, audio, timing: dict) -> tuple[str, str]:
+        """Whose voices RMO knows and whose this message is in, for the
+        message that carries the time; and the mark the history keeps on the
+        message (none when it couldn't be told). Worked out here, on this Mac;
+        the sound goes no further. Nothing is read from it while RMO knows
+        nobody's."""
+        if audio is None:
+            return "", ""
+        if self.voices is None:
+            return NO_VOICES, ""
+        known = self.voices.names()
+        heard = None
+        if known:
+            t = time.monotonic()
+            try:
+                heard = self.voices.hear(audio)
+            except Exception as e:  # knowing who is speaking is a nicety: the reply goes on without it
+                log.warning("couldn't tell whose voice it is: %s", e)
+            timing["voice"] = time.monotonic() - t
+            log.info("voice: %s (%.2fs)", "not checked" if heard is None else
+                     f"{heard.name or ('too short to tell' if heard.too_short else 'unknown')}"
+                     f" {heard.score:.2f}, {heard.speech_s:.1f}s of speech", timing["voice"])
+        mark = ("" if heard is None or heard.too_short else IN_VOICE.format(name=heard.name) if heard.name
+                else IN_NO_VOICE)
+        return " " + voice_in_words(heard, known), mark
+
+    def _voice(self, kind: str, name: str) -> str | None:
+        """Forget a voice, or start learning one, as a reply's tag asked.
+        Returns what RMO's voice says about it; nothing when a lesson starts,
+        because the reply itself has asked the person to talk."""
+        name = " ".join(name.split()).strip(" .!?\"'")
+        if self.voices is None:
+            return VOICE_LINES["off"]
+        if kind == "forget voice":
+            try:
+                gone = self.voices.forget(name)
+            except OSError as e:
+                log.error("couldn't forget a voice: %s", e)
+                return VOICE_LINES["trouble"]
+            log.info("voices forgotten: %d", len(gone))
+            self._undo += [lambda who=who, each=each: self.voices.put_back(who, each) for who, each in gone.items()]
+            return (VOICE_LINES["forgot all"] if everyone(name) else VOICE_LINES["forgot"].format(name=next(iter(gone)))
+                    if gone else VOICE_LINES["not known"])
+        if not nameable(name):
+            return VOICE_LINES["no name"]
+        if not self.voices.room_for(name):
+            return VOICE_LINES["full"]
+        log.info("learning the voice of %s: listening to what is said next", name)
+        self._lesson = (name, [])  # "not you", and a reply that was talked over, end it: see stop_learning
+        return None
+
+    @property
+    def learning_voice(self) -> str | None:
+        """Whose voice RMO is learning, if it has asked someone to talk."""
+        return self._lesson[0] if self._lesson else None
+
+    def stop_learning(self) -> None:
+        """No longer listening for a voice to learn, and what was heard for it
+        is dropped: when someone says "not you", when the reply that asked was
+        talked over or not heard, when a timer comes due, and for a nap."""
+        self._lesson = None
+
+    def voice_sample(self, audio, started: float) -> str | None:
+        """While RMO is learning a voice, a line that reached the app is for
+        that: its sound is added to what was heard, and the voice is learned
+        once that is enough. Returns what RMO's voice says: it worked, it
+        needs more, or why it didn't. Nothing is sent to Claude, and the words
+        are not kept: the history only shows that someone talked. "Not you"
+        takes a learned voice back, or ends the lesson.
+
+        None when the line is an ordinary one: RMO isn't learning a voice, or
+        the person began (`started`, time.monotonic()) more than LESSON_S
+        after RMO last spoke, and then the lesson is over."""
+        if self._lesson is None:
+            return None
+        name, clips = self._lesson
+        if started > (self.spoke_at or 0.0) + LESSON_S:
+            log.info("nobody talked for the voice of %s: no longer listening for it", name)
+            self._lesson = None
+            return None
+        clips = clips + [audio]
+        self._undo, self._lesson = [], None
+        try:
+            how, before = self.voices.learn(name, clips)
+        except Exception as e:
+            log.warning("couldn't learn a voice: %s", e)
+            how, before = "trouble", []
+        log.info("voice of %s: %s after %d lines", name, "learned" if how == "ok" else f"not learned ({how})", len(clips))
+        if how == "ok":
+            self._undo.append(lambda: self.voices.put_back(name, before))
+        elif how == "too short" and len(clips) < LESSON_LINES:
+            self._lesson = (name, clips)
+            how = "more"
+        elif how == "too short":
+            how = "gave up"
+        if how.startswith("known as "):
+            line = VOICE_LINES["known as"].format(other=how.removeprefix("known as "))
+        elif how.startswith("unlike "):
+            line = VOICE_LINES["unlike"].format(name=how.removeprefix("unlike "))
+        else:
+            line = VOICE_LINES[how].format(name=name)
+        self._add_turn(VOICE_ONLY.format(name=name), line)
+        return line
 
     def _messages(self, user_text: str, picture: bytes | None, interrupting: bool, named: bool,
                   saw: bool | None, who: str = "") -> list[dict]:
@@ -676,15 +846,20 @@ class Brain:
     def told_not_you(self, user_text: str) -> None:
         """Someone said RMO's last answer wasn't for it. Nothing is sent now;
         Claude sees this with the next message. Whatever that answer saved,
-        set, learned, forgot or cancelled is taken back."""
+        set, learned, forgot or cancelled is taken back. Said while RMO was
+        learning a voice, it ends that, and its own words aren't kept either:
+        they may be part of what the person was telling RMO."""
+        stopped = VOICE_STOPPED.format(name=self._lesson[0]) if self._lesson else None
+        self.stop_learning()
         self.take_back()
-        self._add_turn(f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
+        self._add_turn(stopped or f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
 
     def announced(self, what: str, line: str) -> None:
         """RMO said by itself that a timer or reminder came due. Nothing is
         sent now; Claude sees it in the history with the next message, so
         "thanks, Armo" or "what was that for?" makes sense to it."""
         self._undo = []  # "not you" now is about this line
+        self.stop_learning()  # and "thanks" for it is no voice to learn
         self._add_turn(f"[Nobody spoke. Your {what} came due, and your voice said this by itself.]", line)
 
     def cut_short(self, heard: str) -> None:
@@ -696,6 +871,7 @@ class Brain:
         vanish because of that. ("Not you" still takes it back.)"""
         if not heard:
             self.take_back()
+        self.stop_learning()  # if this reply asked someone to talk, they didn't hear all of that
         self.history[-1]["content"] = heard or "..."
 
     def _add_turn(self, user_text: str, reply: str) -> None:

@@ -1,0 +1,386 @@
+"""The voices RMO knows: a few numbers for each person who had RMO learn their voice.
+
+Everything here happens on this Mac. Claude never works out who is speaking
+from sound; it is told, in words, whose voice a message came in.
+
+  finding   Silero, the voice detector the listener already uses (listen.py),
+            marks which parts of a clip are speech. Only those are read (with
+            the short pauses between words left in), and only they count
+            toward "enough speech"
+  reading   WeSpeaker's ResNet34 (trained on VoxCeleb, CC BY 4.0, 27 MB, one
+            file from Hugging Face) turns speech into a signature: 256 numbers
+            that come out alike for the same person, whatever they say. It is
+            fed what Kaldi calls an fbank (how loud each of 80 frequency bands
+            is, a hundred times a second), made here with numpy
+  knowing   a voice is someone RMO knows when its signature is close enough to
+            one that person gave, and clearly closer than to anyone else's
+  learning  a person talks for a while (LEARN_S of speech or more). It is cut
+            into pieces, and each piece has to match the rest: one voice, not
+            two people or the TV
+
+What is kept: a few signatures per person, as the "voices" part of that
+person's record in memory/people.json (see people.py; gitignored), beside
+their face if RMO knows it. No sound is kept, and `hear` stores nothing, so a
+voice is only ever stored by `learn`: whoever calls it has to be sure the
+clips are of the person who asked. At most MAX_PEOPLE people, MAX_EACH
+signatures each (the oldest go first).
+
+What this can't do:
+  - It is for knowing who RMO is talking with, not a lock: a recording of
+    someone passes for them.
+  - A second voice while one is being learned is caught when it has a clip
+    to itself, and usually (not always) when it is inside a clip. Two people
+    taking turns every few words can come out as one blended voice.
+  - MATCH and LEAD below come from the Mac's own voices. Real voices at the
+    robot's mic are still to be measured (voice_who.py).
+  - Signatures only mean something to the model that made them: after changing
+    MODEL_*, have RMO forget every voice.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+from .people import PATH, People
+from .people import key as _key
+
+log = logging.getLogger("rmo.voices")
+
+MAX_PEOPLE = 12
+MAX_EACH = 4
+EVERYONE = ("everyone", "everybody", "all", "everything")  # [forget voice: everyone]
+# What a name may be. It is repeated to Claude as written, so nothing long and
+# no punctuation that could make it read as anything but a name.
+NAME = re.compile(r"[\w' -]{1,30}")
+
+MODEL_REPO = "Wespeaker/wespeaker-voxceleb-resnet34-LM"
+MODEL_FILE = "voxceleb_resnet34_LM.onnx"
+MODEL_REVISION = "f0c48c298fd835726c27956a5d617bad7115627e"
+SIZE = 256  # numbers in a signature
+
+RATE = 16000  # what the listener hands over (listen.py's RATE)
+# The fbank, as WeSpeaker computes it: 25 ms windows every 10 ms, 80 bands from 20 Hz up.
+WINDOW, SHIFT, FFT, MELS = 400, 160, 512, 80
+FRAME_S = SHIFT / RATE
+
+# Silero's frame at 16 kHz and its line for "voiced", as in listen.py.
+VAD_FRAME = 512
+SPEECH_PROB = 0.5
+# A pause this short between two stretches of speech is read with them, so
+# words aren't cut up.
+PAUSE_S = 0.2
+# Less speech than this isn't enough to say whose it is: short lines are where
+# every voice model is weakest.
+TELL_S = 1.0
+
+# How alike two signatures have to be (cosine) to be the same voice, and how
+# far ahead of the next-best person the best one has to be. Calling someone by
+# the wrong name is worse than not knowing them, and that goes for a visitor
+# RMO never learned too, so MATCH is set high: more lines go without a name.
+#
+# Measured 2026-12-06 with voice_who.py's `measure` on nine of the Mac's
+# voices, each learned from two sentences, then heard on about twenty lines of
+# a second or more (with a little quiet before and after, as the listener
+# hands them over), as itself and as a stranger (its own voice left out):
+#                         named right     wrong   strangers given a name
+#   quiet                 184 of 186      0       0 of 186
+#   some noise            177 of 187      0       0 of 187
+#   loud noise            130 of 166      0       3 of 186
+#   echo and some noise   131 of 167      0       0 of 188
+# With MATCH at 0.45, strangers were named in quiet too (4 of 181). The Mac's
+# voices are a stand-in: ones from the same maker sound alike to the model, and
+# people in one family may too.
+MATCH = 0.55
+LEAD = 0.08
+# Learning: this much speech, in pieces of about PIECE_S. Shorter pieces catch
+# someone else talking inside a clip more often, and refuse one person's
+# speech more often. Of 2, 3 and 4 s, 3 was the best with the same nine voices:
+# two sentences in one voice were learned 70 times in 72, and another voice
+# cutting in for a third of a clip was refused 76 times in 80.
+LEARN_S = 8.0
+PIECE_S = 3.0
+
+
+@dataclass
+class Heard:
+    """Whose voice a clip is in (None: nobody RMO knows, or too little speech
+    to tell), the best score against anyone RMO knows (not how sure the name
+    is: two people can both score high), and how much speech there was."""
+
+    name: str | None
+    score: float
+    speech_s: float
+
+    @property
+    def too_short(self) -> bool:
+        return self.speech_s < TELL_S
+
+
+# -- from sound to what the model reads ---------------------------------------
+
+
+def _bands() -> np.ndarray:
+    """Kaldi's mel filters: MELS triangles, evenly spaced on the mel scale."""
+    def mel(hz):
+        return 1127.0 * np.log1p(np.asarray(hz, dtype=np.float64) / 700.0)
+
+    edges = np.linspace(mel(20.0), mel(RATE / 2), MELS + 2)[:, None]
+    at = mel(np.arange(FFT // 2) * RATE / FFT)[None, :]
+    left, centre, right = edges[:-2], edges[1:-1], edges[2:]
+    weights = np.maximum(0.0, np.minimum((at - left) / (centre - left), (right - at) / (right - centre)))
+    return np.pad(weights, ((0, 0), (0, 1)))  # Kaldi leaves the top (Nyquist) bin out
+
+
+_BANDS = _bands()
+_TAPER = 0.54 - 0.46 * np.cos(2 * np.pi * np.arange(WINDOW) / (WINDOW - 1))  # Hamming, as Kaldi makes it
+
+
+def fbank(audio: np.ndarray) -> np.ndarray:
+    """Mono 16 kHz audio as Kaldi's log mel filterbank: a row for every 10 ms
+    that a whole 25 ms window fits. (Kaldi's defaults, with WeSpeaker's
+    choices: samples on a 16-bit scale, no dither, a Hamming window. Checked
+    against kaldi-native-fbank's numbers in tests/test_voices.py.)"""
+    x = np.asarray(audio, dtype=np.float64).ravel() * 32768.0
+    if x.size < WINDOW:
+        return np.zeros((0, MELS))
+    starts = SHIFT * np.arange(1 + (x.size - WINDOW) // SHIFT)
+    frames = x[starts[:, None] + np.arange(WINDOW)[None, :]]
+    frames -= frames.mean(axis=1, keepdims=True)
+    frames[:, 1:] -= 0.97 * frames[:, :-1]  # lift the high end; Kaldi's first sample is its own neighbor
+    frames[:, 0] *= 0.03
+    power = np.abs(np.fft.rfft(frames * _TAPER, FFT, axis=1)) ** 2
+    return np.log(np.maximum(power @ _BANDS.T, np.finfo(np.float32).eps))
+
+
+def spoken(rows: int, voiced: np.ndarray) -> np.ndarray:
+    """Which of the fbank's rows are speech, from Silero's verdict on each
+    VAD_FRAME of the clip. A row goes by the frame its middle is in, and a
+    pause of PAUSE_S or less between two stretches of speech counts too."""
+    frame = (np.arange(rows) * SHIFT + WINDOW // 2) // VAD_FRAME
+    keep = np.zeros(rows, dtype=bool)
+    inside = frame < voiced.size  # the clip's last few ms have no verdict
+    keep[inside] = voiced[frame[inside]]
+    at = np.flatnonzero(keep)
+    pause = np.diff(at) - 1
+    for i in np.flatnonzero((pause > 0) & (pause <= round(PAUSE_S / FRAME_S))):
+        keep[at[i]: at[i + 1]] = True
+    return keep
+
+
+class Reader:
+    """Finds the speech in a clip and reads its signature. The two models load
+    on first use (or `warm_up`); the voice model is downloaded the first time
+    if it isn't on this Mac yet, and after that nothing is fetched. One thread
+    at a time: the voice detector keeps its place between frames."""
+
+    def __init__(self):
+        self._session = self._input = self._vad = self._torch = None
+
+    def warm_up(self) -> None:
+        if self._session is not None:
+            return
+        import onnxruntime as ort
+        import torch
+        from huggingface_hub import hf_hub_download
+        from silero_vad import load_silero_vad
+
+        self._torch, self._vad = torch, load_silero_vad()  # its own copy: the listener's is mid-sentence
+        model = hf_hub_download(MODEL_REPO, MODEL_FILE, revision=MODEL_REVISION, token=False)
+        options = ort.SessionOptions()
+        options.log_severity_level = 3
+        options.intra_op_num_threads = 2
+        session = ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
+        self._input, self._session = session.get_inputs()[0].name, session
+
+    def voiced(self, audio: np.ndarray) -> np.ndarray:
+        """For each VAD_FRAME of the clip, whether Silero hears speech in it."""
+        self._vad.reset_states()
+        frames = audio[: audio.size // VAD_FRAME * VAD_FRAME].reshape(-1, VAD_FRAME)
+        return np.array([float(self._vad(self._torch.from_numpy(frame), RATE).item()) >= SPEECH_PROB
+                         for frame in frames], dtype=bool)
+
+    def speech(self, audio: np.ndarray) -> np.ndarray:
+        """The clip's speech as fbank rows, FRAME_S of it per row."""
+        self.warm_up()
+        audio = np.ascontiguousarray(audio, dtype=np.float32).ravel()
+        rows = fbank(audio)
+        return rows[spoken(len(rows), self.voiced(audio))]
+
+    def sign(self, rows: np.ndarray) -> np.ndarray:
+        """The signature (length 1) of a stretch of speech."""
+        self.warm_up()
+        rows = (rows - rows.mean(axis=0)).astype(np.float32)[np.newaxis]
+        signature = self._session.run(None, {self._input: rows})[0][0].astype(np.float64)
+        return signature / max(np.linalg.norm(signature), 1e-9)
+
+
+def nameable(name: str) -> bool:
+    """Whether RMO can keep a voice under `name`."""
+    name = " ".join(name.split())
+    return bool(NAME.fullmatch(name) and _key(name) and _key(name) not in EVERYONE)
+
+
+def pieces(rows: np.ndarray) -> list[np.ndarray]:
+    """A clip's speech in equal pieces of about PIECE_S, to learn from. None
+    from a clip with too little speech to tell whose it is."""
+    speech_s = len(rows) * FRAME_S
+    return [] if speech_s < TELL_S else np.array_split(rows, max(1, round(speech_s / PIECE_S)))
+
+
+def named(scores: dict[str, float]) -> tuple[str | None, float]:
+    """From how well a voice matches each person RMO knows: the best match's
+    name, if it is close enough and clearly ahead of the next, and its score."""
+    if not scores:
+        return None, 0.0
+    (name, best), *rest = sorted(scores.items(), key=lambda item: -item[1])
+    ahead = best - rest[0][1] if rest else 1.0
+    return (name if best >= MATCH and ahead >= LEAD else None), best
+
+
+def _signature(values) -> np.ndarray | None:
+    """A signature from the file, if it is one: SIZE numbers, made length 1."""
+    try:
+        s = np.asarray(values, dtype=np.float64)
+    except (ValueError, TypeError):
+        return None
+    length = np.linalg.norm(s) if s.shape == (SIZE,) else 0.0
+    return s / length if np.isfinite(length) and length > 0 else None
+
+
+class Voices:
+    def __init__(self, path: Path = PATH, reader=None):
+        """`reader` finds a clip's speech (`speech`: mono float32 at RATE in,
+        a row per FRAME_S of speech out) and reads a stretch of it (`sign`);
+        the real one is `Reader`."""
+        self.file = People("voices", path)
+        self.reader = reader or Reader()
+        self.people: dict[str, list[np.ndarray]] = self._load()
+
+    # -- who is speaking -------------------------------------------------------
+
+    def names(self) -> list[str]:
+        return list(self.people)
+
+    def score(self, signature: np.ndarray) -> dict[str, float]:
+        """How well a signature matches each person: the best of theirs."""
+        return {name: max(float(signature @ known) for known in each) for name, each in self.people.items()}
+
+    def hear(self, audio: np.ndarray) -> Heard:
+        """Whose voice the clip is in, if RMO knows it. Stores nothing."""
+        rows = self.reader.speech(audio)
+        speech_s = len(rows) * FRAME_S
+        if speech_s < TELL_S:
+            return Heard(None, 0.0, speech_s)
+        return Heard(*named(self.score(self.reader.sign(rows))), speech_s)
+
+    # -- learning and forgetting -----------------------------------------------
+
+    def learn(self, name: str, clips: list[np.ndarray]) -> tuple[str, list[np.ndarray]]:
+        """Learn the voice in `clips` (things one person just said) as `name`.
+        Returns how it went, and the signatures `name` had before, for
+        `put_back`:
+          "ok"
+          "no name"            nothing that can be a name
+          "too short"          under LEARN_S of speech, or all in one piece
+          "mixed"              a piece doesn't match the rest: not one voice
+          "known as <other>"   RMO has this voice under another name
+          "unlike <name>"      RMO has another voice under this name; to
+                               replace it, forget it first
+          "full"               no room for another person
+        Raises OSError if the file can't be written; nothing is learned then."""
+        name = " ".join(name.split())
+        if not nameable(name):
+            return "no name", []
+        parts = [part for clip in clips for part in pieces(self.reader.speech(clip))]
+        if len(parts) < 2 or sum(map(len, parts)) * FRAME_S < LEARN_S:
+            return "too short", []
+        weighed = [len(part) * self.reader.sign(part) for part in parts]
+        whole = np.sum(weighed, axis=0)
+        for one in weighed:  # each piece against the others put together
+            rest = whole - one
+            if float(one @ rest) < MATCH * np.linalg.norm(one) * np.linalg.norm(rest):
+                return "mixed", []
+        new = whole / max(np.linalg.norm(whole), 1e-9)
+        mine, scores = self._find(name), self.score(new)
+        other = next((who for who, score in scores.items() if who != mine and score >= MATCH), None)
+        if other is not None:
+            return f"known as {other}", []
+        if mine is not None and scores[mine] < MATCH:
+            return f"unlike {mine}", []
+        if not self.room_for(name):
+            return "full", []
+        before = self.people.get(mine, [])
+        self._save({**self.people, mine or name: (before + [new])[-MAX_EACH:]})
+        return "ok", before
+
+    def forget(self, name: str) -> dict[str, list[np.ndarray]]:
+        """Forget a person's voice (or everyone's). Returns who was forgotten,
+        with their signatures, for `put_back`. Raises OSError if the file
+        can't be written; nobody is forgotten then."""
+        gone = {known: each for known, each in self.people.items()
+                if _key(name) in EVERYONE or _key(known) == _key(name)}
+        if gone:
+            self._save({known: each for known, each in self.people.items() if known not in gone})
+        return gone
+
+    def put_back(self, name: str, before: list[np.ndarray]) -> None:
+        """Take back a learning or a forgetting: `name` has the signatures it
+        had before (none: RMO doesn't know the voice)."""
+        mine = self._find(name) or name
+        people = {known: each for known, each in self.people.items() if known != mine}
+        self._save({**people, mine: before} if before else people)
+
+    def room_for(self, name: str) -> bool:
+        """Whether RMO could keep a voice under `name`: it has one there
+        already, or isn't full."""
+        return self._find(name) is not None or len(self.people) < MAX_PEOPLE
+
+    def _find(self, name: str) -> str | None:
+        """The name RMO has someone under, however it's written now."""
+        key = _key(name)
+        return next((known for known in self.people if _key(known) == key), None)
+
+    # -- the file --------------------------------------------------------------
+
+    def _load(self) -> dict[str, list[np.ndarray]]:
+        """The voices in the file. Anything there that isn't a signature is
+        left out: it can't stop RMO at every line, or pass for a better match."""
+        people: dict[str, list[np.ndarray]] = {}
+        entries = [(name, values) for name, each in self.file.load().items()
+                   for values in (each if isinstance(each, list) else [None])]
+        for name, values in entries:
+            if (signature := _signature(values)) is not None:
+                people.setdefault(name, []).append(signature)
+        if sum(map(len, people.values())) != len(entries):
+            log.error("left out what isn't a voice signature in the people file")
+        return people
+
+    def _save(self, people: dict[str, list[np.ndarray]]) -> None:
+        """Write `people` as the file's voices, and only then go by them, each
+        under the name their record has: what RMO knows and what is on disk
+        never differ. OSError if the file couldn't be written."""
+        if not self.file.save({name: [[round(float(v), 5) for v in s] for s in each] for name, each in people.items()}):
+            raise OSError("couldn't write the people file")
+        self.people = self._load()
+
+
+def in_words(heard: Heard | None, known: list[str]) -> str:
+    """What Claude is told with a message: whose voices RMO knows, and what
+    this message's voice matched. No match is not "someone else": a person RMO
+    knows goes unmatched when they are hard to hear. `heard` is None when the
+    voice wasn't checked."""
+    if not known:
+        return "You know nobody's voice yet."
+    voices = f"You know these voices: {', '.join(known)}."
+    if heard is None:
+        return voices
+    if heard.name:
+        return f"{voices} This message is in {heard.name}'s voice."
+    if heard.too_short:
+        return f"{voices} This message was too short to tell whose voice it is."
+    return f"{voices} This message's voice matches nobody you know."

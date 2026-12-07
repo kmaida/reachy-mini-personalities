@@ -27,6 +27,12 @@
             asked RMO to learn their face, and Claude is told the name.
             "Armo, this is Kim, remember my face" learns one. During a nap the
             camera isn't read at all
+    voices  for a line that reaches Claude, voices.py checks on this Mac
+            whether it is in the voice of someone who asked RMO to learn
+            theirs, and Claude is told the name. "Armo, learn my voice": RMO
+            asks the person to talk for about ten seconds, and the next lines
+            that pass the gate are listened to for the voice only. Their words
+            aren't sent to Claude or logged
 
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
@@ -68,6 +74,7 @@ from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion, daemon_sees_fa
 from .moves import Moves
 from .robot_audio import RobotAudio
 from .timers import Timers
+from .voices import Voices
 
 log = logging.getLogger("rmo")
 
@@ -111,10 +118,16 @@ class RMOChat(ReachyMiniApp):
         except Exception as e:  # the models aren't on this Mac and can't be fetched: RMO works without
             log.warning("can't load the face models (%s): RMO will know nobody by sight", e)
             faces = None
-        brain = Brain(notes, timers, faces, tags=moves.tags)
-        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders, %d faces)",
+        try:
+            voices = Voices()
+            voices.reader.warm_up()
+        except Exception as e:  # the same for the voice model
+            log.warning("can't load the voice model (%s): RMO will know nobody by voice", e)
+            voices = None
+        brain = Brain(notes, timers, faces, voices, tags=moves.tags)
+        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders, %d faces, %d voices)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(notes.load()),
-                 len(timers.items), len(faces.names()) if faces else 0)
+                 len(timers.items), len(faces.names()) if faces else 0, len(voices.names()) if voices else 0)
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
@@ -181,6 +194,7 @@ class RMOChat(ReachyMiniApp):
                 log.info("told to nap: sleeping until the wake phrase")
                 self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy")
                 eyes.camera.close()  # a napping RMO reads no camera
+                brain.stop_learning()  # and is done listening for a voice to learn
                 nap(reachy_mini, motion)
                 napping = True
                 continue
@@ -199,6 +213,13 @@ class RMOChat(ReachyMiniApp):
                 motion.play("oops")
                 brain.told_not_you(text)
                 gate.close()
+                continue
+            # If RMO has asked someone to talk so that it can learn their voice, this is them.
+            if (line := brain.voice_sample(turn.audio, turn.started)) is not None:
+                log.info("heard %.1fs of speech for a voice to learn: its words not sent", turn.voiced_s)
+                self._say(mic, motion, voice, line)
+                brain.spoke_at = time.monotonic()
+                gate.spoke(brain.spoke_at)
                 continue
             log.info("heard (%s): %s", why, text)
             motion.set(THINKING)
@@ -262,7 +283,7 @@ class RMOChat(ReachyMiniApp):
         answer_logged = False
         claude_start = time.monotonic()
         reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
-                            see=asks_to_look(text))
+                            see=asks_to_look(text), audio=turn.audio)
         try:
             for line in reply:
                 if mic.stopped:
@@ -298,6 +319,8 @@ class RMOChat(ReachyMiniApp):
                     if "looking" in timing:
                         lead = (f"asked to look at {timing['asked_to_look']:.2f}, " if "asked_to_look" in timing
                                 else "") + f"looking {timing['looking']:.2f}, {lead}"
+                    if "voice" in timing:
+                        lead = f"voice {timing['voice']:.2f}, {lead}"
                     if "faces" in timing:
                         lead = f"faces {timing['faces']:.2f}, {lead}"
                     log.info("time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
