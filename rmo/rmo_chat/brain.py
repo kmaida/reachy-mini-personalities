@@ -81,6 +81,7 @@ import anthropic
 from .faces import Faces, everyone, in_words
 from .memory import Notes
 from .moves import TAGS, describe
+from .numbers import spoken_numbers
 from .timers import Timers
 from .voices import Voices, nameable
 from .voices import in_words as voice_in_words
@@ -288,7 +289,7 @@ def system_prompt(tags: list[str]) -> str:
 
 def speakable(text: str) -> str:
     """What the voice should read: no stage directions, markdown, emoji, links
-    or sources."""
+    or sources, and numbers as words."""
     text = _STAGE.sub(" ", text)
     text = _MD_LINK.sub(r"\1", text)
     text = _URL.sub(" ", text)
@@ -302,6 +303,7 @@ def speakable(text: str) -> str:
     text = re.sub(r"\s*°\s*C\b", " degrees Celsius", text)
     text = text.replace("°", " degrees").replace("%", " percent")
     text = text.replace("&", " and ").replace("RMO", "Armo")
+    text = spoken_numbers(text)  # the voice misreads big numbers left in digits (see numbers.py)
     return re.sub(r"\s+", " ", text).strip()
 
 
