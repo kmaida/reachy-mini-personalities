@@ -33,7 +33,7 @@ Each turn:
 1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO"). A line that isn't for RMO stops here, on the Mac (see "What reaches Claude").
 2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; it can search the web). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message. It also has its notes about the family (see "Memory") and its timers and reminders (see "Timers and reminders").
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
-   When someone asks it to look, one picture from the camera goes with the line (see "Seeing").
+   When someone asks it to look, one picture from the camera goes with the line (see "Seeing"). Claude is also told who RMO's camera sees, if they had RMO learn their face (see "Faces").
 4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
 
 ### What reaches Claude
@@ -251,24 +251,24 @@ Limits:
 
 "Armo, what am I holding?" "Armo, what color is this?" "Armo, can you see me?" RMO takes one picture with the camera in its head, sends it to Claude with the question, and answers in its own voice. Until 2026-12-06 it was told it couldn't use the camera.
 
-- **Only when asked.** RMO sees nothing between questions. A picture is taken for a line that reached Claude and asks RMO to look, and for nothing else: not for a line the gate dropped, not during a nap, not when a timer comes due, never by itself.
-- **With the name, in one go.** A line that has RMO's name and plainly asks ("what am I holding", "look at this", "what do you see", "how do I look": the phrases are `_LOOK` in `gate.py`) gets the picture sent with it, so the answer takes one request.
+- **Only when asked.** A picture is taken for a line that reached Claude and asks RMO to look, and for nothing else: not for a line the gate dropped, not during a nap, not when a timer comes due, never by itself. (While awake RMO's camera is also watched on this Mac for faces, see "Faces"; that sends nothing anywhere.)
+- **Said to RMO by name, in one go.** A line that starts or ends with RMO's name and plainly asks ("what am I holding", "look at this", "what do you see", "how do I look": `asks_to_look` in `gate.py`) gets the picture sent with it, so the answer takes one request. Not "Armo, don't use your camera", and not "Dad, don't ask Armo to take a picture".
 - **Any other way of asking, Claude asks first.** "Armo, which one is bigger?" matches no phrase. Claude gets the words, answers only `[look]`, the picture is taken, and Claude is asked again with it. That costs about a second more. The same goes for a line without the name, such as "And this one?" or "Look again." right after RMO spoke: no picture goes with it until Claude has judged that it is for RMO and needs its eyes.
 - **Holding still.** Before the picture RMO stops any move, levels its head and nods 8 degrees down, toward hands and the table, for a third of a second (`hold_to_look` in `motion.py`, the same loop as every other move). It keeps facing whoever it turned toward, so the picture is usually of the person who spoke.
 - **The picture.** 960 by 540 pixels, a JPEG of about 90 to 120 kB in a dim room. A dark frame is brightened first: in the evening light of the first tests the camera's own picture was almost black.
-- **Not who, only what.** RMO is told it can't recognize people: it never says who someone is from how they look, and never guesses a name from its notes. It says what anyone could see ("a person in a dark top"). It is also told to say so plainly when the thing isn't in view or the picture is too dark, and not to guess.
+- **Not who, only what.** Claude is told it can't tell who anyone is from a picture: it never says who someone is from how they look, and never guesses a name from its notes. It says what anyone could see ("a person in a dark top"). Who is there comes only from the faces RMO was asked to learn, worked out on this Mac (see "Faces"). It is also told to say so plainly when the thing isn't in view or the picture is too dark, and not to guess.
 
 Privacy, and where each rule lives:
 
 - **Pictures are held in memory only.** `camera.py` makes the JPEG in memory, `brain.py` puts it in the one request, and that is the last of it. Nothing writes it to disk. The log has one line per picture, `took a picture: 960x540 JPEG, 113562 bytes, dark so brightened 4.8x, in 0.19s`, and nothing of the picture.
 - **Not in the conversation history.** Later requests carry the person's words, a mark that RMO looked, and what RMO said: never the picture. So "what did you say it was?" works, and "is it still there?" needs a new look.
 - **What RMO saw never becomes a note.** A reply to a picture can't save to `memory/notes.md`: `brain.py` drops any `[remember: ...]` from it. To have RMO remember something it saw, tell it in words.
-- **The camera reader is closed between looks.** The daemon runs the camera the whole time, for every app, and the SDK starts reading its frames as soon as an app connects. RMO closes that reader at startup and opens it only while a picture is taken.
+- **The camera is read only while RMO is awake.** The daemon runs the camera the whole time, for every app. RMO's own reader is open while it is awake and closed during a nap. (Until face following was added it was closed except for the moment of a picture.)
 - **The picture goes to Claude**, like the words of every line that passes the gate. Whoever is in front of RMO is in it, including people who didn't ask.
 
 How it was decided, with what was measured on 2026-12-06:
 
-- **Phrases, or Claude asking?** Both. Of 40 different ways to ask RMO to look, the phrases caught 22, and Claude asked to look for the other 18, so all 40 got a picture. Of 45 lines that only sound like it ("look left", "look up the weather", "do you see what I mean?", "what color is the sky?", "did you see that game last night?"), the phrases matched none and Claude asked to look for none. (With the first wording of the prompt Claude looked for 4 of the 45: "do you see what I mean?", "what is that supposed to mean?", "do you see why I was worried?" and "who's there?")
+- **Phrases, or Claude asking?** Both. Of 40 different ways to ask RMO to look, the phrases caught 22, and Claude asked to look for the other 18, so all 40 got a picture. (The phrases were narrowed after a review, see below, and now catch 21 of the 40; the rest still go by Claude asking.) Of 45 lines that only sound like it ("look left", "look up the weather", "do you see what I mean?", "what color is the sky?", "did you see that game last night?"), the phrases matched none and Claude asked to look for none. (With the first wording of the prompt Claude looked for 4 of the 45: "do you see what I mean?", "what is that supposed to mean?", "do you see why I was worried?" and "who's there?")
 - **Lines without the name.** In text, right after RMO answered: "Look again.", "What is this?", "Can you see this?", "And this one?" and the like got a picture 26 times out of 26. Thirteen lines that should get none, most of them table talk that sounds like asking ("Can you see the screen from over there, Dad?", "Look at this mess, who left the milk out?", "Hey, look at that, it's snowing outside!"), got none in 52 tries: Claude stayed quiet, or answered "Thanks!" without looking.
 - **An ordinary line is no slower.** Twelve ordinary questions asked twice each of the old code and the new, in turn: Claude's first sentence came at a median of 1.26 seconds before and 1.15 after.
 - **The size of the picture hardly matters.** Claude's first sentence, median of six: 1.39 seconds with no picture, 1.36 with one 640 pixels wide, 1.31 at 960, 1.49 at 1280, 1.58 at 1920. When Claude had to ask first, 2.32.
@@ -287,23 +287,70 @@ On the robot, with a Mac voice, in a room lit only by the kitchen lights behind 
 - **Long answers.** Asked what it sees, RMO lists five or six things over three sentences, more than it was asked to.
 - **Nap and gate:** told to sleep, then "Armo, what do you see?" and "Armo, look at this!": two `napping: heard ...` lines, no picture, no request. A question mixed up with the room's talk and heard without the name was dropped, with no picture.
 - **The dark.** The frames were brightened four to five times. The same frames as the camera gave them are close to black.
-- `tests/test_camera.py` needs no robot and no Claude: which lines ask and which only sound like it; the JPEG, its size, the brightening, and the reader closed before and after; one picture a line at most, with the line only when it has the name, and otherwise only after Claude asked; nothing of the picture in the history or in later requests; no note from a reply to a picture. It also runs the app's own loop with stand-ins: no picture for a dropped line, during a nap, for table talk after RMO spoke, or for a timer; the head held still first; no file opened for writing while RMO looks (every `open` in Python is watched); and no piece of the picture in the log. Fourteen ways of breaking the code on purpose (a picture during a nap, for a dropped line, sent with a line that has no name, kept in the history, written to disk, put in the log, saved as a note, the reader left open, and so on) each made a test fail.
+- `tests/test_camera.py` needs no robot and no Claude: which lines ask and which only sound like it; the JPEG, its size, the brightening, and no frame read while the reader is closed; one picture a line at most, with the line only when `asks_to_look` says so, and otherwise only after Claude asked; nothing of the picture in the history or in later requests; no note from a reply to a picture. It also runs the app's own loop with stand-ins: no picture for a dropped line, during a nap, for table talk after RMO spoke, or for a timer; the head held still first; no file opened for writing while RMO looks (every `open` in Python is watched; GStreamer's own code is not); and no piece of the picture in the log.
+- **Read by two other models**, with the faces code (see "Faces").
 
 Limits:
 
 - **Everything on the robot was checked in one dim room, in one evening**, with a Mac voice and whatever was on the table. Not checked: a bright room, daylight, things held up by real hands, a child's drawing, anything to read, small things, colors under other light.
 - **Family voices are untested**, as for the name gate. Two people at the table did talk to RMO during the checks. At that point a line without the name could look only right after another look, and their "I turned the light on. Look again." and "Oh, look and tell me what you see." both got "Say Armo, look". That rule was dropped the same evening because of it; since then only the Mac voice has tried "Look again." (it worked).
-- **Claude decides for lines without the name.** If it takes table talk in the ten seconds after RMO spoke for a request to look, a picture of the table goes to Claude. It didn't in 52 tries; nothing proves the next one. To make RMO look only for lines with its name, change `if lines.look and saw is None and look is not None` in `Brain.reply` to also require `named`.
+- **Claude decides for lines that don't ask RMO by name in so many words.** If it takes table talk in the ten seconds after RMO spoke for a request to look, a picture of the table goes to Claude. It didn't in 52 tries; nothing proves the next one. To make RMO look only for lines with its name, change `if lines.look and saw is None and eyes is not None` in `Brain.reply` to also require `named`.
 - **What RMO says about a picture is kept like anything it says**: in the last 12 exchanges, and in `logs/rmo.log` until the log rotates. That can be a description of a person.
 - **A note can still come from RMO's own words.** "Armo, remember that" on the next line would save from what RMO said it saw. Not tried.
 - **Anyone can ask**, a guest or a child included, and whoever is in front of RMO is in the picture.
-- **The daemon's camera is always on.** RMO not reading it doesn't turn it off; the Control app and other apps can still show it.
+- **The daemon's camera is always on.** RMO napping doesn't turn it off; the Control app and other apps can still show it.
 - **RMO sees what is in front of its face.** It doesn't search: a thing off to the side, or lying right at its base, isn't in the picture, and RMO says it can't find it. How far down the picture reaches wasn't measured.
 - **One picture per line**, taken about half a second after the line ends. Someone still lifting the thing into view may be too late.
 - **A moving head blurs.** RMO waits a third of a second, but if it is still turning toward the voice the picture is softer; two of the frames looked at were.
 - **Nobody has watched** how the looking pose looks.
 
-Not built: watching without being asked, following a face, recognizing people, keeping or showing pictures, zooming in on part of the picture, a second picture when the first is bad, turning the head to find something, and changing the camera's exposure (the daemon owns the camera).
+Not built: keeping or showing pictures, zooming in on part of the picture, a second picture when the first is bad, turning the head to find something, and changing the camera's exposure (the daemon owns the camera).
+
+### Faces
+
+RMO's head follows the nearest face while it is awake, and it knows the people who asked it to learn their face. Added on 2026-12-06, the same evening as "Seeing", at the owner's request; it changes two things that section first promised (the camera was read only for a picture, and RMO knew nobody by sight).
+
+- **Following.** The robot's daemon has face tracking built in (a small detector, YuNet, already on this Mac). RMO switches it on while awake and gives it 60% of the head's aim, so RMO's own nods and tilts still show. It is off during a dance or any other recorded move, and during a nap, when the daemon's detector is stopped and nothing watches the camera.
+- **Turning.** While RMO listens and the daemon has a face, RMO turns its body the way its head went and stops turning toward voices. Three seconds after the face is gone it turns toward voices again.
+- **Learning a face.** "Armo, this is Kim, remember my face." RMO says to look at it and hold still, waits until it has finished saying so, holds its own head still, takes six frames over a second, and says whether it worked. It needs one face, the same one, alone in at least three of the frames. Without a name it asks for one. It won't learn a face it already knows under another name.
+- **Knowing who is there.** For every line that reaches Claude, one frame is checked on this Mac, and Claude is told in words: "You know these faces: Kim. Your camera sees Kim in front of you and someone you don't know on your left." With one known person in view RMO takes them to be the one talking, so "my favorite color is green" becomes a note about Kim; with several people, or nobody it knows, it asks who is talking. It never speaks first because it saw someone.
+- **Forgetting.** "Armo, forget my face", "forget Kim's face", "forget everyone's faces". "Forget everything about Kim" clears Kim's notes and face. Or delete the name from the file.
+- **Anyone can do this** who says RMO's name, a child or a guest included, as with notes.
+
+What is kept, and what isn't:
+
+- **`memory/faces.json`** (gitignored): for each name, up to 8 signatures of 128 numbers. At most 12 people. No picture is kept. A signature is still a measurement of a face, so treat the file as private.
+- **Only faces someone asked RMO to learn.** Anyone else is "someone you don't know": looked at for that one line and not stored.
+- **Nothing leaves this Mac** for following or knowing faces. Claude gets names and "left, right, in front" as text. It gets a picture only when someone asks RMO to look, as before.
+- **No frame is read to see who is there** while RMO knows nobody, for a line the gate dropped, or during a nap.
+- **The models:** YuNet finds faces (it came with the robot's software). SFace, from OpenCV's model zoo (Apache 2.0, 37 MB, downloaded from Hugging Face on 2026-12-06, pinned to one revision), reads them.
+
+Checked on 2026-12-06:
+
+- **Following, on the robot**, in the same dim room: with a person sitting at the table the daemon found the face, and over 25 seconds it stayed within 7% of the middle of the picture, the head turned 22 degrees and the body 13. Nobody watched the robot; this is from the daemon's own numbers.
+- **Why the body turns with the head.** Without that, a voice heard from elsewhere turned the body 40 degrees away, and the head stopped 23 degrees short of the face. A first, simpler version had exactly this.
+- **Nap.** Told to sleep, the daemon's face readings stopped; after "Armo, wake up" they came back.
+- **Reading a face, on the robot**, in memory only: one person sitting still scored 0.76 to 0.98 against themself over 46 frames (median 0.91; RMO asks for 0.42). While they were still coming into view it was much worse, down to nothing alike. Reading a frame takes about 10 thousandths of a second with one face in it.
+- **In text, against Claude**, with made-up faces: 17 scenes. It learned a face when asked and not when only introduced ("this is my friend Ana" got an offer); asked for a name when none was given; said "You are Kim!" to "who am I?"; saved "Kim's favorite color is green" with Kim in view, and asked who was talking with two known people or a stranger in view; forgot one face, all faces, and everything about Kim (two notes and the face, leaving another person's note alone); stayed quiet for "Remember his face when he heard the news?" said without its name.
+- `tests/test_faces.py` needs no robot, no Claude and no real face (a stand-in gives each made-up person the same signature every time, give or take): known only after learning, and only with a clear lead over the next person; two faces never get one name; a face nobody had RMO learn is never stored; learning needs one face, alone, the same in three frames, and two people taking turns are never stored under one name; a known face isn't learned under a second name; few people, few signatures; forgetting; "not you" puts a person back exactly as they were; the file, and a broken one; what Claude is told; one frame a message, none while RMO knows nobody, none for a dropped line, the camera closed for a nap; a face learned only after "hold still" has been said, with the head still. `tests/test_moves.py` covers when following is on and off, and the turning.
+- **Breaking it on purpose.** 26 ways of breaking the rules of "Seeing" and "Faces" in the code (a picture during a nap, a frame read while RMO knows nobody, a stranger's face stored, two people under one name, the camera open during a nap, faces followed during a nap, and so on): 25 made a test fail. The 26th, looking for a line the gate dropped, can no longer happen: only a line with RMO's name asks to look.
+- **Read by two other models.** GPT and Gemini each read all of this code once, from scratch, for mistakes and for anything overbuilt. Fixed from that: learning could store two people under one name (three frames of each passed); the frames were taken while RMO was still saying "hold still", with its head nodding; a look that couldn't be had was recorded as "that wasn't for RMO"; ordinary lines with the right words got a picture at once ("how many fingers does a sloth have?", "take a look at the weather", "do you see my point?", "Armo, don't use your camera"); a stuck camera made every line wait a second; "not you" could leave a person with fewer signatures than before; a failure to switch following off was never tried again. Removed as overbuilt: a thread that kept asking the daemon about faces (it is now one question four times a second inside the motion loop, only while listening), options on the JPEG maker nobody used, pass-through methods, a redundant check, and a test that needed the network. Both also said: delete the turning-with-the-head altogether. Tried, and put back smaller, because of what the robot did without it (above).
+- **Not changed, though both raised it:** notes, timers and faces are saved when Claude has finished writing a reply, not when RMO has finished saying it, so talking over the end of a reply doesn't undo them. That is how notes and timers already worked; changing it means reworking how every reply is committed.
+
+Limits:
+
+- **No real face has been learned yet.** Learning and knowing were checked with made-up faces and, for the reading itself, with one real person in memory. Nobody has said "remember my face" to the robot.
+- **Two different people were never compared.** The line between "the same person" and "someone else" (0.42, and a lead of 0.06 over the next person) is OpenCV's own 0.363 made stricter, not something measured here. Siblings, glasses on and off, another room's light, a face seen days later: all untested. If RMO calls someone by the wrong name, raise `MATCH` in `faces.py`; if it doesn't know people it should, learn their face again in that light.
+- **RMO takes the one known face it sees to be the speaker.** Someone else talking from off to the side gets their "my favorite..." filed under that person.
+- **A photo of a face is a face** to RMO.
+- **Learning adds to a name.** "Armo, this is Kim, learn my face" said by someone else, when RMO doesn't know either of them, teaches it that person as Kim.
+- **A reply that is only a tag does nothing.** If Claude writes `[forget face: Kim]` with no words, nothing is forgotten and nothing is said. It wrote words every time.
+- **Following takes 60% of the head**, so RMO's own nods and tilts are smaller than they were whenever it has seen a face.
+- **The head and the lip.** The limit on nodding down (see "Moving") is applied before the daemon adds its share. The numbers say the two together stay inside it; nobody measured that on the robot.
+- **It follows faces on a screen or in a picture**, and the nearest face, not the one talking.
+- **The motion loop waits on the daemon** for up to a tenth of a second, four times a second while listening, to ask about faces. It answered in time in every check after the first, which timed out once.
+- **Nobody has watched** the following, or listened to the face lines.
+- **Family voices are untested**, as everywhere.
 
 ### Time to first word
 
@@ -380,10 +427,11 @@ RMO_SEARCH_TOOL=web_search_20250305
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `camera.py` takes one picture when RMO is asked to look; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `camera.py` reads the camera and takes one picture when RMO is asked to look; `faces.py` knows the faces RMO was asked to learn; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
 - `memory/notes.md`: what RMO remembers (see "Memory"). Gitignored; it appears when the first note is saved.
 - `memory/timers.json`: the timers and reminders that are waiting (see "Timers and reminders"). Gitignored too.
-- `tests/`: checks that need no robot, for the moves (see "Moving"), for the name gate and nap phrases, for the memory, for the timers and reminders, for seeing, and for the voice check's scoring.
+- `memory/faces.json`: a few signatures of each face RMO was asked to learn (see "Faces"). Gitignored too.
+- `tests/`: checks that need no robot, for the moves (see "Moving"), for the name gate and nap phrases, for the memory, for the timers and reminders, for seeing, for faces, and for the voice check's scoring.
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `voice_check.py`: reads real voices at the robot's mic and reports how well RMO's name and phrases are caught (see "Checking real voices").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
@@ -399,7 +447,7 @@ It speaks through Pollen's hosted Qwen3-TTS service, which always sets the langu
 
 ## Setup
 
-The Python environment installs with `uv sync`. The first run downloads two Qwen3-TTS models from Hugging Face, about 4 GB each: the CustomVoice model (Sohee, for making sample clips) and the Base model (for cloning). The app also uses Whisper large-v3-turbo (about 1.6 GB).
+The Python environment installs with `uv sync`. The first run downloads two Qwen3-TTS models from Hugging Face, about 4 GB each: the CustomVoice model (Sohee, for making sample clips) and the Base model (for cloning). The app also uses Whisper large-v3-turbo (about 1.6 GB) and, for faces, SFace (37 MB); without SFace RMO runs but knows nobody by sight.
 
 `rmo_voice.py` needs an OpenAI key in `personalities/.env` (gitignored):
 

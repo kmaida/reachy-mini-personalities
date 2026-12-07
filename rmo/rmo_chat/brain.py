@@ -32,14 +32,19 @@ Timers and reminders (timers.py) work the same way: Claude ends a reply with
 [cancel: pasta], and what is waiting goes with each message, with how long each
 has left. Saying that one is due needs no Claude: the app does that by itself.
 
-RMO sees only when asked (camera.py). `reply` is handed `look`, which takes one
-picture. It is called at most once per message: before the request when the
-app heard the person ask by name in so many words (gate.py's `asks_to_look`),
-or after it when Claude answers only LOOK_MARKER, and then the request is made
-again with the picture. So a line without RMO's name gets a picture only after
+A picture goes to Claude only when someone asks RMO to look (camera.py).
+`reply` is handed `eyes`, whose `look` takes one picture. It is called at most
+once per message: before the request when the app heard the person ask by name
+in so many words (gate.py's `asks_to_look`), or after it when Claude's reply
+starts with LOOK_MARKER, and then the request is made again with the picture. So a line without RMO's name gets a picture only after
 Claude has judged that it is for RMO. The picture rides in that one request and
 nowhere else: the history keeps the person's words, a mark that RMO looked, and
 what RMO said. A reply to a picture saves no notes.
+
+Who is there is worked out on this Mac, never by Claude (faces.py): with each
+message Claude is told in words whose faces RMO knows and who its camera sees
+now. Claude ends a reply with [learn face: Kim] or [forget face: Kim] when
+someone asks for that; RMO's voice then says by itself whether it worked.
 
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
 client picks either up. In the environment or personalities/.env:
@@ -58,13 +63,14 @@ import os
 import random
 import re
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
 import anthropic
 
+from .faces import Faces, everyone, in_words
 from .memory import Notes
 from .moves import TAGS, describe
 from .timers import Timers
@@ -117,10 +123,19 @@ APP_SECTION = """
 - Never look for a message that isn't meant for you: that is [quiet], as always. A message without your name gets [look] only when someone is plainly asking you to look ("look again", "and this one?", "what about now?" after you looked). People showing things to each other ("look at this!", "can you see the screen, Dad?") are not asking you.
 - Say what you see as yourself, in one or two short sentences, about the thing they asked and nothing else. Don't describe the rest of the room unless they ask what you see. It's never "the image" or "the photo": you looked, with your camera eyes. Your head stays where it is while you answer: no look left, right, up or down tag then.
 - You see what is in front of your face, so the thing may be at the edge, or not there. If you can't find what they asked about, say just that, and ask them to hold it up in front of your face. If it's too dark or blurry to tell, say that, and ask for more light. Never guess, and never make up what you can't see. Small writing is hard for you: say when you can't make it out. Don't search the web to work out what you're looking at.
-- You can't recognize people. Never say who someone is from how they look, and never guess a name from your notes or from earlier in the conversation. Say what anyone could see: "someone in a blue shirt", "a person with glasses, smiling". If someone tells you who they are, you can use their name.
+- From a picture you can't tell who anyone is. Never say who someone is from how they look, and never guess a name from your notes or from earlier in the conversation. Say what anyone could see: "someone in a blue shirt", "a person with glasses, smiling". You know who is there only from what comes with the message (see FACES), or because they tell you.
 - Other people may be in view who didn't ask you anything. Leave them out unless you're asked about them.
 - When you have answered, the picture is gone. Earlier messages show where you looked, but all you have from then is what you said. To see something again you need to look again.
 - You never save a note about what you saw. If someone wants you to remember it, they can tell you in words.
+
+## FACES
+- You can learn a person's face when they ask you to ("Armo, this is Kim, remember my face", "Armo, learn my face"). From then on you know them when your camera sees them. You only ever know the faces people asked you to learn: anyone else is "someone you don't know", and you don't guess.
+- With each message comes whose faces you know and who your camera sees right now. While you are awake your camera follows faces, and that is all it does with them: nothing it sees is kept or sent anywhere, except a picture when someone asks you to look.
+- When your camera sees one person you know, take it that they are the one talking to you, without saying "I think" or asking them to confirm. When it sees several people, or nobody you know, you can't tell who is talking: if it matters who said something (a note about "my favorite color", "my birthday"), ask.
+- Use a name the way a friend would. Don't announce that you recognize someone, and don't greet them again in the middle of a conversation. If someone asks who you can see, or whether you know them, answer from what came with the message.
+- To learn a face, end your reply with [learn face: Name], the name as they gave it, and ask them to look at you: "Okay Kim, look at my camera eyes and hold still! [learn face: Kim]" Your camera then reads the closest face, and your voice says by itself whether it worked, so never say that it did. If you don't know whose face it is, ask for the name first. Learn a face only when someone asks you to, in a message meant for you.
+- To forget a face, end with [forget face: Name], the name as it's written in the list, or [forget face: everyone]. Your voice says that it's done. When someone asks you to forget everything about a person, forget their notes and their face.
+- These tags are never spoken.
 
 ## WHAT YOU REMEMBER
 - You keep a few notes about this family from one conversation to the next. They come with each message, under "Your notes". They are all you have from earlier conversations: you don't remember the conversations themselves. The list with the newest message is what you know now, whatever was said or saved earlier.
@@ -176,6 +191,17 @@ WEATHER_ASK = "When someone asks about the weather without saying where, ask whi
 QUIET_MARKER = "[quiet]"
 # What Claude writes, alone, when it needs a picture to answer.
 LOOK_MARKER = "[look]"
+# What RMO's voice says, by itself, after a reply asked to learn or forget a face.
+FACE_LINES = {
+    "ok": "Okay, Armo knows {name}'s face now!",
+    "no face": "Hmm, Armo needs to see one face, close up and holding still. Look at my camera eyes and ask me again.",
+    "no name": "Hmm, Armo needs a name to go with the face.",
+    "full": "Armo can't keep any more faces. Ask me to forget one first.",
+    "known as": "Hmm, Armo already knows that face as {other}.",
+    "forgot": "Okay, Armo forgot {name}'s face.",
+    "forgot all": "Okay, Armo forgot every face.",
+    "not known": "Armo doesn't know a face by that name.",
+}
 # Added, in the history, to a message that came with a picture.
 LOOKED = " [You looked: a picture from your camera came with this message. It's gone now.]"
 
@@ -192,7 +218,7 @@ _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", 
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta]: what a reply asks RMO to keep or drop
-_MEMO = re.compile(r"\[\s*(remember|forget|timer|remind|cancel)\s*:\s*([^\[\]]*)\]", re.I)
+_MEMO = re.compile(r"\[\s*(remember|forget face|forget|learn face|timer|remind|cancel)\s*:\s*([^\[\]]*)\]", re.I)
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
 # such lines up to three times before RMO's first word.
@@ -285,11 +311,11 @@ class _Lines:
         self.move: str | None = None  # the tag waiting for its line
         self.memos: list[tuple[str, str]] = []  # ("remember", the note), ("timer", "300 | pasta")
         self.decided = False
-        self.quiet = False  # the reply is a marker: there is nothing to say
-        self.look = False  # and the marker asks for a picture
+        self.quiet = False  # the reply is the quiet marker: the message wasn't for RMO
+        self.look = False  # the reply is the look marker: RMO needs a picture to answer
 
     def feed(self, text: str) -> list[Line]:
-        if self.quiet:
+        if self.quiet or self.look:
             return []
         self.buf += text
         if not self.decided:
@@ -298,7 +324,7 @@ class _Lines:
             head = self.buf.lstrip().lower()
             for marker in (QUIET_MARKER, LOOK_MARKER):
                 if head.startswith(marker):
-                    self.quiet, self.look = True, marker == LOOK_MARKER
+                    self.quiet, self.look = marker == QUIET_MARKER, marker == LOOK_MARKER
                     return []
                 if marker.startswith(head):  # could still be the marker
                     return []
@@ -325,9 +351,9 @@ class _Lines:
     def flush(self) -> list[Line]:
         """Everything not yet said, short or not: at the end of the reply, and
         before a search, so the line before it isn't held for the search."""
-        if not self.decided and self.buf.strip():
-            self.quiet = True  # cut off partway through the marker ("[qui")
-        if self.quiet:
+        if not self.decided and not self.look and self.buf.strip():
+            self.quiet = True  # cut off partway through a marker ("[qui")
+        if self.quiet or self.look:
             return []
         # A tag that never closed (the reply was cut off) is not read out.
         text, self.buf = self._take(re.sub(r"\[[^\]]*$", "", self.buf)), ""
@@ -348,26 +374,30 @@ class _Lines:
 
 
 class Brain:
-    def __init__(self, notes: Notes, timers: Timers, model: str = MODEL, effort: str = EFFORT,
-                 tags: list[str] | None = None):
-        """`notes` is where RMO keeps what it remembers (see memory.py), and
-        `timers` its timers and reminders (see timers.py). `tags` are the
-        moves the robot can make (see moves.py); none by default."""
+    def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, model: str = MODEL,
+                 effort: str = EFFORT, tags: list[str] | None = None):
+        """`notes` is where RMO keeps what it remembers (see memory.py),
+        `timers` its timers and reminders (see timers.py), and `faces` the
+        faces it was asked to learn (see faces.py; without it RMO knows
+        nobody by sight). `tags` are the moves the robot can make (see
+        moves.py); none by default."""
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
         self.notes = notes
         self.timers = timers
+        self.faces = faces
         self.just_saved: list[str] = []  # the notes the last reply added
         self.just_set: list = []  # and the timers and reminders it set
+        self.just_met: list[tuple[str, list]] = []  # and the faces it learned: whose, and what they had before
         self.system = system_prompt(list(tags or ()))
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
         self.spoke_at: float | None = None
 
-    def _context(self, interrupting: bool, named: bool, saw: bool | None = None) -> str:
+    def _context(self, interrupting: bool, named: bool, saw: bool | None = None, who: str = "") -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
         if self.spoke_at is None:
             last = "You haven't spoken yet."
@@ -384,7 +414,7 @@ class Brain:
                      " Answer from it, without writing [look].")
         elif saw is False:
             last += " You tried to look, but your camera gave no picture. Say that you can't see right now."
-        return f"Current local time: {now}. {last}{self._notes_now()}\n{self.timers.listing()}"
+        return f"Current local time: {now}. {last}{who}{self._notes_now()}\n{self.timers.listing()}"
 
     def _notes_now(self) -> str:
         """The notes as the file has them at this moment, for the message that
@@ -413,7 +443,7 @@ class Brain:
                         self.just_saved.append(text)
                 elif kind == "cancel":
                     log.info("cancelled: %s", ", ".join(item.name for item in self.timers.cancel(text)) or "nothing")
-                else:
+                elif kind in ("timer", "remind"):
                     item = self.timers.set(kind, text, asked)
                     if isinstance(item, str):
                         log.info("%s not set (%s): %s", kind, item, text)
@@ -424,7 +454,7 @@ class Brain:
             log.error("couldn't change the notes: %s", e)
 
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
-              look: Callable[[], bytes | None] | None = None, see: bool = False) -> Iterator[Line]:
+              eyes=None, see: bool = False) -> Iterator[Line]:
         """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
@@ -432,22 +462,29 @@ class Brain:
         words after it. `interrupting` tells Claude this message cut RMO off;
         `named` says whether the message had RMO's name in it.
 
-        `look` takes one picture with RMO's camera: a JPEG, or None if it
-        couldn't. Without it RMO can't see. It is called at most once:
-          - before the request, when the message has RMO's name and `see`
-            (its words plainly ask RMO to look: gate.py's `asks_to_look`);
-          - or when Claude answers only LOOK_MARKER. Claude is then asked
-            again, with the picture. So without the name a picture is never
-            taken before Claude has judged that the message is for RMO.
-        timing gets "looking", the seconds that took, and "asked_to_look",
-        how far into the request Claude asked.
+        `eyes` is RMO's camera, as the app hands it over (without it RMO sees
+        nothing and knows nobody by sight):
+          eyes.frame()   what the camera sees now, for faces.py. Read once per
+                         message, on this Mac, to tell Claude who is there.
+          eyes.look()    one picture as a JPEG, or None if it couldn't. Called
+                         at most once: before the request when `see` (the
+                         message is said to RMO by name and plainly asks it to
+                         look: gate.py's `asks_to_look`); or when Claude's
+                         reply starts with LOOK_MARKER, and Claude is then
+                         asked again with the picture. So any other message
+                         gets a picture only after Claude has judged that it
+                         is for RMO.
+          eyes.frames()  a second's worth of frames, to learn a face from.
+        timing gets "looking", the seconds a picture took, "asked_to_look",
+        how far into the request Claude asked, and "faces", the seconds spent
+        finding out who is there.
 
         The turn is added to the history when the generator finishes (or is
         closed early, with whatever was said)."""
         timing = timing if timing is not None else {}
         said: list[Line] = []
-        kept: list[str] = []  # the memory and timer tags acted on, as written
-        self.just_saved, self.just_set = [], []
+        kept: list[str] = []  # the memory, timer and face tags acted on, as written
+        self.just_saved, self.just_set, self.just_met = [], [], []
         asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
         # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
         saw: bool | None = None
@@ -455,31 +492,37 @@ class Brain:
         lines = _Lines(self.tags)
         t0 = time.monotonic()
         try:
-            if see and named and look is not None:
-                picture = self._take(look, timing)
-                saw, lines = picture is not None, _Lines(self.tags)
-            final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw), lines, said,
-                                         timing, t0)
-            if lines.look and saw is None and look is not None:
+            who = self._who(eyes, timing)
+            if see and eyes is not None:
+                picture = self._take(eyes, timing)
+                saw = picture is not None
+            final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
+                                         said, timing, t0)
+            if lines.look and saw is None and eyes is not None:
                 timing["asked_to_look"] = timing.pop("first_token", time.monotonic() - t0)
-                picture = self._take(look, timing)
+                picture = self._take(eyes, timing)
                 saw, lines = picture is not None, _Lines(self.tags)
-                final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw), lines, said,
-                                             timing, t0)
+                final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
+                                             said, timing, t0)
             for line in lines.flush():
                 said.append(line)
                 yield line
             if final is not None and final.stop_reason == "refusal" and not said:
                 said.append(Line("Hmm. Armo can't talk about that one."))
                 yield said[-1]
-            # Notes and timers change only here: the reply reached its end and
-            # RMO spoke. A quiet turn stores and sets nothing, and neither does
-            # a reply that was cut off (talked over, or the request failed).
-            # What the camera saw never becomes a note.
+            # Notes, timers and faces change only here: the reply reached its
+            # end and RMO spoke. A quiet turn stores and sets nothing, and
+            # neither does a reply that was cut off (talked over, or the
+            # request failed). What the camera saw never becomes a note.
             if any(line.text for line in said):
                 memos = [memo for memo in lines.memos if saw is None or memo[0] != "remember"]
                 self._keep(memos, asked)
                 kept = [f"[{kind}: {text}]" for kind, text in memos]
+                # Faces: forgetting first, so a face can be learned again under a new name.
+                for kind, name in sorted(memos, key=lambda memo: memo[0] != "forget face"):
+                    if kind in ("learn face", "forget face") and self.faces is not None:
+                        said.append(Line(self._face(kind, name, eyes)))
+                        yield said[-1]
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
@@ -489,16 +532,57 @@ class Brain:
                            QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 
     @staticmethod
-    def _take(look: Callable[[], bytes | None], timing: dict) -> bytes | None:
+    def _take(eyes, timing: dict) -> bytes | None:
         t = time.monotonic()
-        picture = look()
+        picture = eyes.look()
         timing["looking"] = time.monotonic() - t
         return picture
 
+    def _who(self, eyes, timing: dict) -> str:
+        """Whose faces RMO knows and who its camera sees now, for the message
+        that carries the time. Worked out here, on this Mac; the frame goes no
+        further. Nothing is read from the camera while RMO knows nobody."""
+        if self.faces is None or eyes is None:
+            return ""
+        known = self.faces.names()
+        seen = None
+        if known:
+            t = time.monotonic()
+            try:
+                frame = eyes.frame()
+                seen = None if frame is None else self.faces.see(frame)
+            except Exception as e:  # knowing who is there is a nicety: the reply goes on without it
+                log.warning("couldn't tell who is there: %s", e)
+            timing["faces"] = time.monotonic() - t
+            log.info("faces in view: %s (%.2fs)", "no frame" if seen is None else
+                     ", ".join(f"{s.name or 'unknown'} {s.score:.2f}" for s in seen) or "none", timing["faces"])
+        return " " + in_words(seen, known)
+
+    def _face(self, kind: str, name: str, eyes) -> str:
+        """Learn or forget a face, as a reply's tag asked. Returns what RMO's
+        voice says about how it went."""
+        name = " ".join(name.split()).strip(".!")
+        if kind == "forget face":
+            gone = self.faces.forget(name)
+            log.info("faces forgotten: %d", len(gone))
+            return (FACE_LINES["forgot all"] if everyone(name) else FACE_LINES["forgot"].format(name=gone[0]) if gone
+                    else FACE_LINES["not known"])
+        try:
+            how, before = self.faces.learn(name, eyes.frames() if eyes is not None else [])
+        except Exception as e:
+            log.warning("couldn't learn a face: %s", e)
+            how, before = "no face", []
+        log.info("face of %s: %s", name, "learned" if how == "ok" else f"not learned ({how})")
+        if how == "ok":
+            self.just_met.append((name, before))
+        if how.startswith("known as "):
+            return FACE_LINES["known as"].format(other=how.removeprefix("known as "))
+        return FACE_LINES[how].format(name=name)
+
     def _messages(self, user_text: str, picture: bytes | None, interrupting: bool, named: bool,
-                  saw: bool | None) -> list[dict]:
+                  saw: bool | None, who: str = "") -> list[dict]:
         """The history, then this message (with its picture, if RMO looked)
-        and what goes beside it: the time, the notes, the timers."""
+        and what goes beside it: the time, who is there, the notes, the timers."""
         content: str | list = user_text
         if picture is not None:
             data = base64.standard_b64encode(picture).decode("ascii")
@@ -506,7 +590,7 @@ class Brain:
                        {"type": "text", "text": user_text}]
         return self.history + [
             {"role": "user", "content": content},
-            {"role": "system", "content": self._context(interrupting, named, saw)},
+            {"role": "system", "content": self._context(interrupting, named, saw, who)},
         ]
 
     def _ask(self, messages: list[dict], lines: _Lines, said: list[Line], timing: dict, t0: float):
@@ -565,19 +649,23 @@ class Brain:
     def told_not_you(self, user_text: str) -> None:
         """Someone said RMO's last answer wasn't for it. Nothing is sent now;
         Claude sees this with the next message. A note saved from that line
-        is taken back, and so is a timer or reminder it set."""
+        is taken back, and so is a timer or reminder it set, or a face it
+        learned."""
         self._keep([("forget", note) for note in self.just_saved])
         for item in self.just_set:
             self.timers.drop(item)
             log.info("taken back: %s", item.name)
-        self.just_saved, self.just_set = [], []
+        for name, before in self.just_met:
+            self.faces.restore(name, before)
+            log.info("taken back: the face of %s", name)
+        self.just_saved, self.just_set, self.just_met = [], [], []
         self._add_turn(f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
 
     def announced(self, what: str, line: str) -> None:
         """RMO said by itself that a timer or reminder came due. Nothing is
         sent now; Claude sees it in the history with the next message, so
         "thanks, Armo" or "what was that for?" makes sense to it."""
-        self.just_saved, self.just_set = [], []  # "not you" now is about this line
+        self.just_saved, self.just_set, self.just_met = [], [], []  # "not you" now is about this line
         self._add_turn(f"[Nobody spoke. Your {what} came due, and your voice said this by itself.]", line)
 
     def cut_short(self, heard: str) -> None:

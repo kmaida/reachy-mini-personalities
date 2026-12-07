@@ -15,9 +15,9 @@ it. Two things keep that on the Mac:
                   when RMO answers something that wasn't for it: it stops, says
                   nothing, and the follow-up window closes.
 
-  looking         "Armo, what am I holding?": a line that has RMO's name and
+  looking         "Armo, what am I holding?": a line said to RMO by name that
                   plainly asks it to look gets one picture from the camera,
-                  sent with it (`asks_to_look`; brain.py checks for the name).
+                  sent with it (`asks_to_look`).
                   The phrases are few and exact on purpose: a line that asks
                   some other way reaches Claude without a picture, and Claude
                   can ask for one (brain.py's [look]).
@@ -62,14 +62,14 @@ _NOT_YOU = re.compile(r"\b(?:not you|not (?:talking|speaking) to you|not for you
 _NEVER_MIND = re.compile(rf"\W*(?:(?:no|oh|ok|okay|sorry)\W+)*(?:{_NAME}\W+)?never ?mind(?:\W+{_NAME})?\W*", re.I)
 
 # Asking RMO to use its eyes. Only phrases that can hardly mean anything else:
-# "look left" is a move, "look up the weather" a search, "do you see what I
-# mean?" and "did you see the game?" just talk, and "what color is the sky?"
-# needs no camera.
-_THING = r"(?:this|that|these|those|me|us|my|our|here)"
+# "look left" is a move, "look up the weather" a search, "do you see my point?"
+# and "did you see the game?" just talk, and "what color is the sky?" or "how
+# many fingers does a sloth have?" need no camera.
+_THING = r"(?:this|that|these|those|me|us|here)"
 _LOOK = re.compile(
     r"\b(?:"
     rf"(?:look|looking|peek) at {_THING}\b(?! way)"
-    r"|(?:take|have) a (?:look|peek|picture|photo)"
+    rf"|(?:take|have) a (?:look|peek|picture|photo)(?:\W*$| at {_THING}\b)"
     r"|use your (?:camera|eyes)"
     rf"|(?:can|could|do) you see {_THING}\b"
     r"|can you see\W*$"
@@ -78,14 +78,17 @@ _LOOK = re.compile(
     r"|what (?:am i|are we) doing(?: right)?(?: now)?\W*$"
     rf"|what(?:'s| is) (?:this|that)(?: thing| called)?(?:\W+{_NAME})?\W*$"
     r"|what(?:'s| is| do i have) in (?:my|his|her|our|their) hands?"
-    r"|what(?:'s| is) (?:in front of|behind|next to|beside) (?:you|me)"
+    r"|what(?:'s| is) (?:in front of (?:you|me)|behind me|next to (?:you|me)|beside (?:you|me))"
     r"|who(?:'s| is) (?:in front of you|in the room)"
     r"|what colou?r (?:is|are) (?:this|that|these|those|my)\b"
     r"|how (?:do (?:i|we)|does (?:this|my \w+)) look\b(?! (?:up|for|after|into|at|to you)\b)"
     r"|how many (?:\w+ ){0,3}(?:am i holding|do you see|can you see)"
-    r"|how many fingers"
+    r"|how many fingers(?: am i| are we|\W*$)"
     r"|what does (?:this|that) say|read (?:this|that)(?: to me| for me| out loud)?\W*$"
     r")", re.I)
+# Said to RMO, not about it: the name comes first (or after one word, "hey Armo"), or last.
+_TO_RMO = re.compile(rf"^\W*(?:\w+\W+)?{_NAME}\b|\b{_NAME}\W*$", re.I)
+_NOT = re.compile(r"\b(?:don't|do not|doesn't|didn't|never|not|stop|no need)\b", re.I)
 
 
 def has_name(text: str) -> bool:
@@ -116,9 +119,11 @@ def not_you(text: str) -> bool:
 
 
 def asks_to_look(text: str) -> bool:
-    """The line plainly asks RMO to look at something. A picture goes with
-    it only when the line also has RMO's name (see `Brain.reply`)."""
-    return bool(_LOOK.search(text))
+    """The line is said to RMO by name and plainly asks it to look, so a
+    picture can go to Claude with it. "Dad, don't ask Armo to take a picture"
+    is neither."""
+    asked = _LOOK.search(text)
+    return bool(asked and _TO_RMO.search(text) and not _NOT.search(text[: asked.start()]))
 
 
 class Gate:

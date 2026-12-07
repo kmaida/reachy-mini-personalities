@@ -16,6 +16,17 @@ What it does, from the bottom layer up:
             measured limit and nods less if it has to (`clear_of_lip`).
   facing    while listening, RMO turns toward the voice it hears, using the mic
             chip's direction estimate. Everything above is turned that way too.
+  faces     the daemon can follow a face with the head by itself: it watches
+            the camera, and blends its own aim at the nearest face into
+            whatever this loop sends. The loop switches that on and off: on in
+            every state, off during a recording (a dance is the dance) and
+            while still (a nap: the camera isn't watched at all). While
+            listening it also asks the daemon whether it has a face. If so,
+            RMO turns the way its head went instead of toward voices: on the
+            robot, without this, a voice heard from elsewhere turned the body
+            40 degrees off and the head could no longer reach the face. And
+            once the face has been gone a few seconds it has the daemon let go
+            of the head, which it would otherwise hold toward straight ahead.
 
 Because every tick only moves part of the way to where it wants to be, changes
 of state and the start and end of a move blend instead of jumping. Each tick is
@@ -30,12 +41,15 @@ pitch looks up, a positive yaw turns to RMO's left.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import random
 import threading
 import time
+import urllib.request
 from collections import deque
+from collections.abc import Callable
 
 import numpy as np
 from reachy_mini.motion.move import Move
@@ -85,6 +99,18 @@ LIP_PER_MM_FORWARD = 1.2
 LOOK_DOWN = 8.0  # degrees of nod
 LOOK_SETTLE_S = 0.35  # from listening or thinking the head is within half a degree by then
 
+# Following a face: the share of the head's aim the daemon's tracking gets.
+# The rest is this loop's own nods and tilts, which should still show. The
+# daemon blends after this loop's lip check, so its share has to be safe by
+# itself: it aims 15 degrees under the face, and the lowest face the camera
+# sees is 26 degrees down, so at 0.6 the nod stays near 25 degrees, inside the
+# limit at rest height. (Worked out from the daemon's code, not measured.)
+FOLLOW = 0.6
+FACE_ASK_S = 0.25  # how often the daemon is asked whether it has a face
+FACE_FRESH_S = 1.0  # a face it had this recently is the one RMO is turned to
+FACE_LOST_S = 3.0  # this long without one, and the daemon is told to let go of the head
+DAEMON = "http://localhost:8000"
+
 TAU = 2 * math.pi
 
 
@@ -117,6 +143,13 @@ def _looking(_t: float, _flick: float):
 
 
 POSES = {LISTENING: _listening, THINKING: _thinking, SPEAKING: _speaking, LOOKING: _looking}
+
+
+def daemon_sees_face() -> bool:
+    """Whether the daemon's face tracking has a face right now. (Asked over
+    its local web API: the status the SDK keeps for an app isn't refreshed.)"""
+    with urllib.request.urlopen(f"{DAEMON}/api/media/tracking/face", timeout=0.1) as reply:
+        return bool(json.load(reply)["face_target"]["detected"])
 
 
 def _turned(head: np.ndarray, angle: float) -> np.ndarray:
@@ -170,10 +203,19 @@ def step_toward(pose, want, ease: float):
 
 
 class Motion:
-    def __init__(self, mini, moves: Moves | None = None, face_voices: bool = True):
+    def __init__(self, mini, moves: Moves | None = None, face_voices: bool = True, follow_faces: bool = True,
+                 sees_face: Callable[[], bool] | None = None):
+        """`sees_face` says whether the daemon has a face in view (the app
+        passes `daemon_sees_face`). Without it the head still follows faces,
+        but the rest of RMO goes on turning toward voices."""
         self.mini = mini
         self.moves = moves
         self.face_voices = face_voices
+        self.follow_faces = follow_faces
+        self.sees_face = sees_face
+        self._following = False  # the daemon's face tracking is on
+        self._face_ask_at = 0.0
+        self._face_at: float | None = None  # when the daemon last had a face
         self.state = STILL
         self._state_at = 0.0
         self._lock = threading.Lock()
@@ -197,7 +239,8 @@ class Motion:
 
     def set(self, state: str) -> None:
         if state != self.state:
-            self.state, self._state_at = state, time.monotonic()
+            self._state_at = time.monotonic()  # first: the loop reads it as soon as it sees the state
+            self.state = state
 
     def play(self, tag: str, at: float | None = None) -> None:
         """Start the tag's move at `at` (time.monotonic(); now if left out),
@@ -230,6 +273,10 @@ class Motion:
     def stop(self) -> None:
         self._stop.set()
         self._thread.join(timeout=3)
+        try:
+            self._follow(False)
+        except Exception as e:
+            log.warning("couldn't switch face following off: %s", e)
 
     # -- the loop ----------------------------------------------------------
 
@@ -239,6 +286,11 @@ class Motion:
             tick = time.monotonic()
             try:
                 want, ease = self._want(tick)
+                # Follow a face except during a recording or while still. Letting
+                # go hands the head back wherever the face had it, so the loop
+                # starts again from where the head really is.
+                if self._follow(want is not None and self._move is None) or self._with_face(tick):
+                    pose = None
                 if want is None:
                     pose = None
                 else:
@@ -251,6 +303,49 @@ class Motion:
                 pose = None
                 self._stop.wait(1.0)
             self._stop.wait(max(0.0, 1 / RATE_HZ - (time.monotonic() - tick)))
+
+    def _follow(self, on: bool) -> bool:
+        """Switch the daemon's face tracking. True if the head was just let
+        go of. If switching off fails, the loop tries again in a second."""
+        if on == self._following or (on and not self.follow_faces):
+            return False
+        if on:
+            try:
+                self.mini.start_head_tracking(FOLLOW)
+            except Exception as e:
+                log.warning("can't follow faces (%s): RMO won't", e)
+                self.follow_faces = False
+                return False
+        else:
+            self.mini.stop_head_tracking()
+        self._following, self._face_at = on, None
+        return not on
+
+    def _with_face(self, now: float) -> bool:
+        """While listening, with the daemon holding a face: turn the rest of
+        RMO the way the head went. True if the face has been gone long enough
+        that the daemon was told to let go of the head."""
+        if not self._following or self.sees_face is None or self.state != LISTENING or now < self._face_ask_at:
+            return False
+        self._face_ask_at = now + FACE_ASK_S
+        try:
+            seen = self.sees_face()
+        except Exception:
+            return False  # the daemon was busy: ask again in a moment
+        if seen:
+            self._face_at = now
+            head = np.asarray(self.mini.get_current_head_pose())
+            there = max(-FACE_MAX, min(FACE_MAX, math.atan2(head[1, 0], head[0, 0])))
+            if abs(there - self._face_target) > FACE_DEADBAND:
+                self._face_target = there
+            self._voices.clear()
+            self._voice_at = now
+        elif self._face_at is not None and now - self._face_at > FACE_LOST_S:
+            self._face_at = None
+            self.mini.start_head_tracking(0.0)  # drops its aim
+            self.mini.start_head_tracking(FOLLOW)  # and watches for the next face
+            return True
+        return False
 
     def _where(self):
         """The robot's pose right now, to ease away from."""
@@ -294,6 +389,8 @@ class Motion:
         """Note where the voice is, if the chip hears one."""
         if not self.face_voices or now < self._doa_at or now - self._state_at < DOA_SETTLE_S:
             return
+        if self._face_at is not None and now - self._face_at < FACE_FRESH_S:
+            return  # RMO is looking at a face: that is who it is turned to
         self._doa_at = now + DOA_EVERY_S
         try:
             heard = self.mini.media.get_DoA()

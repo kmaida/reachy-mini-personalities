@@ -21,6 +21,12 @@
             picture (camera.py) and sends it to Claude with the line. Only
             for a line that passed the gate and asked to look, so never during
             a nap, for a dropped line, or by itself
+    faces   while awake RMO's head follows the nearest face (the daemon's own
+            tracking, switched by motion.py). For a line that reaches Claude,
+            faces.py checks on this Mac whether the camera sees someone who
+            asked RMO to learn their face, and Claude is told the name.
+            "Armo, this is Kim, remember my face" learns one. During a nap the
+            camera isn't read at all
 
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
@@ -54,10 +60,11 @@ from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 
 from .brain import Brain
 from .camera import Camera
+from .faces import Faces
 from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name
 from .listen import Listener
 from .memory import Notes
-from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion
+from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import Moves
 from .robot_audio import RobotAudio
 from .timers import Timers
@@ -90,6 +97,7 @@ class RMOChat(ReachyMiniApp):
 
     def run(self, reachy_mini: ReachyMini, stop_event: threading.Event) -> None:
         t0 = time.monotonic()
+        camera = Camera(reachy_mini.media)  # first: the SDK has been reading the camera since it connected
         voice = RMOVoice()
         voice.warm_up()
         listener = Listener()
@@ -97,29 +105,38 @@ class RMOChat(ReachyMiniApp):
         moves = Moves()
         notes = Notes()
         timers = Timers()
-        brain = Brain(notes, timers, tags=moves.tags)
-        eyes = Camera(reachy_mini.media)  # closed until someone asks RMO to look
-        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders)",
+        faces = Faces()
+        try:
+            faces.reader.warm_up()
+        except Exception as e:  # the models aren't on this Mac and can't be fetched: RMO works without
+            log.warning("can't load the face models (%s): RMO will know nobody by sight", e)
+            faces = None
+        brain = Brain(notes, timers, faces, tags=moves.tags)
+        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders, %d faces)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(notes.load()),
-                 len(timers.items))
+                 len(timers.items), len(faces.names()) if faces else 0)
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
         mic = RobotAudio(reachy_mini).open()
-        motion = Motion(reachy_mini, moves).start()
+        motion = Motion(reachy_mini, moves, sees_face=daemon_sees_face).start()
+        eyes = Eyes(camera, motion, mic)
+        camera.open()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
         try:
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event)
         finally:
             motion.stop()
+            camera.close()
             mic.close()
 
     def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
-        the tests can drive it with stand-ins and no robot.) The only use of
-        `eyes` is in `_respond`, for a line that got this far: awake, past
-        the gate, and on its way to Claude."""
+        the tests can drive it with stand-ins and no robot.) `eyes` is used
+        in `_respond`, for a line that got this far: awake, past the gate,
+        and on its way to Claude. Otherwise it is only closed for a nap and
+        opened again after."""
         napping = False
         self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
         brain.spoke_at = time.monotonic()
@@ -152,6 +169,7 @@ class RMOChat(ReachyMiniApp):
                 log.info("heard the wake phrase: waking up")
                 napping = False
                 wake(reachy_mini, motion)
+                eyes.camera.open()
                 self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello")
                 brain.spoke_at = time.monotonic()
                 gate.spoke(brain.spoke_at)
@@ -162,6 +180,7 @@ class RMOChat(ReachyMiniApp):
             if order == "sleep":
                 log.info("told to nap: sleeping until the wake phrase")
                 self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy")
+                eyes.camera.close()  # a napping RMO reads no camera
                 nap(reachy_mini, motion)
                 napping = True
                 continue
@@ -235,15 +254,6 @@ class RMOChat(ReachyMiniApp):
         """Answer a line. False if RMO said nothing (it wasn't for RMO).
         RMO looks when the line asks it to, by the rules in `Brain.reply`."""
         mic.resume()
-
-        def look() -> bytes | None:
-            """Hold still, take one picture, and go back to thinking."""
-            motion.hold_to_look()
-            try:
-                return eyes.picture()
-            finally:
-                motion.set(THINKING)
-
         speech_end = turn.speech_end
         timing: dict = {}
         chosen: set[str] = set()  # the accent's R-word picks, kept across the reply
@@ -251,8 +261,8 @@ class RMOChat(ReachyMiniApp):
         played: list[tuple[str, float, float]] = []  # each line, and when it starts and ends
         answer_logged = False
         claude_start = time.monotonic()
-        reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named,
-                            look=look if eyes is not None else None, see=asks_to_look(text))
+        reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
+                            see=asks_to_look(text))
         try:
             for line in reply:
                 if mic.stopped:
@@ -284,9 +294,12 @@ class RMOChat(ReachyMiniApp):
                     lead = (f"first token {timing['first_token']:.2f}" if "first_token" in timing
                             else f"search started {timing['search']:.2f}" if "search" in timing
                             else "no text")
-                    if "looking" in timing:  # Claude's time here includes the look
+                    # Claude's time here includes checking who is there, and the look.
+                    if "looking" in timing:
                         lead = (f"asked to look at {timing['asked_to_look']:.2f}, " if "asked_to_look" in timing
                                 else "") + f"looking {timing['looking']:.2f}, {lead}"
+                    if "faces" in timing:
+                        lead = f"faces {timing['faces']:.2f}, {lead}"
                     log.info("time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
                              " + Claude %.2f (%s) + voice %.2f",
                              span[0] - speech_end, heard_at - speech_end, stt_s,
@@ -365,6 +378,45 @@ class RMOChat(ReachyMiniApp):
                 time.sleep(0.05)
         finally:
             mic.release()
+
+
+class Eyes:
+    """RMO's camera as brain.py uses it, in step with the body and the voice."""
+
+    LEARN_FRAMES, LEARN_EVERY_S = 6, 0.2
+
+    def __init__(self, camera: Camera, motion: Motion, mic: RobotAudio):
+        self.camera, self.motion, self.mic = camera, motion, mic
+
+    def frame(self) -> np.ndarray | None:
+        """What the camera sees now, to check on this Mac who is there."""
+        return self.camera.frame()
+
+    def look(self) -> bytes | None:
+        """Hold still, take one picture, and go back to thinking."""
+        self.motion.hold_to_look()
+        try:
+            return self.camera.picture()
+        finally:
+            self.motion.set(THINKING)
+
+    def frames(self) -> list[np.ndarray]:
+        """About a second of frames to learn a face from, taken once RMO has
+        finished saying "hold still", with its own head still. None at all
+        if someone talked over RMO first."""
+        while self.mic.speaking and not self.mic.stopped:
+            time.sleep(0.05)
+        if self.mic.stopped:
+            return []
+        self.motion.hold_to_look()
+        out = []
+        for i in range(self.LEARN_FRAMES):
+            if i:
+                time.sleep(self.LEARN_EVERY_S)
+            frame = self.camera.frame()
+            if frame is not None:
+                out.append(frame.copy())
+        return out
 
 
 def heard_before(played: list[tuple[str, float, float]], cut: float) -> str:

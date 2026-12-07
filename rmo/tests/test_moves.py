@@ -13,6 +13,7 @@ import math
 import sys
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import numpy as np
@@ -173,17 +174,26 @@ class FakeMedia:
 
 
 class FakeMini:
-    """Records every target the loop sends."""
+    """Records every target the loop sends, and is wherever it was last sent."""
 
     def __init__(self):
         self.media = FakeMedia()
         self.sent: list[tuple[float, np.ndarray, np.ndarray, float]] = []
+        self.following: list[float | None] = []  # each switch of the daemon's face tracking: its share, or None for off
+
+    def start_head_tracking(self, weight: float = 1.0):
+        self.following.append(weight)
+
+    def stop_head_tracking(self):
+        self.following.append(None)
 
     def get_current_joint_positions(self):
-        return [0.0] * 7, [0.0, 0.0]
+        if not self.sent:
+            return [0.0] * 7, [0.0, 0.0]
+        return [self.sent[-1][3]] + [0.0] * 6, list(self.sent[-1][2])
 
     def get_current_head_pose(self):
-        return np.eye(4)
+        return self.sent[-1][1] if self.sent else np.eye(4)
 
     def set_target(self, head, antennas, body_yaw):
         assert isinstance(body_yaw, float) and len(antennas) == 2
@@ -237,6 +247,89 @@ class Loop(unittest.TestCase):
                     # Easing between two safe poses can pass a hair over: allow 1 of the 10 degrees of margin.
                     self.assertLess(pitch, lip_limit(down, forward) + 1.0, (tag, round(float(t), 2)))
         self.assertGreater(over_before, 50)  # the recordings do ask for it; the loop is what stops it
+
+    def test_follows_faces_except_during_a_move_and_while_still(self):
+        mini = FakeMini()
+        motion = Motion(mini, Moves(), face_voices=False).start()
+        try:
+            time.sleep(0.1)
+            self.assertEqual(mini.following, [])  # still: the daemon isn't asked to watch the camera
+            for state in (LISTENING, THINKING, SPEAKING, motion_mod.LOOKING):
+                motion.set(state)
+                time.sleep(0.1)
+            self.assertEqual(mini.following, [motion_mod.FOLLOW])  # switched on once, and left on
+            motion.play("dance")
+            time.sleep(0.2)
+            self.assertEqual(mini.following[1:], [None])  # a dance is the dance
+            motion.cancel()
+            time.sleep(0.1)
+            self.assertEqual(mini.following[2:], [motion_mod.FOLLOW])
+            motion.set(STILL)  # a nap
+            time.sleep(0.1)
+            self.assertEqual(mini.following[3:], [None])
+            motion.set(LISTENING)
+            time.sleep(0.1)
+        finally:
+            motion.stop()
+        self.assertEqual(mini.following[4:], [motion_mod.FOLLOW, None])  # and off when RMO stops
+
+    def test_switching_off_is_tried_again_and_a_robot_that_cannot_follow_is_left_alone(self):
+        mini = FakeMini()
+        fails = {"stop": 1}
+
+        def stop():
+            if fails["stop"]:
+                fails["stop"] -= 1
+                raise OSError("busy")
+            mini.following.append(None)
+
+        mini.stop_head_tracking = stop
+        with mock.patch.object(motion_mod.Motion, "_loop", lambda self: None):  # the loop's steps are taken by hand
+            motion = Motion(mini, None)
+        self.assertFalse(motion._follow(True))
+        with self.assertRaises(OSError):  # the loop logs this, waits a second and comes round again
+            motion._follow(False)
+        self.assertTrue(motion._follow(False))  # off now, and the head was let go of
+        self.assertEqual(mini.following, [motion_mod.FOLLOW, None])
+        mini.start_head_tracking = mock.Mock(side_effect=AttributeError("no such thing"))
+        with self.assertLogs("rmo.motion", "WARNING"):
+            self.assertFalse(motion._follow(True))
+        self.assertFalse(motion._follow(True))  # not asked again
+        self.assertEqual(mini.start_head_tracking.call_count, 1)
+
+    def test_with_a_face_in_view_rmo_turns_the_way_its_head_went_and_lets_go_when_the_face_is_gone(self):
+        mini = FakeMini()
+        face = {"in view": True, "asked": 0}
+
+        def sees_face():
+            face["asked"] += 1
+            if face["asked"] == 2:
+                raise TimeoutError("the daemon was busy")  # skipped, and asked again
+            return face["in view"]
+
+        # The daemon has turned the head 30 degrees further to the left than this loop asked.
+        sent_pose = mini.get_current_head_pose
+        mini.get_current_head_pose = lambda: motion_mod._turned(sent_pose(), math.radians(30))
+        mini.media.doa = (math.pi / 2 + math.radians(40), True)  # and a voice comes from the right
+        with mock.patch.object(motion_mod, "FACE_LOST_S", 0.5):
+            motion = Motion(mini, None, sees_face=sees_face).start()
+            try:
+                motion.set(LISTENING)
+                time.sleep(1.6)
+                self.assertGreater(math.degrees(motion._face), 30)  # it went with the head, not toward the voice
+                self.assertEqual(mini.following, [motion_mod.FOLLOW])
+                face["in view"] = False
+                time.sleep(1.0)
+                # Told once to let go of the head, and to go on watching.
+                self.assertEqual(mini.following, [motion_mod.FOLLOW, 0.0, motion_mod.FOLLOW])
+                time.sleep(1.5)
+                self.assertLess(math.degrees(motion._face), 0)  # and now the voice turns it again
+                asked = face["asked"]
+                motion.set(SPEAKING)  # only while listening
+                time.sleep(0.6)
+                self.assertLessEqual(face["asked"], asked + 1)
+            finally:
+                motion.stop()
 
     def test_still_sends_nothing(self):
         mini = FakeMini()
