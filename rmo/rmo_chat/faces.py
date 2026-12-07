@@ -196,7 +196,8 @@ class Faces:
     def learn(self, name: str, frames: list[np.ndarray]) -> tuple[str, list[np.ndarray]]:
         """Learn the face in `frames` as `name`. Returns how it went ("ok",
         "no face", "no name", "full", or "known as <someone else>") and the
-        signatures `name` had before, for `put_back`."""
+        signatures `name` had before, for `put_back`. Raises OSError if the
+        file can't be written; nothing is learned then."""
         name = " ".join(name.split())
         if not _key(name) or everyone(name):
             return "no name", []
@@ -215,31 +216,31 @@ class Faces:
         before = self.people.get(mine, [])
         if not before and len(self.people) >= self.max_people:
             return "full", []
-        self.people[mine] = (before + new[:3])[-self.max_each:]  # three are plenty from one sitting
-        self._save()
+        self._save({**self.people, mine: (before + new[:3])[-self.max_each:]})  # three are plenty from one sitting
         return "ok", before
 
     def forget(self, name: str) -> dict[str, list[np.ndarray]]:
         """Forget a person's face (or everyone's). Returns who was forgotten,
-        with their signatures, for `put_back`."""
+        with their signatures, for `put_back`. Raises OSError if the file
+        can't be written; nobody is forgotten then."""
         gone = {known: each for known, each in self.people.items() if everyone(name) or _key(known) == _key(name)}
-        for known in gone:
-            del self.people[known]
         if gone:
-            self._save()
+            self._save({known: each for known, each in self.people.items() if known not in gone})
         return gone
 
     def put_back(self, name: str, before: list[np.ndarray]) -> None:
         """Take back a learning or a forgetting: `name` has the signatures it
         had before (none: RMO doesn't know them)."""
         mine = next((known for known in self.people if _key(known) == _key(name)), name)
-        self.people.pop(mine, None)
-        if before:
-            self.people[mine] = before
-        self._save()
+        people = {known: each for known, each in self.people.items() if known != mine}
+        self._save({**people, mine: before} if before else people)
 
-    def _save(self) -> None:
-        self.file.save({name: [[round(float(v), 5) for v in s] for s in each] for name, each in self.people.items()})
+    def _save(self, people: dict[str, list[np.ndarray]]) -> None:
+        """Write `people` as the file's faces, and only then go by them: what
+        RMO knows and what is on disk never differ. OSError if it couldn't."""
+        if not self.file.save({name: [[round(float(v), 5) for v in s] for s in each] for name, each in people.items()}):
+            raise OSError("couldn't write the people file")
+        self.people = people
 
 
 def in_words(seen: list[Seen] | None, known: list[str]) -> str:

@@ -47,11 +47,12 @@ class People:
         """This keeper's part of every record that has one."""
         return {name: record[self.kind] for name, record in self._records().items() if record.get(self.kind)}
 
-    def save(self, mine: dict[str, list]) -> None:
+    def save(self, mine: dict[str, list]) -> bool:
         """Make this keeper's part of the file `mine`, and leave every other
         part as the file has it now. Someone with nothing left in their record
         is gone from the file. A name spelled another way ("kim") goes into
-        the record that is already there ("Kim")."""
+        the record that is already there ("Kim"). False if the file couldn't
+        be written: it still holds what it did."""
         records = self._records()
         for record in records.values():
             record.pop(self.kind, None)
@@ -64,5 +65,7 @@ class People:
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(records) + "\n")
             os.replace(tmp, self.path)  # the file is never half-written
+            return True
         except OSError as e:  # still known until RMO stops; lost by a restart
             log.error("couldn't save the people file: %s", e)
+            return False

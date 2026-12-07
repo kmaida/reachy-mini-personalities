@@ -201,6 +201,7 @@ FACE_LINES = {
     "forgot": "Okay, Armo forgot {name}'s face.",
     "forgot all": "Okay, Armo forgot every face.",
     "not known": "Armo doesn't know a face by that name.",
+    "not saved": "Oh no, Armo's memory is stuck, so nothing changed. Can you ask me again in a little while?",
 }
 # Added, in the history, to a message that came with a picture.
 LOOKED = " [You looked: a picture from your camera came with this message. It's gone now.]"
@@ -581,13 +582,20 @@ class Brain:
         voice says about how it went."""
         name = " ".join(name.split()).strip(".!")
         if kind == "forget face":
-            gone = self.faces.forget(name)
+            try:
+                gone = self.faces.forget(name)
+            except OSError as e:  # never say a face is forgotten while the file still has it
+                log.error("couldn't forget a face: %s", e)
+                return FACE_LINES["not saved"]
             log.info("faces forgotten: %d", len(gone))
             self._undo += [lambda who=who, each=each: self.faces.put_back(who, each) for who, each in gone.items()]
             return (FACE_LINES["forgot all"] if everyone(name) else FACE_LINES["forgot"].format(name=next(iter(gone)))
                     if gone else FACE_LINES["not known"])
         try:
             how, before = self.faces.learn(name, eyes.frames() if eyes is not None else [])
+        except OSError as e:
+            log.error("couldn't keep a face: %s", e)
+            return FACE_LINES["not saved"]
         except Exception as e:
             log.warning("couldn't learn a face: %s", e)
             how, before = "no face", []

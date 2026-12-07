@@ -198,6 +198,17 @@ class Learning(_Case):
         with self.assertLogs("rmo.people", "ERROR"):
             self.assertEqual(self.start().names(), [])
 
+    def test_nothing_is_learned_or_forgotten_when_the_file_cannot_be_written(self):
+        self.faces.learn("Kim", sitting("kim"))
+        with mock.patch("rmo_chat.people.os.replace", side_effect=OSError("disk full")), \
+                self.assertLogs("rmo.people", "ERROR"):
+            for change in (lambda: self.faces.forget("Kim"), lambda: self.faces.learn("Leo", sitting("leo")),
+                           lambda: self.faces.put_back("Kim", [])):
+                with self.assertRaises(OSError):
+                    change()
+                self.assertEqual(self.faces.names(), ["Kim"])  # RMO goes on knowing what the file still holds
+        self.assertEqual(self.start().names(), ["Kim"])
+
     def test_a_person_is_one_record_and_faces_touch_only_their_own_part(self):
         # Someone else keeps voices in the same file (as voice recognition will).
         voices = People("voices", self.path)
@@ -286,6 +297,18 @@ class Telling(_Case):
 
     def told(self, request: int = -1) -> str:
         return self.claude.sent[request]["messages"][-1]["content"]
+
+    def test_rmo_never_says_a_face_is_forgotten_or_learned_when_it_was_not_saved(self):
+        self.faces.learn("Kim", sitting("kim"))
+        with mock.patch("rmo_chat.people.os.replace", side_effect=OSError("disk full")), \
+                self.assertLogs("rmo.people", "ERROR"), self.assertLogs("rmo.brain", "ERROR"):
+            self.assertEqual(self.turn("Armo, forget my face.", "Okay! [forget face: Kim]"),
+                             "Okay! " + FACE_LINES["not saved"])
+            self.eyes = _Sight("leo")
+            self.assertEqual(self.turn("Armo, I'm Leo, learn my face.", "Hold still, Leo! [learn face: Leo]"),
+                             "Hold still, Leo! " + FACE_LINES["not saved"])
+        self.assertEqual((self.faces.names(), self.start().names()), (["Kim"], ["Kim"]))
+        self.brain.take_back()  # and there is nothing to take back
 
     def test_no_frame_is_read_while_rmo_knows_nobody(self):
         self.turn("Armo, what time is it?", "Almost nine!")
