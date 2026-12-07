@@ -297,6 +297,7 @@ def speakable(text: str) -> str:
     text = _DOMAIN.sub(r"\1", text)  # "weather.com" -> "weather"
     text = re.sub(r"\[[^\]]*\]", " ", text)  # a stray [quiet] or [1] is never read out
     text = _EMOJI.sub("", text)
+    text = re.sub(r"#(?=\d)", "number ", text)  # "#1" is "number one"
     text = re.sub(r"[*_#`>|~]", "", text)
     text = re.sub(r"^\s*(?:[-•]|\d+[.)])\s+", "", text, flags=re.M)
     text = re.sub(r"\s*°\s*F\b", " degrees Fahrenheit", text)
