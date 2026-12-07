@@ -36,12 +36,12 @@ Each turn:
    When someone asks it to look, one picture from the camera goes with the line (see "Seeing"). Claude is also told who RMO's camera sees, if they had RMO learn their face (see "Faces"), and whose voice the line is in, if they had RMO learn their voice (see "Voices").
 4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
 
-**Not yet tried on the robot** (as of 2026-12-07). These are in the code and pass their checks, with stand-ins for the robot or with the voice read back silently by speech-to-text, but nobody has heard them on RMO. If RMO does something odd, look here first, and take a line out once it has been tried:
+**Not yet heard on the robot** (as of 2026-12-07). Two changes pass their checks but nobody has listened to them on RMO, so if a reply sounds odd, look here first, and take a line out once it has been heard:
 
-- **Numbers as words** (`rmo_chat/numbers.py`): a number, price, time, date or phone number read wrong or worded strangely.
-- **The more careful cut of the silence before a first word** (`SILENCE_DB` and `MIN_QUEUED_S` in `rmo_tts.py`): the start of a reply clipped, or a stutter inside its first sentence. The earlier cut, at -40 dB, was heard on the robot only for its timing; nobody judged by ear how replies start.
-- **The head start's changes** (`listen.py`): no early speech-to-text during a nap, and a draft the app gets to late is skipped. The wake phrase should work as before.
-- **Asked twice, answered once** (see "What reaches Claude"): a repeat that should have been answered and wasn't, or the other way round.
+- **Numbers as words** (`rmo_chat/numbers.py`): a number, price, time, date or phone number read wrong or worded strangely. In a quiet try on the robot that morning, with RMO's volume at 10 of 100, answers with a date, a sum, a year and "nine one one" reached the voice with no digits in them, but the log doesn't show whether Claude had written digits, and nobody was listening.
+- **The more careful cut of the silence before a first word** (`SILENCE_DB` and `MIN_QUEUED_S` in `rmo_tts.py`): the start of a reply clipped, or a stutter inside its first sentence. In the same try it left out between 0.02 and 0.41 seconds a reply. The earlier cut, at -40 dB, was heard on the robot only for its timing; nobody has judged by ear how replies start.
+
+Tried in that quiet run, by the log: the head start's changes (no early speech-to-text for two lines of talk and the wake phrase during a nap, and back for the first question after waking) and "Asked twice, answered once" (see "What reaches Claude").
 
 ### What reaches Claude
 
@@ -63,7 +63,12 @@ Tried on the robot with a Mac voice the same day: "Not you." after an answer was
 
 **"Armo, not you."** When RMO answers something that wasn't for it, say so: "Armo, not you", "I wasn't talking to you", "that was not for you", or just "never mind". RMO stops, says nothing, makes a small oops move, and the follow-up window closes. It works without the name right after RMO spoke or while it's talking, so "not you" said over it is enough. The phrase is caught on the Mac (`not_you` in `gate.py`) and nothing is sent; Claude sees a note with the next message, and is told not to return to that subject unless asked by name.
 
-**Asked twice, answered once.** Someone who asks again while RMO is still working on its answer gets one answer. The second line goes nowhere when it is the same word for word (capitals, punctuation and RMO's name aside), was finished before RMO made the first sound of its answer, and didn't cut RMO off (`same_words` in `gate.py`; the app keeps the time). Before 2026-12-07 it waited its turn and was answered again: on 2026-12-06 a "Who am I?" repeated while RMO was thinking got a second answer 12 seconds later. Asked again after hearing any of the answer, or over it, the line is a new one and is answered. So is a line worded differently, or written down differently by speech-to-text ("What is" and "What's"), and a line RMO stayed quiet for the first time. Checked in the app's loop with stand-ins (`SaidTwice` in `tests/test_timers.py`), not yet on the robot.
+**Asked twice, answered once.** Someone who asks again while RMO is still working on its answer gets one answer. The second line goes nowhere when it is the same word for word (capitals, punctuation and RMO's name aside), was finished before RMO made the first sound of its answer, and didn't cut RMO off (`same_words` in `gate.py`; the app keeps the time). Before 2026-12-07 it waited its turn and was answered again: on 2026-12-06 a "Who am I?" repeated while RMO was thinking got a second answer 12 seconds later. Asked again after hearing any of the answer, or over it, the line is a new one and is answered. So is a line worded differently, or written down differently by speech-to-text ("What is" and "What's"), and a line RMO stayed quiet for the first time. A number counts the same in digits and in words.
+
+Checked in the app's loop with stand-ins (`SaidTwice` in `tests/test_timers.py`), and on the robot on 2026-12-07 with a quiet Mac voice. Three questions asked twice with the same words got one answer each, and one asked again after its answer was answered again. What else that run showed:
+
+- **Speech-to-text has to write the two lines the same.** The same voice saying "Count to three" twice was written "Count to 3." and "Count to three.", and got two answers; numbers now count the same either way, and the same pair got one. With the Mac voice too quiet to hear well, three pairs were written differently ("legs" and "likes") and got two answers, as any two different lines do.
+- **A repeat still being said when RMO starts to answer** stops RMO, like any line spoken over it, and is answered: one answer heard. That happened twice with a longer repeat. RMO's first sound came about 2.3 seconds after the first asking ended.
 
 Limits:
 

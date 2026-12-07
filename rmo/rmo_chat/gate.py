@@ -39,6 +39,8 @@ from __future__ import annotations
 
 import re
 
+from .numbers import spoken_numbers
+
 # 20 was tried first (2026-12-06): long enough that the table had moved on and RMO
 # answered lines that weren't for it. A later follow-up just needs the name.
 FOLLOW_UP_S = 10.0
@@ -124,13 +126,15 @@ def not_you(text: str) -> bool:
 
 
 def _words(text: str) -> list[str]:
-    return re.sub(r"[^\w\s]", "", _HAS_NAME.sub(" ", text.lower())).split()
+    return re.sub(r"[^\w\s]", "", _HAS_NAME.sub(" ", spoken_numbers(text).lower())).split()
 
 
 def same_words(a: str, b: str) -> bool:
     """The same line twice, word for word. Capitals and punctuation don't
     count, and neither does RMO's name: speech-to-text spells it many ways,
-    and someone asking again often leaves it out."""
+    and someone asking again often leaves it out. A number counts the same in
+    digits and in words: on the robot the same voice saying "Count to three"
+    twice was written "Count to 3." and "Count to three." (2026-12-07)."""
     return _words(a) == _words(b) != []
 
 

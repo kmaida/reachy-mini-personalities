@@ -71,13 +71,15 @@ class NotYou(unittest.TestCase):
 class SaidTwice(unittest.TestCase):
     def test_the_same_words_however_they_were_written_down(self):
         for a, b in (("Who am I?", "Who am I?"), ("Who am I?", "who am i"), ("Armo, who am I?", "Who am I?"),
-                     ("Armo, what's the time?", "Arno, whats the time"), ("Tell me a joke, Reachy Mini!", "Tell me a joke.")):
+                     ("Armo, what's the time?", "Arno, whats the time"), ("Tell me a joke, Reachy Mini!", "Tell me a joke."),
+                     ("Armo, Count to 3.", "Count to three."), ("What is 12 times 12?", "What is twelve times twelve?"),
+                     ("Set a timer for 26 minutes.", "Set a timer for twenty-six minutes.")):
             self.assertTrue(same_words(a, b), (a, b))
 
     def test_any_other_word_makes_it_another_line(self):
         for a, b in (("Who am I?", "Who are you?"), ("That's good. Armo, who am I?", "Armo, who am I?"),
                      ("What is the time?", "What's the time?"), ("Armo, tell me a joke.", "Armo, tell me another joke."),
-                     ("Armo?", "Hey Armo."), ("", "")):
+                     ("Count to 3.", "Count to four."), ("Armo?", "Hey Armo."), ("", "")):
             self.assertFalse(same_words(a, b), (a, b))
 
 
