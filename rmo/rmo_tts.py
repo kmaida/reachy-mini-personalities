@@ -15,8 +15,10 @@ Two things `sohee_voice.py` doesn't do:
     which the pitch guard can't see.
   - `stream()` plays a sentence while it is being made, for the first sentence
     of a reply, where every second is a wait. The pitch guard judges the first
-    second, and a remake is decided before anything plays. The robot effect is
-    applied chunk by chunk (effects.Robotizer, within 0.3 dB of robotize).
+    second, and a remake is decided before anything plays. The silence the
+    model puts at the start of a sentence isn't played (see LEAD_IN_S). The
+    robot effect is applied chunk by chunk (effects.Robotizer, within 0.3 dB
+    of robotize).
 
 Usage:
     voice = RMOVoice()
@@ -64,6 +66,16 @@ MAX_TRIES = 4
 PITCH_WINDOW_S = 1.0
 STREAM_INTERVAL_S = 0.32
 
+# Qwen3-TTS starts a sentence with silence: a median 0.34 s over 160 first
+# sentences (2026-12-07), about 60 dB under the sentence's loudest part. Before
+# the first sentence of a reply that is a wait nobody needs, so `stream` plays
+# from LEAD_IN_S before the first sound: the first 10 ms that comes within
+# SILENCE_DB of the loudest 10 ms made so far. Whole sentences (`sentence`,
+# `line`) keep their silence: between sentences it is part of RMO's pace.
+LEAD_IN_S = 0.04
+SILENCE_DB = -40.0
+_WINDOW_S = 0.01
+
 # Runaway guard. RMO speaks about 12 characters a second; a Hangul syllable
 # (from the accent) counts as three. Allow about twice that, plus a margin.
 TOKENS_PER_S = 12.5  # Qwen3-TTS-12Hz makes 12.5 audio tokens a second
@@ -79,6 +91,17 @@ def median_pitch(audio: np.ndarray, sr: int) -> float:
     f0, _, _ = librosa.pyin(audio, fmin=80, fmax=800, sr=sr)
     f0 = f0[~np.isnan(f0)]
     return float(np.median(f0)) if f0.size else 0.0
+
+
+def first_sound(audio: np.ndarray, sr: int) -> float:
+    """Seconds into `audio` at which its first sound starts: the first 10 ms
+    within SILENCE_DB of its loudest 10 ms. 0.0 if it starts at once."""
+    w = int(sr * _WINDOW_S)
+    n = audio.size // w
+    if n == 0:
+        return 0.0
+    rms = np.sqrt(np.mean(audio[:n * w].reshape(n, w).astype(np.float64) ** 2, axis=1))
+    return float(np.argmax(rms >= rms.max() * 10 ** (SILENCE_DB / 20))) * _WINDOW_S
 
 
 def max_duration(text: str) -> float:
@@ -120,7 +143,8 @@ class RMOVoice:
         """One sentence in RMO's voice, in chunks as they're made. The first
         second is judged by the pitch guard before anything is yielded; a bad
         start is remade. The last try plays whatever it gets, where `sentence`
-        would keep the closest try."""
+        would keep the closest try. The silence before the sentence's first
+        sound is left out: the pitch guard reads it, and nobody hears it."""
         spoken = accentuate(text, self.accent, chosen)
         limit = max_duration(spoken)
         for attempt in range(MAX_TRIES):
@@ -146,8 +170,11 @@ class RMOVoice:
                 gen.close()
                 log.info("remaking (%.0f Hz, outside %d-%d): %s", f0, *PITCH_RANGE, spoken[:60])
                 continue
+            skip = max(0.0, first_sound(first, SAMPLE_RATE) - LEAD_IN_S)
+            if skip:
+                log.info("voice: not playing %.2fs of silence at the start", skip)
             fx = Robotizer(SAMPLE_RATE, self.robot_fx)
-            yield fx(first)
+            yield fx(first[int(skip * SAMPLE_RATE):])
             total = seconds
             for r in gen:  # nothing more if the sentence ended inside that first second
                 chunk = np.array(r.audio, dtype=np.float32)
