@@ -442,7 +442,7 @@ On a search turn, Claude starts the search 0.8 to 2.0 seconds into the request; 
 
 With Claude Haiku 5.5, Claude's part was about half as long, but its answers were looser (it said its camera could see the sun). Opus 5.5 took about 1.5 seconds and sometimes up to 3.
 
-**Turning Sonnet's thinking off was tried, and left out** (2026-12-07). Sonnet 5.5 decides for itself whether to think before it answers; `thinking: {"type": "between_tools"}` stops it. RMO's own `Brain` (its real prompt, tools and notes; no robot) was run over 53 short scenes, 76 lines in all, each with an answer code can check: a word that has to be there, staying quiet, a timer of the right length, a note saved, a move. Every scene was run as the app sends it now, the same again to see the noise, and with thinking off, taking turns scene by scene, twice over.
+**Turning Sonnet's thinking off was tried, and left out** (2026-12-07). Sonnet 5.5 decides for itself whether to think before it answers; `thinking: {"type": "between_tools"}` stops it. `scene_check.py` ran RMO's own `Brain` (its real prompt, tools and notes; no robot) over 53 short scenes, 76 lines in all, each with an answer code can check: a word that has to be there, staying quiet, a timer of the right length, a note saved, a move. Every scene was run as the app sends it now, the same again to see the noise, and with thinking off, taking turns scene by scene, twice over.
 
 | | Failed checks, of 152 | First sentence: typical, slowest 1 in 10 | First word from Claude, typical |
 | --- | --- | --- | --- |
@@ -536,6 +536,7 @@ RMO_SEARCH_TOOL=web_search_20250305
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `voice_check.py`: reads real voices at the robot's mic and reports how well RMO's name and phrases are caught (see "Checking real voices").
 - `voice_who.py`: measures how well RMO tells voices apart, from folders of recordings (see "Voices").
+- `scene_check.py`: tries a change to what RMO sends Claude (a setting, a model) against today's request, over 53 short scenes whose answers code can check, and reports failed checks and the time to the first sentence each way (see "Time to first word"). `.venv/bin/python scene_check.py --change '{"model": "claude-haiku-5-5"}'`; every request is a real one.
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.
 - `accent.py` and `lr_words.py`: the Korean-letter respelling for the L/R accent. Every word in `lr_words.py` passed a check that the voice still says it clearly.
