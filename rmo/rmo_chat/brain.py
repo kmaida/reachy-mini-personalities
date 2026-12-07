@@ -63,7 +63,7 @@ import os
 import random
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -388,9 +388,9 @@ class Brain:
         self.notes = notes
         self.timers = timers
         self.faces = faces
-        self.just_saved: list[str] = []  # the notes the last reply added
-        self.just_set: list = []  # and the timers and reminders it set
-        self.just_met: list[tuple[str, list]] = []  # and the faces it learned: whose, and what they had before
+        # How to take back each thing the last reply changed (a note, a timer,
+        # a face: saved, set, learned, forgotten or cancelled), in the order done.
+        self._undo: list[Callable[[], object]] = []
         self.system = system_prompt(list(tags or ()))
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
@@ -427,31 +427,48 @@ class Brain:
         return f"\nYour notes ({len(notes)} of {self.notes.max_notes}).{full}\n" + "\n".join(f"- {n}" for n in notes)
 
     def _keep(self, memos: list[tuple[str, str]], asked: float | None = None) -> None:
-        """Do what the tags at the end of a reply asked. Forgets and cancels go
-        first, so a changed fact or timer can replace its old one even when
-        they are full. A timer's seconds count from `asked`."""
+        """Do what the note and timer tags at the end of a reply asked, and
+        note in `_undo` how to take each back. Forgets and cancels go first,
+        so a changed fact or timer can replace its old one even when they are
+        full. A timer's seconds count from `asked`."""
         try:
             for kind, text in sorted(memos, key=lambda memo: memo[0] not in ("forget", "cancel")):
                 if kind == "forget":
                     # The words of a forgotten note stay out of the log.
-                    log.info("notes forgotten: %d", len(self.notes.forget(text)))
+                    gone = self.notes.forget(text)
+                    log.info("notes forgotten: %d", len(gone))
+                    self._undo.append(lambda gone=gone: [self.notes.add(note) for note in gone])
                 elif kind == "remember":
                     if why := self.notes.add(text):
                         log.info("note not saved: %s", why)
                     else:
                         log.info("remembered: %s", text)
-                        self.just_saved.append(text)
+                        self._undo.append(lambda text=text: self.notes.forget(text))
                 elif kind == "cancel":
-                    log.info("cancelled: %s", ", ".join(item.name for item in self.timers.cancel(text)) or "nothing")
+                    gone = self.timers.cancel(text)
+                    log.info("cancelled: %s", ", ".join(item.name for item in gone) or "nothing")
+                    self._undo.append(lambda gone=gone: self.timers.put_back(gone))
                 elif kind in ("timer", "remind"):
                     item = self.timers.set(kind, text, asked)
                     if isinstance(item, str):
                         log.info("%s not set (%s): %s", kind, item, text)
                     else:
                         log.info("set: %s, due in %.0fs", item.name, item.at - self.timers.now())
-                        self.just_set.append(item)
+                        self._undo.append(lambda item=item: self.timers.drop(item))
         except OSError as e:
             log.error("couldn't change the notes: %s", e)
+
+    def take_back(self) -> None:
+        """Undo what the last reply saved, set, learned, forgot or cancelled,
+        last thing first."""
+        try:
+            for undo in reversed(self._undo):
+                undo()
+        except OSError as e:
+            log.error("couldn't take everything back: %s", e)
+        if self._undo:
+            log.info("taken back: %d things the last reply did", len(self._undo))
+        self._undo = []
 
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
               eyes=None, see: bool = False) -> Iterator[Line]:
@@ -484,7 +501,7 @@ class Brain:
         timing = timing if timing is not None else {}
         said: list[Line] = []
         kept: list[str] = []  # the memory, timer and face tags acted on, as written
-        self.just_saved, self.just_set, self.just_met = [], [], []
+        self._undo = []
         asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
         # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
         saw: bool | None = None
@@ -510,10 +527,11 @@ class Brain:
             if final is not None and final.stop_reason == "refusal" and not said:
                 said.append(Line("Hmm. Armo can't talk about that one."))
                 yield said[-1]
-            # Notes, timers and faces change only here: the reply reached its
-            # end and RMO spoke. A quiet turn stores and sets nothing, and
-            # neither does a reply that was cut off (talked over, or the
-            # request failed). What the camera saw never becomes a note.
+            # Notes, timers and faces change only here: Claude has finished the
+            # reply and it has words in it. A quiet turn stores and sets
+            # nothing, and neither does a reply whose stream was cut off. If
+            # it then turns out nobody heard a word of it, `cut_short` takes
+            # these back. What the camera saw never becomes a note.
             if any(line.text for line in said):
                 memos = [memo for memo in lines.memos if saw is None or memo[0] != "remember"]
                 self._keep(memos, asked)
@@ -565,8 +583,9 @@ class Brain:
         if kind == "forget face":
             gone = self.faces.forget(name)
             log.info("faces forgotten: %d", len(gone))
-            return (FACE_LINES["forgot all"] if everyone(name) else FACE_LINES["forgot"].format(name=gone[0]) if gone
-                    else FACE_LINES["not known"])
+            self._undo += [lambda who=who, each=each: self.faces.put_back(who, each) for who, each in gone.items()]
+            return (FACE_LINES["forgot all"] if everyone(name) else FACE_LINES["forgot"].format(name=next(iter(gone)))
+                    if gone else FACE_LINES["not known"])
         try:
             how, before = self.faces.learn(name, eyes.frames() if eyes is not None else [])
         except Exception as e:
@@ -574,7 +593,7 @@ class Brain:
             how, before = "no face", []
         log.info("face of %s: %s", name, "learned" if how == "ok" else f"not learned ({how})")
         if how == "ok":
-            self.just_met.append((name, before))
+            self._undo.append(lambda: self.faces.put_back(name, before))
         if how.startswith("known as "):
             return FACE_LINES["known as"].format(other=how.removeprefix("known as "))
         return FACE_LINES[how].format(name=name)
@@ -648,28 +667,27 @@ class Brain:
 
     def told_not_you(self, user_text: str) -> None:
         """Someone said RMO's last answer wasn't for it. Nothing is sent now;
-        Claude sees this with the next message. A note saved from that line
-        is taken back, and so is a timer or reminder it set, or a face it
-        learned."""
-        self._keep([("forget", note) for note in self.just_saved])
-        for item in self.just_set:
-            self.timers.drop(item)
-            log.info("taken back: %s", item.name)
-        for name, before in self.just_met:
-            self.faces.restore(name, before)
-            log.info("taken back: the face of %s", name)
-        self.just_saved, self.just_set, self.just_met = [], [], []
+        Claude sees this with the next message. Whatever that answer saved,
+        set, learned, forgot or cancelled is taken back."""
+        self.take_back()
         self._add_turn(f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
 
     def announced(self, what: str, line: str) -> None:
         """RMO said by itself that a timer or reminder came due. Nothing is
         sent now; Claude sees it in the history with the next message, so
         "thanks, Armo" or "what was that for?" makes sense to it."""
-        self.just_saved, self.just_set, self.just_met = [], [], []  # "not you" now is about this line
+        self._undo = []  # "not you" now is about this line
         self._add_turn(f"[Nobody spoke. Your {what} came due, and your voice said this by itself.]", line)
 
     def cut_short(self, heard: str) -> None:
-        """RMO was interrupted: the history keeps only the words that played."""
+        """Not all of RMO's reply was heard (someone talked over it, or its
+        voice failed): the history keeps only the words that played. If none
+        did, what the reply saved or set is taken back: nobody heard RMO say
+        so. Once a word has been heard it is kept, because anything that
+        sounds like speech stops RMO, a TV included, and a timer must not
+        vanish because of that. ("Not you" still takes it back.)"""
+        if not heard:
+            self.take_back()
         self.history[-1]["content"] = heard or "..."
 
     def _add_turn(self, user_text: str, reply: str) -> None:

@@ -330,6 +330,13 @@ class Asking(_Case):
         self.turn("Give it ten minutes.", "Okay, ten minutes! [timer: 600 | ten minute]")
         self.brain.told_not_you("Armo, not you.")
         self.assertEqual([item.label for item in self.start().items], ["pasta"])
+        # And a timer that line cancelled, or changed, is waiting again as it was.
+        due = self.timers.items[0].at
+        self.turn("Make it fifteen.", "Okay, fifteen! [cancel: pasta] [timer: 900 | pasta]")
+        self.brain.told_not_you("Armo, not you.")
+        self.turn("Stop all the timers.", "All gone! [cancel: everything]")
+        self.brain.told_not_you("Armo, not you.")
+        self.assertEqual([(item.label, item.at) for item in self.start().items], [("pasta", due)])
 
 
 class _Clip(np.ndarray):
@@ -501,6 +508,11 @@ class InTheApp(_Case):
         self.assertEqual(history[2]["content"],
                          '[Nobody spoke. Your timer "egg" came due, and your voice said this by itself.]')
         self.assertEqual(history[3]["content"], "Ding ding ding, the egg timer is done!")
+
+    def test_nothing_is_set_when_the_voice_makes_nothing_of_the_reply(self):
+        with mock.patch.object(_Voice, "stream", lambda self, text, chosen=None: iter([clip(text)[:0]])):
+            said = self.run_app(60, [(5, "Armo, set a timer for twenty seconds.")], ["Okay, twenty seconds! [timer: 20 | egg]"])
+        self.assertEqual((said, self.start().items), ([], []))  # RMO never said "okay", so there is no timer
 
     def test_table_talk_is_not_an_answer(self):
         # Claude stays quiet for a line that wasn't for RMO: the timer is still said once more.

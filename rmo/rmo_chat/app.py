@@ -321,6 +321,8 @@ class RMOChat(ReachyMiniApp):
             motion.cancel()  # someone talked over RMO: stop mid-move too, and listen
         if not played and not mic.stopped:
             # Nothing played (usually Claude stayed quiet: not for RMO).
+            if not timing.get("quiet"):
+                brain.cut_short("")  # there was a reply, and the voice made nothing of it
             log.info("stayed quiet (%s): decided in %.2fs",
                      "not for RMO" if timing.get("quiet") else "nothing to say", time.monotonic() - heard_at)
             return False

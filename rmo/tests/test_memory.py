@@ -245,6 +245,25 @@ class Remembering(unittest.TestCase):
         self.brain.told_not_you("Armo, not you.")
         self.assertEqual(self.saved(), ["Kim plays the cello"])
 
+    def test_not_you_puts_back_what_the_last_line_had_rmo_forget(self):
+        self.turn("Armo, remember Kim plays the cello.", "Armo will remember! [remember: Kim plays the cello]")
+        self.turn("She plays the drums now.", "Drums, boom boom! [remember: Kim plays the drums] [forget: Kim plays the cello]")
+        self.assertEqual(self.saved(), ["Kim plays the drums"])
+        self.brain.told_not_you("Armo, not you.")
+        self.assertEqual(self.saved(), ["Kim plays the cello"])
+        self.turn("Forget everything.", "Okay, all gone! [forget: everything]")
+        self.brain.told_not_you("Armo, not you.")
+        self.assertEqual(self.saved(), ["Kim plays the cello"])
+
+    def test_a_reply_nobody_heard_a_word_of_saves_nothing(self):
+        self.turn("Armo, remember Kim plays the cello.", "Armo will remember! [remember: Kim plays the cello]")
+        self.brain.cut_short("Armo will")  # talked over, but after RMO had begun: the note is kept
+        self.assertEqual(self.saved(), ["Kim plays the cello"])
+        self.turn("Armo, remember Sam's birthday is in May.", "Armo will remember that! [remember: Sam's birthday is in May]")
+        self.brain.cut_short("")  # talked over before its first word, or the voice made nothing
+        self.assertEqual(self.saved(), ["Kim plays the cello"])
+        self.assertEqual(self.brain.history[-1]["content"], "...")  # and Claude isn't shown a tag that did nothing
+
     def test_edits_to_the_file_reach_the_next_message(self):
         self.path.write_text("- Kim plays the cello\n")
         brain = self.start()

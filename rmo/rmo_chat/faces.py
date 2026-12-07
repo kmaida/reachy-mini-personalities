@@ -201,7 +201,7 @@ class Faces:
     def learn(self, name: str, frames: list[np.ndarray]) -> tuple[str, list[np.ndarray]]:
         """Learn the face in `frames` as `name`. Returns how it went ("ok",
         "no face", "no name", "full", or "known as <someone else>") and the
-        signatures `name` had before, for `restore`."""
+        signatures `name` had before, for `put_back`."""
         name = " ".join(name.split())
         if not _key(name) or everyone(name):
             return "no name", []
@@ -224,23 +224,24 @@ class Faces:
         self._save()
         return "ok", before
 
-    def restore(self, name: str, before: list[np.ndarray]) -> None:
-        """Put `name` back to the signatures it had before a `learn`."""
-        mine = next((known for known in self.people if _key(known) == _key(name)), None)
-        if mine is not None:
-            self.people.pop(mine)
-            if before:
-                self.people[mine] = before
-            self._save()
-
-    def forget(self, name: str) -> list[str]:
-        """Forget a person's face (or everyone's). Returns the names forgotten."""
-        gone = [known for known in self.people if everyone(name) or _key(known) == _key(name)]
+    def forget(self, name: str) -> dict[str, list[np.ndarray]]:
+        """Forget a person's face (or everyone's). Returns who was forgotten,
+        with their signatures, for `put_back`."""
+        gone = {known: each for known, each in self.people.items() if everyone(name) or _key(known) == _key(name)}
         for known in gone:
             del self.people[known]
         if gone:
             self._save()
         return gone
+
+    def put_back(self, name: str, before: list[np.ndarray]) -> None:
+        """Take back a learning or a forgetting: `name` has the signatures it
+        had before (none: RMO doesn't know them)."""
+        mine = next((known for known in self.people if _key(known) == _key(name)), name)
+        self.people.pop(mine, None)
+        if before:
+            self.people[mine] = before
+        self._save()
 
     # -- the file --------------------------------------------------------------
 

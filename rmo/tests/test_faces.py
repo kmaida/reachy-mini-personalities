@@ -165,23 +165,28 @@ class Learning(_Case):
         self.assertEqual((faces.names(), len(faces.people["Kim"])), (["Kim", "Leo"], 4))
         self.assertTrue(np.allclose(faces.people["Kim"][0], first[2]))
         # Taken back, Kim has exactly what there was before, the signature that was pushed out included.
-        faces.restore("Kim", before)
+        faces.put_back("Kim", before)
         self.assertTrue(np.allclose(faces.people["Kim"], first))
         self.assertTrue(np.allclose(self.start().people["Kim"], first, atol=1e-4))  # the file rounds
 
     def test_forgetting_and_taking_back(self):
         self.faces.learn("Kim", sitting("kim"))
         self.faces.learn("Leo", sitting("leo"))
-        self.assertEqual(self.faces.forget("Ana"), [])
-        self.assertEqual(self.faces.forget(" kim. "), ["Kim"])
+        self.assertEqual(self.faces.forget("Ana"), {})
+        self.assertEqual(list(self.faces.forget(" kim. ")), ["Kim"])
         self.assertEqual((self.names("kim"), self.names("leo")), ([None], ["Leo"]))
         self.assertNotIn("Kim", self.path.read_text())
         self.faces.learn("Kim", sitting("kim"))
-        self.assertEqual(self.faces.forget("Everyone"), ["Leo", "Kim"])
-        self.assertEqual(json.loads(self.path.read_text()), {})
+        gone = self.faces.forget("Everyone")
+        self.assertEqual((list(gone), json.loads(self.path.read_text())), (["Leo", "Kim"], {}))
+        # Taking back a forgetting: they are known again, as they were.
+        for name, before in gone.items():
+            self.faces.put_back(name, before)
+        self.assertEqual((self.names("kim", sitting=5), self.names("leo", sitting=5)), (["Kim"], ["Leo"]))
+        self.faces.forget("everyone")
         # Taking back a face that was new: the person is gone again.
         _, before = self.faces.learn("Kim", sitting("kim"))
-        self.faces.restore("kim", before)
+        self.faces.put_back("kim", before)
         self.assertEqual((self.faces.names(), json.loads(self.path.read_text())), ([], {}))
 
     def test_read_back_by_a_new_start_and_a_broken_file_starts_empty(self):
@@ -336,6 +341,20 @@ class Telling(_Case):
         self.assertEqual(self.start().names(), ["Kim"])
         self.brain.told_not_you("Not you.")  # only once
         self.assertEqual(self.faces.names(), ["Kim"])
+        # A face that line had RMO forget is known again.
+        self.turn("Forget Kim's face.", "Okay! [forget face: Kim]", named=False)
+        self.assertEqual(self.faces.names(), [])
+        self.brain.told_not_you("Armo, not you.")
+        self.assertEqual(self.start().names(), ["Kim"])
+
+    def test_a_reply_nobody_heard_a_word_of_teaches_nothing(self):
+        self.turn("Armo, this is Kim, remember my face.", "Hold still, Kim! [learn face: Kim]")
+        self.brain.cut_short("Hold still,")  # talked over, but after RMO had begun: kept
+        self.assertEqual(self.faces.names(), ["Kim"])
+        self.eyes.people = ("leo",)
+        self.turn("Armo, this is Leo, remember his face.", "Hold still, Leo! [learn face: Leo]")
+        self.brain.cut_short("")
+        self.assertEqual(self.start().names(), ["Kim"])
 
     def test_a_face_is_forgotten_before_one_is_learned(self):
         # Kim's face under a new name, in one reply: the old name has to go first, whatever order the tags come in.

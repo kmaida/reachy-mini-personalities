@@ -150,6 +150,11 @@ class Timers:
         """Take back one that was just set (the line that set it wasn't for RMO)."""
         self._remove([item for it in self.items if it is item])
 
+    def put_back(self, items: list[Item]) -> None:
+        """Take back a cancelling: these are waiting again."""
+        self.items += [item for item in items if not any(item is it for it in self.items)]
+        self._save()
+
     # -- what the app does when the time comes -----------------------------
 
     def due(self, within: float = 0.0) -> list[Item]:
