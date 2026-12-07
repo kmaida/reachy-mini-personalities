@@ -16,7 +16,7 @@ Two things `sohee_voice.py` doesn't do:
   - `stream()` plays a sentence while it is being made, for the first sentence
     of a reply, where every second is a wait. The pitch guard judges the first
     second, and a remake is decided before anything plays. The silence the
-    model puts at the start of a sentence isn't played (see LEAD_IN_S). The
+    model puts at the start of such a sentence isn't played (see LEAD_IN_S). The
     robot effect is applied chunk by chunk (effects.Robotizer, within 0.3 dB
     of robotize).
 
@@ -68,12 +68,28 @@ STREAM_INTERVAL_S = 0.32
 
 # Qwen3-TTS starts a sentence with silence: a median 0.34 s over 160 first
 # sentences (2026-12-07), about 60 dB under the sentence's loudest part. Before
-# the first sentence of a reply that is a wait nobody needs, so `stream` plays
-# from LEAD_IN_S before the first sound: the first 10 ms that comes within
+# a sentence that plays while it is being made (the first of a reply, and the
+# first after a search) that is a wait nobody needs, so `stream` plays from
+# LEAD_IN_S before the first sound: the first 10 ms that comes within
 # SILENCE_DB of the loudest 10 ms made so far. Whole sentences (`sentence`,
 # `line`) keep their silence: between sentences it is part of RMO's pace.
+#
+# SILENCE_DB was -40 on the first night, which cut a median 0.30 s. Three
+# outside reviewers each pointed out that a soft start to a word (an "h", an
+# "s", a breath) can sit 40 to 50 dB under a loud vowel, and on the saved audio
+# the stretch between -50 and -40 dB was about 0.11 s long. At -50 only what is
+# within about 10 dB of the silence itself is cut: a median 0.18 s over 80
+# fresh sentences, against 0.25 s at -40. Nobody has yet judged by ear whether
+# -40 clips anything.
+#
+# MIN_QUEUED_S: the cut never leaves less than this queued when playback
+# starts. A sentence whose first sound comes late in the slice would otherwise
+# start with a few tenths of a second in hand, and if the next chunk were slow
+# RMO would fall silent mid-sentence, where someone speaking is no longer
+# taken as talking over it.
 LEAD_IN_S = 0.04
-SILENCE_DB = -40.0
+SILENCE_DB = -50.0
+MIN_QUEUED_S = 0.64
 _WINDOW_S = 0.01
 
 # Runaway guard. RMO speaks about 12 characters a second; a Hangul syllable
@@ -171,6 +187,7 @@ class RMOVoice:
                 log.info("remaking (%.0f Hz, outside %d-%d): %s", f0, *PITCH_RANGE, spoken[:60])
                 continue
             skip = max(0.0, first_sound(first, SAMPLE_RATE) - LEAD_IN_S)
+            skip = min(skip, max(0.0, seconds - MIN_QUEUED_S))
             if skip:
                 log.info("voice: not playing %.2fs of silence at the start", skip)
             fx = Robotizer(SAMPLE_RATE, self.robot_fx)

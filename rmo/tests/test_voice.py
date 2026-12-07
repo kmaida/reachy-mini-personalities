@@ -17,7 +17,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import rmo_tts  # noqa: E402
-from rmo_tts import LEAD_IN_S, MAX_TRIES, SAMPLE_RATE, STREAM_INTERVAL_S, RMOVoice, first_sound  # noqa: E402
+from rmo_tts import (LEAD_IN_S, MAX_TRIES, MIN_QUEUED_S, SAMPLE_RATE, STREAM_INTERVAL_S, RMOVoice,  # noqa: E402
+                     first_sound)
 
 CHUNK = int(SAMPLE_RATE * STREAM_INTERVAL_S)
 LEAD_IN = int(SAMPLE_RATE * LEAD_IN_S)
@@ -89,13 +90,20 @@ class FirstSentence(unittest.TestCase):
 
     def test_faint_noise_before_the_first_sound_counts_as_silence(self):
         noisy = starting_after(0.34)
-        noisy[0][:] = 0.5 * 10 ** (-50 / 20)  # 50 dB under the sound
+        noisy[0][:] = 0.5 * 10 ** (-60 / 20)  # 60 dB under the sound: the level of the model's own silence
         self.assertEqual(self.say(noisy).size, 10 * CHUNK - (int(0.34 * SAMPLE_RATE) - LEAD_IN))
 
     def test_a_soft_start_is_not_cut(self):
-        soft = starting_after(0.34)
-        soft[0][:] = 0.5 * 10 ** (-30 / 20)  # 30 dB under the loudest part: a soft sound, not silence
-        self.assertEqual(self.say(soft).size, 10 * CHUNK)
+        for under in (30, 45):  # dB under the loudest part: the soft start of a word, not silence
+            soft = starting_after(0.34)
+            soft[0][:] = 0.5 * 10 ** (-under / 20)
+            with self.subTest(under):
+                self.assertEqual(self.say(soft).size, 10 * CHUNK)
+
+    def test_enough_stays_queued_when_the_first_sound_comes_late(self):
+        played = self.say(starting_after(1.10))  # 0.18 s of sound in the first slice
+        self.assertEqual(played.size, 10 * CHUNK - (4 * CHUNK - int(MIN_QUEUED_S * SAMPLE_RATE)))
+        self.assertEqual(int((played == 0).sum()), int(1.10 * SAMPLE_RATE) - (4 * CHUNK - int(MIN_QUEUED_S * SAMPLE_RATE)))
 
     def test_a_remade_sentence_is_trimmed_by_its_own_silence(self):
         played = self.say(starting_after(0.10), starting_after(0.50), pitches=[400, 250])
