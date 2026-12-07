@@ -167,7 +167,7 @@ class RMOChat(ReachyMiniApp):
                 self._announce(mic, motion, voice, listener, brain, gate, timers, napping, stop_event)
                 continue
             heard_at = time.monotonic()
-            text = listener.transcribe(turn.audio)
+            text = listener.words(turn)  # often written down already, during the quiet that ended the turn
             stt_s = time.monotonic() - heard_at
             order = nap_command(text)
             # Someone who says RMO's name has heard the timer it just said,

@@ -12,6 +12,7 @@ The clock is a made-up one that only moves when the test (or a stand-in) moves i
 
 from __future__ import annotations
 
+import math
 import queue
 import sys
 import tempfile
@@ -35,7 +36,7 @@ from rmo_chat import listen as listen_mod  # noqa: E402
 from rmo_chat.app import DUE_MOVE, RMOChat  # noqa: E402
 from rmo_chat.brain import Brain, Line, _Lines  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
-from rmo_chat.listen import Listener  # noqa: E402
+from rmo_chat.listen import Draft, Listener, Turn  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.motion import SPEAKING  # noqa: E402
 from rmo_chat.robot_audio import RobotAudio  # noqa: E402
@@ -442,8 +443,8 @@ class _Ears:
         stop.set()
         return None
 
-    def transcribe(self, audio) -> str:
-        return audio
+    def words(self, turn) -> str:
+        return turn.audio
 
 
 class InTheApp(_Case):
@@ -586,31 +587,22 @@ class InTheApp(_Case):
         self.assertEqual([item.label for item in self.start().items], ["bread"])  # still waiting for its time
 
 
-class Hearing(unittest.TestCase):
-    """The real listener's part: a timer gets its turn only when nobody is speaking."""
+class _Listening(unittest.TestCase):
+    """The real listener, with no robot and no voice detector behind it."""
 
     def setUp(self):
         self.ears = Listener.__new__(Listener)  # without loading the voice detector
         self.ears._turns, self.ears.hearing, self.ears.dead = queue.Queue(), False, False
         self.stop = threading.Event()
 
-    def test_a_due_timer_ends_the_wait(self):
-        self.assertIsNone(self.ears.next_turn(self.stop, or_when=lambda: True))
-        self.assertFalse(self.stop.is_set())
-
-    def test_but_not_while_someone_is_speaking(self):
-        self.ears.hearing = True
-        threading.Timer(0.5, self.stop.set).start()
-        self.assertIsNone(self.ears.next_turn(self.stop, or_when=lambda: True))
-        self.assertTrue(self.stop.is_set())  # it waited until stopped
-
-    def heard_over(self, hold: bool) -> tuple[int, int]:
-        """Someone talks for a second and a half while RMO's voice is in the
-        air. How many times RMO was stopped, and how many turns came of it."""
-        frames = [0.0] * 5 + [0.9] * 45 + [0.0] * 30  # how sure the voice detector is, frame by frame
+    def listen_to(self, frames: list[float], rmo_talking: bool = False, hold: bool = False) -> tuple[int, list]:
+        """Run the listener over what the voice detector made of each frame
+        (how sure it is of speech). How many times RMO was stopped, and what
+        the listener handed over, in order."""
+        frames = list(frames)
         mic = RobotAudio.__new__(RobotAudio)  # the real one's stop(), with no robot behind it
         mic.in_rate, mic.hold, mic.stopped, mic.stops = listen_mod.RATE, hold, False, 0
-        mic._lock, mic._until = threading.Lock(), float("inf")  # RMO's voice is in the air
+        mic._lock, mic._until = threading.Lock(), float("inf") if rmo_talking else 0.0
         mic.mini = mock.MagicMock()
         mic.mini.media.audio.clear_player.side_effect = lambda: setattr(mic, "stops", mic.stops + 1)
 
@@ -624,19 +616,127 @@ class Hearing(unittest.TestCase):
         self.ears._torch = SimpleNamespace(from_numpy=lambda frame: frame)
         self.ears.vad = mock.Mock(side_effect=lambda frame, rate: SimpleNamespace(item=lambda: frame[0]))
         self.ears._listen(mic, self.stop)
-        return mic.stops, self.ears._turns.qsize()
+        self.stop.clear()
+        handed = []
+        while not self.ears._turns.empty():
+            handed.append(self.ears._turns.get())
+        return mic.stops, handed
+
+
+class Hearing(_Listening):
+    """The real listener's part: a timer gets its turn only when nobody is speaking."""
+
+    def test_a_due_timer_ends_the_wait(self):
+        self.assertIsNone(self.ears.next_turn(self.stop, or_when=lambda: True))
+        self.assertFalse(self.stop.is_set())
+
+    def test_but_not_while_someone_is_speaking(self):
+        self.ears.hearing = True
+        threading.Timer(0.5, self.stop.set).start()
+        self.assertIsNone(self.ears.next_turn(self.stop, or_when=lambda: True))
+        self.assertTrue(self.stop.is_set())  # it waited until stopped
+
+    def heard_over(self, hold: bool) -> tuple[int, list[Turn]]:
+        """Someone talks for a second and a half while RMO's voice is in the
+        air. How many times RMO was stopped, and the turns that came of it."""
+        stops, handed = self.listen_to([0.0] * 5 + [0.9] * 45 + [0.0] * 30, rmo_talking=True, hold=hold)
+        return stops, [item for item in handed if isinstance(item, Turn)]
 
     def test_talking_over_rmo_stops_it_and_is_the_next_turn(self):
-        self.assertEqual(self.heard_over(hold=False), (1, 1))
-        self.assertTrue(self.ears._turns.get().interrupted)
+        stops, turns = self.heard_over(hold=False)
+        self.assertEqual((stops, len(turns)), (1, 1))
+        self.assertTrue(turns[0].interrupted)
 
     def test_but_a_timer_line_is_said_to_the_end(self):
-        self.assertEqual(self.heard_over(hold=True), (0, 0))  # not stopped, and nothing said over it is kept
+        self.assertEqual(self.heard_over(hold=True), (0, []))  # not stopped, and nothing said over it is kept
 
     def test_and_a_finished_line_comes_first(self):
         self.ears._turns.put("what someone said")
         self.assertTrue(self.ears.busy)
         self.assertEqual(self.ears.next_turn(self.stop, or_when=lambda: True), "what someone said")
+
+
+class HeadStart(_Listening):
+    """Speech-to-text starts EARLY_S into the quiet that may end a turn, on a
+    draft of it. A draft's words are used only if nothing but quiet followed."""
+
+    SPEECH, QUIET = [0.9] * 30, [0.0] * 30  # about a second of each
+    EARLY = listen_mod.EARLY_FRAMES
+    END = math.ceil(listen_mod.END_SILENCE_S / listen_mod.FRAME_S)  # quiet frames that end a turn
+
+    def setUp(self):
+        super().setUp()
+        self.written: list[int] = []  # what speech-to-text was given, by its length
+        self.ears.transcribe = lambda audio: self.written.append(audio.size) or f"{audio.size} samples"
+
+    def app_hears(self, handed: list, apart: float = 0.05) -> tuple[Turn, str]:
+        """The app's side: it is waiting, and each thing arrives `apart`
+        seconds after the last (0: all of it was waiting already, as after
+        RMO has been talking). The turn it gets, and the turn's words."""
+        for i, item in enumerate(handed):
+            if apart:
+                threading.Timer(i * apart, self.ears._turns.put, [item]).start()
+            else:
+                self.ears._turns.put(item)
+        turn = self.ears.next_turn(self.stop)
+        return turn, self.ears.words(turn)
+
+    def test_a_turn_that_ends_in_quiet_is_written_down_before_it_ends(self):
+        _, handed = self.listen_to(self.SPEECH + self.QUIET)
+        draft, turn = handed
+        self.assertIsInstance(draft, Draft)
+        self.assertIs(turn.draft, draft)
+        # The draft is the turn, short of the rest of the closing quiet.
+        self.assertEqual(turn.audio.size - draft.audio.size, (self.END - self.EARLY) * listen_mod.FRAME)
+        got, words = self.app_hears(handed)
+        self.assertIs(got, turn)
+        self.assertEqual(words, f"{draft.audio.size} samples")
+        self.assertEqual(self.written, [draft.audio.size])  # once, and not again when the turn ended
+
+    def test_more_speech_after_a_draft_throws_it_away(self):
+        breath = [0.0] * (self.EARLY + 3)  # long enough for a draft, too short to end the turn
+        _, handed = self.listen_to(self.SPEECH + breath + self.SPEECH + self.QUIET)
+        first, second, turn = handed
+        self.assertIs(turn.draft, second)
+        self.assertGreater(second.audio.size, first.audio.size)  # the one that counts has all that was said
+        _, words = self.app_hears(handed)
+        self.assertEqual(words, f"{second.audio.size} samples")
+        self.assertEqual(self.written, [first.audio.size, second.audio.size])
+
+    def test_so_does_a_sound_that_is_not_quite_speech(self):
+        # A murmur neither restarts the wait for quiet nor counts as quiet. Here
+        # the turn ends before there has been EARLY_S of quiet in a row again.
+        murmur = [0.4] * 2
+        before = self.EARLY + 5
+        after = self.END - before
+        self.assertLess(after, self.EARLY)
+        _, handed = self.listen_to(self.SPEECH + [0.0] * before + murmur + [0.0] * after)
+        draft, turn = handed
+        self.assertIsNone(turn.draft)
+        _, words = self.app_hears(handed)
+        self.assertEqual(words, f"{turn.audio.size} samples")  # the murmur is in what was written down
+        self.assertEqual(self.written, [draft.audio.size, turn.audio.size])
+
+    def test_a_draft_the_app_was_too_busy_for_is_skipped(self):
+        _, handed = self.listen_to(self.SPEECH + self.QUIET)
+        turn, words = self.app_hears(handed, apart=0)
+        self.assertEqual(words, f"{turn.audio.size} samples")
+        self.assertEqual(self.written, [turn.audio.size])  # written down once, whole
+
+    def test_a_cough_gets_no_draft(self):
+        self.assertEqual(self.listen_to([0.9] * 5 + self.QUIET), (0, []))  # under MIN_SPEECH_S
+
+    def test_one_turns_words_are_never_used_for_another(self):
+        _, (draft, _) = self.listen_to(self.SPEECH + self.QUIET)
+        other = Turn(np.zeros(7, dtype=np.float32), 0.0, 1.0, False)
+        _, words = self.app_hears([draft, other])  # the draft is written down, and its turn never comes
+        self.assertEqual(words, "7 samples")
+        self.assertEqual(self.written, [draft.audio.size, 7])
+
+    def test_a_draft_keeps_a_timer_waiting_like_any_speech(self):
+        _, (draft, _) = self.listen_to(self.SPEECH + self.QUIET)
+        self.ears._turns.put(draft)
+        self.assertTrue(self.ears.busy)
 
 
 if __name__ == "__main__":

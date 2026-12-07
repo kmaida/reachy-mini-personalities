@@ -5,6 +5,13 @@ it. Speech starts a turn after a few voiced frames in a row and ends it after
 END_SILENCE_S of quiet; finished turns wait on a queue for the app. Text comes
 from Whisper (large-v3-turbo) on MLX, the same model Mystery Night uses.
 
+Speech-to-text gets a head start. After EARLY_S of quiet the listener hands
+over what it has so far (a draft), and the app's thread, which is only waiting,
+writes it down. If nothing but quiet follows, the turn ends with its words
+ready; any sound after the draft and it is thrown away, and the turn is
+written down when it ends, as before. A draft's words go nowhere and are never
+logged: the gate still sees only finished turns.
+
 While RMO is talking, the same thread listens for someone talking over it. The
 robot's mic chip cancels RMO's own voice well enough that Silero never took it
 for speech (measured 2026-12-06: longest run of voiced frames 64 ms, and none
@@ -45,6 +52,7 @@ QUIET_PROB = 0.35  # a frame below this counts toward the end-of-turn silence
 START_FRAMES = 3  # ~0.1 s of voiced frames in a row starts a turn
 BARGE_IN_S = 0.32  # voiced this long in a row, while RMO talks, interrupts it
 END_SILENCE_S = 0.7  # quiet this long ends the turn
+EARLY_S = 0.3  # quiet this long in a row, and speech-to-text starts on what there is so far
 MIN_SPEECH_S = 0.3  # less voiced audio than this is a cough or a bump: ignored
 MAX_TURN_S = 30.0
 PRE_ROLL_S = 0.3  # audio kept from just before speech started
@@ -55,10 +63,18 @@ BARGE_IN_PRE_ROLL_S = 1.0
 BARGE_IN_FRAMES = round(BARGE_IN_S / FRAME_S)
 NEAR_MISS_FRAMES = 4  # a run this long while RMO talks is logged, to judge BARGE_IN_S by
 PRE_ROLL_FRAMES = round(PRE_ROLL_S / FRAME_S)
+EARLY_FRAMES = round(EARLY_S / FRAME_S)
 
 # Whisper writes these on near-silence. Only dropped when Whisper itself also
 # thinks there was no speech.
 NO_SPEECH_PROB = 0.6
+
+
+@dataclass(eq=False)
+class Draft:
+    """A turn so far, EARLY_S into what may be the quiet that ends it."""
+
+    audio: np.ndarray
 
 
 @dataclass
@@ -67,6 +83,7 @@ class Turn:
     speech_end: float  # time.monotonic() of the last voiced frame
     voiced_s: float
     interrupted: bool  # it cut RMO off
+    draft: Draft | None = None  # the turn as it was EARLY_S into the closing quiet, if only quiet followed
 
     @property
     def started(self) -> float:
@@ -82,7 +99,7 @@ class Listener:
         torch.set_num_threads(1)
         self._torch = torch
         self.vad = load_silero_vad()
-        self._turns: queue.Queue[Turn | None] = queue.Queue()
+        self._turns: queue.Queue[Turn | Draft | None] = queue.Queue()
         self.hearing = False  # someone is in the middle of saying something
         self.dead = False  # the listener thread stopped
 
@@ -95,18 +112,37 @@ class Listener:
     def start(self, mic: RobotAudio, stop: threading.Event) -> None:
         threading.Thread(target=self._run, args=(mic, stop), name="rmo-listen", daemon=True).start()
 
+    # A draft this thread wrote down while waiting: (the draft, its words, how long it took).
+    _ahead: tuple[Draft, str, float] | None = None
+
     def next_turn(self, stop: threading.Event, or_when: Callable[[], bool] | None = None) -> Turn | None:
         """Block until someone has said something and stopped. None if `stop`
         was set first, or the listener thread died (`dead`), or `or_when()`
         turned true in a moment when nobody was speaking: the app has
-        something to say by itself (a timer)."""
+        something to say by itself (a timer). A draft that arrives meanwhile
+        is written down here, on the caller's thread, for `words`."""
         while not stop.is_set():
             try:
-                return self._turns.get(timeout=0.2)
+                item = self._turns.get(timeout=0.2)
             except queue.Empty:
                 if or_when is not None and not self.busy and or_when():
                     return None
+                continue
+            if not isinstance(item, Draft):
+                return item
+            if self._turns.empty():  # nothing newer is waiting: this is the turn as it stands
+                t0 = time.monotonic()
+                self._ahead = (item, self.transcribe(item.audio), time.monotonic() - t0)
         return None
+
+    def words(self, turn: Turn) -> str:
+        """What was said in a turn: already written down if its draft held to
+        the end, otherwise written down now."""
+        ahead, self._ahead = self._ahead, None
+        if ahead is not None and turn.draft is ahead[0]:
+            log.info("speech-to-text was done during the quiet wait (%.2fs)", ahead[2])
+            return ahead[1]
+        return self.transcribe(turn.audio)
 
     @property
     def busy(self) -> bool:
@@ -128,6 +164,8 @@ class Listener:
         run = 0  # voiced frames in a row
         started = interrupted = False
         voiced = quiet = 0
+        calm = 0  # quiet frames in a row
+        draft: Draft | None = None
         last_voiced = 0.0
         while not stop.is_set():
             chunk = mic.read()
@@ -155,6 +193,7 @@ class Listener:
                     pre.append(frame)
                     if run >= START_FRAMES and not talking:
                         started, voiced, quiet, last_voiced = True, run, 0, now
+                        calm, draft = 0, None
                         self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
                     continue
@@ -165,9 +204,17 @@ class Listener:
                     last_voiced = now
                 elif p < QUIET_PROB:
                     quiet += 1
+                # A draft stands only while every frame after it is quiet.
+                calm = calm + 1 if p < QUIET_PROB else 0
+                if calm == 0:
+                    draft = None
+                elif calm == EARLY_FRAMES and voiced * FRAME_S >= MIN_SPEECH_S:
+                    draft = Draft(np.concatenate(frames))
+                    self._turns.put(draft)
                 if quiet * FRAME_S >= END_SILENCE_S or len(frames) * FRAME_S >= MAX_TURN_S:
                     if voiced * FRAME_S >= MIN_SPEECH_S:
-                        self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted))
+                        self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
+                                             draft))
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
                     self.vad.reset_states()
