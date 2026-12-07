@@ -30,7 +30,7 @@ Leave off `--robot` to play on the Mac.
 
 Each turn:
 
-1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO"). A line that isn't for RMO stops here, on the Mac (see "What reaches Claude").
+1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text, and starts 0.3 seconds into that quiet so the words are usually ready when the turn ends (see "Time to first word"). RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO"). A line that isn't for RMO stops here, on the Mac (see "What reaches Claude").
 2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; it can search the web). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message. It also has its notes about the family (see "Memory") and its timers and reminders (see "Timers and reminders").
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
    When someone asks it to look, one picture from the camera goes with the line (see "Seeing"). Claude is also told who RMO's camera sees, if they had RMO learn their face (see "Faces"), and whose voice the line is in, if they had RMO learn their voice (see "Voices").
@@ -430,11 +430,46 @@ Measured on the robot on 2026-12-06, from when the person stopped talking to whe
 | Search turn, the answer | 6.5 to 7.9 seconds |
 | Asked to look | 3.2 to 4.0 seconds; about 6 when Claude has to ask for the picture first (see "Seeing") |
 
-A typical turn: 0.7 seconds of quiet to know the person finished, 0.2 to 0.3 seconds of speech-to-text, 1.0 to 1.8 seconds for Claude's first sentence, and 0.7 seconds for the voice to make the first second of audio. Every turn logs its own breakdown.
+A typical turn: 0.7 seconds of quiet to know the person finished, 1.0 to 1.8 seconds for Claude's first sentence, and 0.7 seconds for the voice to make the first second of audio. Speech-to-text (about 0.2 seconds) used to come after the quiet and now runs inside it, so the table's times are about 0.2 seconds longer than today's. Every turn logs its own breakdown.
+
+**Speech-to-text gets a head start** (2026-12-06). After 0.3 seconds of quiet in a row the listener hands over the turn so far, a draft, and the app's thread, which is only waiting, writes it down. If nothing but quiet follows, the turn ends with its words ready. Any sound after the draft, even one too faint to count as speech, and the draft is thrown away: the turn is written down when it ends, as before. A draft's words go nowhere and are never logged, and the gate still sees only finished turns, so nothing more reaches Claude. The cost is more work for the Mac: a pause in the middle of a sentence now starts a speech-to-text run that is thrown away.
+
+- **Same words.** 16 Mac voices saying `voice_check.py`'s 18 lines, each clip written down as a draft (0.29 seconds of closing quiet) and as a finished turn (0.70): the same words in 285 of 288, and the same to the gate (name, name alone, nap phrase, "not you") in 286. In the three that differed, the draft was right twice where the finished turn was wrong ("Armo, not you." against "Armo, Love you.") and neither was right once.
+- **On the robot**, with a Mac voice asking six questions: every turn's words were ready when it ended (`speech-to-text 0.00` in its timing line, and `speech-to-text was done during the quiet wait (0.19s)` before it), against a typical 0.20 seconds after the end of the turn (0.17 at best) in the 84 ordinary turns before the change.
+- `tests/test_timers.py` (`HeadStart`) runs the real listener over made-up voice-detector readings: a draft is used only when its turn ended with nothing but quiet after it; more speech, or a murmur, throws it away; a draft the app was too busy to write down is skipped; a cough gets none; one turn's words are never used for another. Five ways of breaking this on purpose each made a test fail.
 
 On a search turn, Claude starts the search 0.8 to 2.0 seconds into the request; the search and the answer's first sentence take another 2.4 to 4 seconds. Adding the search tool didn't slow normal turns: over 16 alternating normal questions each, Claude's first token came at a median of 0.71 seconds with the tool and 0.76 without. Search turns log `time to answer` as well as `time to first word`.
 
 With Claude Haiku 5.5, Claude's part was about half as long, but its answers were looser (it said its camera could see the sun). Opus 5.5 took about 1.5 seconds and sometimes up to 3.
+
+**Turning Sonnet's thinking off was tried, and left out** (2026-12-07). Sonnet 5.5 decides for itself whether to think before it answers; `thinking: {"type": "between_tools"}` stops it. RMO's own `Brain` (its real prompt, tools and notes; no robot) was run over 53 short scenes, 76 lines in all, each with an answer code can check: a word that has to be there, staying quiet, a timer of the right length, a note saved, a move. Every scene was run as the app sends it now, the same again to see the noise, and with thinking off, taking turns scene by scene, twice over.
+
+| | Failed checks, of 152 | First sentence: typical, slowest 1 in 10 | First word from Claude, typical |
+| --- | --- | --- | --- |
+| As it is now | 1 | 1.45, 1.77 seconds | 0.84 seconds |
+| As it is now, again | 1 | 1.44, 1.84 seconds | 0.81 seconds |
+| Thinking off | 4 | 1.65, 2.13 seconds | 1.56 seconds |
+
+With thinking off the first sentence came later in 93 of 120 lines, by 0.26 seconds typically. And twice, for a line that wasn't for it ("I need to leave by eight tomorrow for the dentist."), RMO said its reasons for staying quiet out loud instead of staying quiet. As it is now, RMO thought before answering in 19 of 304 lines, almost all of them lines it had to judge as not meant for it, or searches: there is little thinking to remove. The one check that failed either way was a news answer with a number written in digits.
+
+**The silence before the first word isn't played** (2026-12-07). The voice model starts each sentence with silence: a median 0.34 seconds over 160 first sentences, about 60 dB under the sentence's loudest part. The times in this section are stamped when playback starts, so they never counted it: people heard RMO's first word about 0.3 seconds later than the log said. Now the first sentence of a reply plays from 0.04 seconds before its first sound (`LEAD_IN_S` and `SILENCE_DB` in `rmo_tts.py`). The pitch guard still reads the slice as it was made. Later sentences and fixed lines keep their silence, which is part of RMO's pace between sentences.
+
+- **On the saved audio**: the code leaves out a median 0.30 seconds (0.12 or more in 9 of 10, nothing in 2 of 160). What it leaves out holds under a ten-thousandth of the sentence's sound energy.
+- **On the robot**, four questions with a Mac voice: 0.27, 0.41, 0.25 and 0.35 seconds of silence not played (`voice: not playing 0.27s of silence at the start` in the log).
+- `tests/test_voice.py`: the silence is cut and a short lead-in kept; a sentence that starts at once, or softly, is played whole; a pause later in the sentence stays; a remade sentence is trimmed by its own silence; the pitch guard reads the untrimmed slice. Five ways of breaking this on purpose each made a test fail.
+
+This came out of an outside review (GPT and Gemini through `llm`, and Codex, each given the measurements and the code from scratch): two of them pointed out that "first word" was the moment audio was queued, not the moment a word was heard. Their other suggestions were checked against the data and left out: caching the reference clip (at most 0.09 seconds a try), a shorter first sentence (the first sentence ends about half a second after Claude's first word whatever its length, 8 thousandths of a second a word), checking faces and voices during the quiet (they take 0.05 seconds together), and starting Claude's request during the quiet (about 0.2 seconds, and it would send unfinished lines).
+
+**The pitch guard's first second was measured, and left as it is** (2026-12-06). About a third of first sentences are remade, at 0.6 seconds a try, so two changes were tried on first sentences from RMO's own log, each made four times (160 tries a run; the whole sentence's pitch is the truth, and 85 to 88% are on pitch):
+
+| Rule | Good sentences turned away | Off-pitch let through | Wait for the first sound: typical, mean, slowest 1 in 10 |
+| --- | --- | --- | --- |
+| Today: read the first 1.28 seconds | 35 of 136, and 36 of 141 | 5 of 24, and 5 of 19 | 0.60, 0.86, 1.28 seconds |
+| Read only the first 0.64 seconds | 69 of 136 | 5 of 24 | first try at 0.35 seconds, but 2.0 tries a sentence against 1.5 |
+| Read again at 1.92 seconds if the first read is high or finds no pitch | 19 of 141 | 6 of 19 | 0.60, 0.83, 1.44 seconds |
+| Judge a high first read on 0.32 to 1.28 seconds of the same slice | 34 of 141 | 5 of 19 | 0.60, 0.84, 1.22 seconds |
+
+Most remakes are false alarms: RMO often opens a sentence high and settles (29 of the 35), or the pitch reader finds nothing in the first slice and answers 80 Hz (6). But a shorter slice misjudges more, and a second look costs 0.3 seconds each time and still turns good sentences away, so the mean barely moves and the slow turns get slower. The last row, suggested by outside reviewers, costs no extra wait and barely changes anything. None went in. The first second of a sentence doesn't say enough about the whole; a faster voice needs something other than a different read of it.
 
 ### How it starts
 
