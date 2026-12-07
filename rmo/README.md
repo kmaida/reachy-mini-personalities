@@ -36,6 +36,13 @@ Each turn:
    When someone asks it to look, one picture from the camera goes with the line (see "Seeing"). Claude is also told who RMO's camera sees, if they had RMO learn their face (see "Faces"), and whose voice the line is in, if they had RMO learn their voice (see "Voices").
 4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
 
+**Not yet tried on the robot** (as of 2026-12-07). These are in the code and pass their checks, with stand-ins for the robot or with the voice read back silently by speech-to-text, but nobody has heard them on RMO. If RMO does something odd, look here first, and take a line out once it has been tried:
+
+- **Numbers as words** (`rmo_chat/numbers.py`): a number, price, time, date or phone number read wrong or worded strangely.
+- **The more careful cut of the silence before a first word** (`SILENCE_DB` and `MIN_QUEUED_S` in `rmo_tts.py`): the start of a reply clipped, or a stutter inside its first sentence. The earlier cut, at -40 dB, was heard on the robot only for its timing; nobody judged by ear how replies start.
+- **The head start's changes** (`listen.py`): no early speech-to-text during a nap, and a draft the app gets to late is skipped. The wake phrase should work as before.
+- **Asked twice, answered once** (see "What reaches Claude"): a repeat that should have been answered and wasn't, or the other way round.
+
 ### What reaches Claude
 
 RMO sits on the family table with its mic always on, and most of what it hears isn't for it. Until 2026-12-06 the text of every line went to Claude, which decided whether to answer. Now a gate on the Mac (`rmo_chat/gate.py`) decides first, and a line goes to Claude only if:
