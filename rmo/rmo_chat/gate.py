@@ -22,6 +22,11 @@ it. Two things keep that on the Mac:
                   some other way reaches Claude without a picture, and Claude
                   can ask for one (brain.py's [look]).
 
+  said twice      someone who asks again while RMO is still working on its
+                  answer gets one answer: the second line, the same word for
+                  word and finished before RMO began to speak, goes nowhere
+                  (`same_words`; the app keeps the time).
+
 Claude still decides whether a line that passes the gate is really for RMO
 (brain.py's [quiet]); when it isn't, the follow-up window closes at once.
 
@@ -116,6 +121,17 @@ def not_you(text: str) -> bool:
     acts on it only when the line has RMO's name, is a follow-up, or was spoken
     over RMO: the same lines that would otherwise go to Claude."""
     return bool(_NOT_YOU.search(text) or _NEVER_MIND.fullmatch(text))
+
+
+def _words(text: str) -> list[str]:
+    return re.sub(r"[^\w\s]", "", _HAS_NAME.sub(" ", text.lower())).split()
+
+
+def same_words(a: str, b: str) -> bool:
+    """The same line twice, word for word. Capitals and punctuation don't
+    count, and neither does RMO's name: speech-to-text spells it many ways,
+    and someone asking again often leaves it out."""
+    return _words(a) == _words(b) != []
 
 
 def asks_to_look(text: str) -> bool:

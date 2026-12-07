@@ -424,11 +424,11 @@ class _Ears:
     def __init__(self, clock: Clock, until: float):
         self.clock, self.t0 = clock, clock()
         self.until = self.t0 + until
-        self.lines: list[tuple[float, float, str]] = []  # start, end, words
+        self.lines: list[tuple[float, float, str, bool]] = []  # start, end, words, and whether it cut RMO off
         self.head_starts = [True]  # what the app set `head_start` to, in order
 
-    def says(self, at: float, text: str, lasts: float = 1.0) -> None:
-        self.lines.append((self.t0 + at, self.t0 + at + lasts, text))
+    def says(self, at: float, text: str, lasts: float = 1.0, over_rmo: bool = False) -> None:
+        self.lines.append((self.t0 + at, self.t0 + at + lasts, text, over_rmo))
 
     @property
     def head_start(self) -> bool:
@@ -440,13 +440,13 @@ class _Ears:
 
     @property
     def busy(self) -> bool:
-        return any(start <= self.clock() for start, _, _ in self.lines)
+        return any(line[0] <= self.clock() for line in self.lines)
 
     def next_turn(self, stop, or_when=None):
         while self.clock() < self.until:
             if self.lines and self.lines[0][1] <= self.clock():
-                start, end, text = self.lines.pop(0)
-                return SimpleNamespace(audio=text, speech_end=end, voiced_s=end - start, interrupted=False, started=start)
+                start, end, text, over_rmo = self.lines.pop(0)
+                return SimpleNamespace(audio=text, speech_end=end, voiced_s=end - start, interrupted=over_rmo, started=start)
             if or_when is not None and not self.busy and or_when():
                 return None
             self.clock.sleep(0.2)
@@ -457,7 +457,7 @@ class _Ears:
         return turn.audio
 
 
-class InTheApp(_Case):
+class _App(_Case):
     """The app's own loop, from the greeting on, with stand-ins for the robot,
     the voice, the ears and Claude. Times are seconds after RMO started."""
 
@@ -497,6 +497,8 @@ class InTheApp(_Case):
         self.assertFalse(speaker.hold)
         return speaker.played[1:]
 
+
+class InTheApp(_App):
     def test_said_on_time_and_once_more_when_nobody_answers(self):
         said = self.run_app(120, [(5, "Armo, set a timer for twenty seconds.")], ["Okay, twenty seconds! [timer: 20 | egg]"])
         self.assertEqual([text for _, text in said], ["Okay, twenty seconds!", "Ding ding ding, the egg timer is done!",
@@ -601,6 +603,62 @@ class InTheApp(_Case):
             "Armo says it one more time, here is your reminder: call Grandma!",
         ])
         self.assertEqual([item.label for item in self.start().items], ["bread"])  # still waiting for its time
+
+
+class SaidTwice(_App):
+    """Someone asks, and asks again before RMO has made a sound: one answer.
+    In these, the first line reaches the app at 6 seconds and RMO's answer
+    starts 0.7 seconds later (the stand-in voice) and plays for 2."""
+
+    def answers(self, lines: list[tuple], replies: list[str]) -> list[str]:
+        return [text for _, text in self.run_app(30, lines, replies)]
+
+    def test_asked_again_while_rmo_was_working_on_it(self):
+        said = self.answers([(5, "Armo, who am I?"), (6.1, "Who am I?", 0.4)], ["You are Orin!"])
+        self.assertEqual(said, ["You are Orin!"])
+        self.assertEqual(len(self.claude.sent), 1)  # the second asking went nowhere
+
+    def test_and_again(self):
+        said = self.answers([(5, "Armo, who am I?"), (6.1, "Who am I?", 0.2), (6.4, "Arno, who am I?", 0.2)], ["You are Orin!"])
+        self.assertEqual(said, ["You are Orin!"])
+
+    def test_the_answer_log_line_has_no_words(self):
+        with self.assertLogs("rmo", "INFO") as logs:
+            self.answers([(5, "Armo, who am I?"), (6.1, "Who am I?", 0.4)], ["You are Orin!"])
+        self.assertEqual(sum("who am i" in line.lower() for line in logs.output), 1)  # the first asking only
+        self.assertEqual(sum("a second time" in line for line in logs.output), 1)
+
+    def test_asked_again_after_the_answer_is_a_new_question(self):
+        # RMO's answer plays until about 8.8 seconds.
+        for at in (9, 20):
+            with self.subTest(at=at):
+                said = self.answers([(5, "Armo, what time is it?"), (at, "Armo, what time is it?")], ["Six!", "Still six!"])
+                self.assertEqual(said, ["Six!", "Still six!"])
+
+    def test_so_is_one_that_finished_once_the_answer_had_started(self):
+        # "Yes." to RMO's first sentence, the same word as the line before it.
+        said = self.answers([(5, "Yes."), (7.2, "Yes.", 0.3)], ["Do you want a story? Armo knows lots.", "Okay!"])
+        self.assertEqual(said, ["Do you want a story?", "Armo knows lots.", "Okay!"])
+
+    def test_and_one_that_cut_the_answer_off(self):
+        said = self.answers([(5, "Armo, who am I?"), (6.1, "Who am I?", 0.4, True)], ["You are Orin!", "Orin, Orin, Orin!"])
+        self.assertEqual(said, ["You are Orin!", "Orin, Orin, Orin!"])
+
+    def test_another_line_said_meanwhile_is_answered(self):
+        said = self.answers([(5, "Armo, who am I?"), (6.1, "Armo, who are you?", 0.4)], ["You are Orin!", "Armo is Armo!"])
+        self.assertEqual(said, ["You are Orin!", "Armo is Armo!"])
+
+    def test_a_line_rmo_stayed_quiet_for_is_tried_again(self):
+        stream = self.claude.beta.messages.stream
+
+        def slow(**request):
+            self.clock.sleep(1.5)  # Claude takes a moment to decide, and the second asking fits inside it
+            return stream(**request)
+
+        self.claude.beta.messages.stream = slow
+        said = self.answers([(5, "Armo is so funny."), (6.1, "Armo is so funny.", 0.4)], ["[quiet]", "Thank you!"])
+        self.assertEqual(said, ["Thank you!"])
+        self.assertEqual(len(self.claude.sent), 2)
 
 
 class _Listening(unittest.TestCase):

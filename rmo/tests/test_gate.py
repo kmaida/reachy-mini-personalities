@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, not_you, only_name  # noqa: E402
+from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, not_you, only_name, same_words  # noqa: E402
 
 
 class Name(unittest.TestCase):
@@ -66,6 +66,19 @@ class NotYou(unittest.TestCase):
                      "Are you talking to me?", "Armo, do you mind if I ask a question?", "And what about Italy?",
                      "Armo, were you talking to the cat?"):
             self.assertFalse(not_you(line), line)
+
+
+class SaidTwice(unittest.TestCase):
+    def test_the_same_words_however_they_were_written_down(self):
+        for a, b in (("Who am I?", "Who am I?"), ("Who am I?", "who am i"), ("Armo, who am I?", "Who am I?"),
+                     ("Armo, what's the time?", "Arno, whats the time"), ("Tell me a joke, Reachy Mini!", "Tell me a joke.")):
+            self.assertTrue(same_words(a, b), (a, b))
+
+    def test_any_other_word_makes_it_another_line(self):
+        for a, b in (("Who am I?", "Who are you?"), ("That's good. Armo, who am I?", "Armo, who am I?"),
+                     ("What is the time?", "What's the time?"), ("Armo, tell me a joke.", "Armo, tell me another joke."),
+                     ("Armo?", "Hey Armo."), ("", "")):
+            self.assertFalse(same_words(a, b), (a, b))
 
 
 class Window(unittest.TestCase):

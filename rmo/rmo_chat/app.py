@@ -2,7 +2,8 @@
 
     listen  Silero VAD finds the end of the turn; Whisper turns it into text
     gate    on this Mac: a line with no name, outside the follow-up window,
-            stops here; "Armo, go to sleep" starts a nap (gate.py)
+            stops here; "Armo, go to sleep" starts a nap (gate.py). So does a
+            line said twice while RMO was working on its answer: one answer
     think   Claude, with RMO's personality, streamed a sentence at a time
     speak   each sentence in RMO's voice (rmo_tts.py), queued on the robot's
             speaker while the next one is made; the first sentence plays while
@@ -67,7 +68,7 @@ from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 from .brain import Brain
 from .camera import Camera
 from .faces import Faces
-from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name
+from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words
 from .listen import Listener
 from .memory import Notes
 from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion, daemon_sees_face
@@ -151,6 +152,7 @@ class RMOChat(ReachyMiniApp):
         and on its way to Claude. Otherwise it is only closed for a nap and
         opened again after."""
         napping = False
+        answered: tuple[str, float] | None = None  # the last line RMO answered, and when its answer began
         self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
         brain.spoke_at = time.monotonic()
         gate.spoke(brain.spoke_at)
@@ -216,6 +218,14 @@ class RMOChat(ReachyMiniApp):
                 brain.told_not_you(text)
                 gate.close()
                 continue
+            # Asked again while RMO was still working on its answer: the same
+            # words, finished before RMO made a sound. The person was waiting,
+            # not asking twice, and has their answer now. (Said over the
+            # answer, or after hearing any of it, a line is a new one.)
+            if (answered is not None and not turn.interrupted and turn.speech_end < answered[1]
+                    and same_words(text, answered[0])):
+                log.info("heard the line RMO just answered a second time, said before its answer began: one answer")
+                continue
             # If RMO has asked someone to talk so that it can learn their voice, this is them.
             if (line := brain.voice_sample(turn.audio, turn.started)) is not None:
                 log.info("heard %.1fs of speech for a voice to learn: its words not sent", turn.voiced_s)
@@ -225,7 +235,9 @@ class RMOChat(ReachyMiniApp):
                 continue
             log.info("heard (%s): %s", why, text)
             motion.set(THINKING)
-            if self._respond(mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named=why == "name"):
+            began = self._respond(mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named=why == "name")
+            if began is not None:
+                answered = (text, began)
                 gate.spoke(time.monotonic())
                 self._settled(timers)  # RMO answered someone: they are there, and heard
             else:
@@ -273,9 +285,11 @@ class RMOChat(ReachyMiniApp):
         for item in timers.answered():
             log.info("%s: someone answered, so it isn't said again", item.name)
 
-    def _respond(self, mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named: bool = True) -> bool:
-        """Answer a line. False if RMO said nothing (it wasn't for RMO).
-        RMO looks when the line asks it to, by the rules in `Brain.reply`."""
+    def _respond(self, mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s,
+                 named: bool = True) -> float | None:
+        """Answer a line. Returns when RMO began to (time.monotonic()), or
+        None if it said nothing: the line wasn't for RMO. RMO looks when the
+        line asks it to, by the rules in `Brain.reply`."""
         mic.resume()
         speech_end = turn.speech_end
         timing: dict = {}
@@ -337,9 +351,10 @@ class RMOChat(ReachyMiniApp):
         except anthropic.APIError as e:
             log.error("Claude call failed: %s", e)
             if not mic.stopped:  # never talk over the person who just interrupted
+                began = time.monotonic()
                 self._say(mic, motion, voice, TROUBLE)
                 brain.spoke_at = time.monotonic()
-                return True
+                return began
         finally:
             reply.close()  # ends Claude's stream if RMO was interrupted
         if mic.stopped:
@@ -350,7 +365,7 @@ class RMOChat(ReachyMiniApp):
                 brain.cut_short("")  # there was a reply, and the voice made nothing of it
             log.info("stayed quiet (%s): decided in %.2fs",
                      "not for RMO" if timing.get("quiet") else "nothing to say", time.monotonic() - heard_at)
-            return False
+            return None
         while mic.speaking:
             time.sleep(0.05)
         if mic.stopped:
@@ -358,7 +373,8 @@ class RMOChat(ReachyMiniApp):
             brain.cut_short(heard)
             log.info("interrupted; got as far as: %s", heard or "(nothing)")
         brain.spoke_at = time.monotonic()
-        return True
+        # Its first sound, or the moment it was cut off before making one.
+        return played[0][1] if played else mic.stopped_at
 
     @staticmethod
     def _speak(mic, motion, voice, line, chosen, stream: bool) -> tuple[float, float] | None:
