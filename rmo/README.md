@@ -339,7 +339,7 @@ Checked on 2026-12-06:
 
 Limits:
 
-- **No real face has been learned yet.** Learning and knowing were checked with made-up faces and, for the reading itself, with one real person in memory. Nobody has said "remember my face" to the robot.
+- **One real face has been learned**, on the evening it was built: "Armo, this is Kim, remember my face" stored three signatures, and "Armo, who am I?" twenty seconds later got "You are Kim, of course!" with a score of 0.55 (RMO asks for 0.42), found in 0.02 seconds. That is closer to the line than the 0.76 to 0.98 of one sitting, and it was the same room, light and seat. Nobody else has been learned, and no stranger has been in view since.
 - **Two different people were never compared.** The line between "the same person" and "someone else" (0.42, and a lead of 0.06 over the next person) is OpenCV's own 0.363 made stricter, not something measured here. Siblings, glasses on and off, another room's light, a face seen days later: all untested. If RMO calls someone by the wrong name, raise `MATCH` in `faces.py`; if it doesn't know people it should, learn their face again in that light.
 - **RMO takes the one known face it sees to be the speaker.** Someone else talking from off to the side gets their "my favorite..." filed under that person.
 - **A photo of a face is a face** to RMO.
