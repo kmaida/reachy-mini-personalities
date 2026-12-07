@@ -181,6 +181,7 @@ class RMOChat(ReachyMiniApp):
                     continue
                 log.info("heard the wake phrase: waking up")
                 napping = False
+                listener.head_start = True
                 wake(reachy_mini, motion)
                 eyes.camera.open()
                 self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello")
@@ -197,6 +198,7 @@ class RMOChat(ReachyMiniApp):
                 brain.stop_learning()  # and is done listening for a voice to learn
                 nap(reachy_mini, motion)
                 napping = True
+                listener.head_start = False  # asleep, nothing waits for a line's words: no early speech-to-text
                 continue
             why = gate.passes(text, turn.started, turn.interrupted)
             if why is None:

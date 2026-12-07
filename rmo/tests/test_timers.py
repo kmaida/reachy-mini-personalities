@@ -17,6 +17,7 @@ import queue
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -424,9 +425,18 @@ class _Ears:
         self.clock, self.t0 = clock, clock()
         self.until = self.t0 + until
         self.lines: list[tuple[float, float, str]] = []  # start, end, words
+        self.head_starts = [True]  # what the app set `head_start` to, in order
 
     def says(self, at: float, text: str, lasts: float = 1.0) -> None:
         self.lines.append((self.t0 + at, self.t0 + at + lasts, text))
+
+    @property
+    def head_start(self) -> bool:
+        return self.head_starts[-1]
+
+    @head_start.setter
+    def head_start(self, on: bool) -> None:
+        self.head_starts.append(on)
 
     @property
     def busy(self) -> bool:
@@ -497,6 +507,12 @@ class InTheApp(_Case):
         self.assertAlmostEqual(said[2][0], said[1][0] + 2 + AGAIN_S, delta=0.3)
         self.assertEqual(self.start().items, [])
         self.motion.play.assert_any_call(DUE_MOVE)
+
+    def test_no_early_speech_to_text_during_a_nap(self):
+        said = self.run_app(60, [(5, "Armo, go to sleep."), (20, "Did you see that goal?"), (30, "Armo, wake up."),
+                                 (45, "Armo, hello!")], ["Hello, hello, my friend!"])
+        self.assertEqual(self.ears.head_starts, [True, False, True])  # off for the nap, on again after
+        self.assertEqual(said[-1][1], "Hello, hello, my friend!")
 
     def test_thanks_without_the_name_is_enough(self):
         # RMO has just spoken, so "Thanks!" reaches it like any follow-up.
@@ -723,8 +739,40 @@ class HeadStart(_Listening):
         self.assertEqual(words, f"{turn.audio.size} samples")
         self.assertEqual(self.written, [turn.audio.size])  # written down once, whole
 
+    def test_a_draft_the_app_gets_to_late_is_skipped_too(self):
+        # RMO had been talking and came back with the draft a while old: writing
+        # it down now could hold up the turn, which is about to end.
+        _, (draft, turn) = self.listen_to(self.SPEECH + self.QUIET)
+        draft.at -= listen_mod.DRAFT_FRESH_S + 0.1
+        _, words = self.app_hears([draft, turn])
+        self.assertEqual(words, f"{turn.audio.size} samples")
+        self.assertEqual(self.written, [turn.audio.size])
+
     def test_a_cough_gets_no_draft(self):
         self.assertEqual(self.listen_to([0.9] * 5 + self.QUIET), (0, []))  # under MIN_SPEECH_S
+
+    def test_no_drafts_during_a_nap(self):
+        self.ears.head_start = False
+        _, handed = self.listen_to(self.SPEECH + self.QUIET)
+        self.assertEqual([type(item) for item in handed], [Turn])
+        self.assertIsNone(handed[0].draft)
+        turn, words = self.app_hears(handed)
+        self.assertEqual(words, f"{turn.audio.size} samples")  # written down when it ended, as a nap needs
+
+    def test_words_written_down_are_dropped_when_no_turn_comes_for_them(self):
+        _, (draft, _) = self.listen_to(self.SPEECH + self.QUIET)
+        for ending in ("the listener stopped", "the app was stopped"):
+            with self.subTest(ending):
+                self.ears._turns.put(draft)
+                if ending == "the listener stopped":
+                    threading.Timer(0.05, self.ears._turns.put, [None]).start()
+                else:
+                    threading.Timer(0.05, self.stop.set).start()
+                self.assertIsNone(self.ears.next_turn(self.stop))
+                self.assertEqual(len(self.written), 1 if ending == "the listener stopped" else 2)  # it was written down
+                self.assertIsNone(self.ears._ahead)  # and not kept
+                self.stop.clear()
+                draft.at = time.monotonic()
 
     def test_one_turns_words_are_never_used_for_another(self):
         _, (draft, _) = self.listen_to(self.SPEECH + self.QUIET)

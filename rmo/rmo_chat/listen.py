@@ -10,7 +10,10 @@ over what it has so far (a draft), and the app's thread, which is only waiting,
 writes it down. If nothing but quiet follows, the turn ends with its words
 ready; any sound after the draft and it is thrown away, and the turn is
 written down when it ends, as before. A draft's words go nowhere and are never
-logged: the gate still sees only finished turns.
+logged: the gate still sees only finished turns. A draft the app gets to late
+(it was talking) isn't written down, so that it can't hold up the turn itself,
+and no drafts are made during a nap (`head_start`), where nothing is waiting
+for the words.
 
 While RMO is talking, the same thread listens for someone talking over it. The
 robot's mic chip cancels RMO's own voice well enough that Silero never took it
@@ -53,6 +56,9 @@ START_FRAMES = 3  # ~0.1 s of voiced frames in a row starts a turn
 BARGE_IN_S = 0.32  # voiced this long in a row, while RMO talks, interrupts it
 END_SILENCE_S = 0.7  # quiet this long ends the turn
 EARLY_S = 0.3  # quiet this long in a row, and speech-to-text starts on what there is so far
+# A draft the app takes up later than this after it was made isn't written
+# down: the turn may end before that is done, and would wait for it.
+DRAFT_FRESH_S = 0.2
 MIN_SPEECH_S = 0.3  # less voiced audio than this is a cough or a bump: ignored
 MAX_TURN_S = 30.0
 PRE_ROLL_S = 0.3  # audio kept from just before speech started
@@ -75,6 +81,7 @@ class Draft:
     """A turn so far, EARLY_S into what may be the quiet that ends it."""
 
     audio: np.ndarray
+    at: float  # time.monotonic() when it was made
 
 
 @dataclass
@@ -112,6 +119,10 @@ class Listener:
     def start(self, mic: RobotAudio, stop: threading.Event) -> None:
         threading.Thread(target=self._run, args=(mic, stop), name="rmo-listen", daemon=True).start()
 
+    # Whether drafts are made. The app turns this off for a nap: every line is
+    # still written down when it ends (one of them is the wake phrase), and
+    # nothing is gained by starting sooner.
+    head_start = True
     # A draft this thread wrote down while waiting: (the draft, its words, how long it took).
     _ahead: tuple[Draft, str, float] | None = None
 
@@ -126,13 +137,18 @@ class Listener:
                 item = self._turns.get(timeout=0.2)
             except queue.Empty:
                 if or_when is not None and not self.busy and or_when():
-                    return None
+                    break
                 continue
+            if item is None:
+                break  # the listener stopped
             if not isinstance(item, Draft):
                 return item
-            if self._turns.empty():  # nothing newer is waiting: this is the turn as it stands
-                t0 = time.monotonic()
+            # Written down only if it is still the turn as it stands (nothing
+            # newer is waiting) and there is time to do it before the turn ends.
+            t0 = time.monotonic()
+            if self._turns.empty() and t0 - item.at <= DRAFT_FRESH_S:
                 self._ahead = (item, self.transcribe(item.audio), time.monotonic() - t0)
+        self._ahead = None  # no turn is coming for whatever was written down: its words aren't kept
         return None
 
     def words(self, turn: Turn) -> str:
@@ -208,8 +224,8 @@ class Listener:
                 calm = calm + 1 if p < QUIET_PROB else 0
                 if calm == 0:
                     draft = None
-                elif calm == EARLY_FRAMES and voiced * FRAME_S >= MIN_SPEECH_S:
-                    draft = Draft(np.concatenate(frames))
+                elif self.head_start and calm == EARLY_FRAMES and voiced * FRAME_S >= MIN_SPEECH_S:
+                    draft = Draft(np.concatenate(frames), now)
                     self._turns.put(draft)
                 if quiet * FRAME_S >= END_SILENCE_S or len(frames) * FRAME_S >= MAX_TURN_S:
                     if voiced * FRAME_S >= MIN_SPEECH_S:
