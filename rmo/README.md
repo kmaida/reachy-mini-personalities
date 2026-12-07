@@ -33,6 +33,7 @@ Each turn:
 1. **Listen.** Silero VAD on the robot's mic finds the end of what someone said (0.7 seconds of quiet). Whisper large-v3-turbo, on MLX, turns it into text. RMO listens the whole time, on its own thread, so you can talk over it (see "Interrupting RMO"). A line that isn't for RMO stops here, on the Mac (see "What reaches Claude").
 2. **Think.** Claude Sonnet 5.5, at low effort, with the body of `profile.md` as the system prompt, plus a short section about this app (everything is spoken; it can search the web). It keeps the last 12 exchanges and gets the current time, and how long ago it last spoke, with each message. It also has its notes about the family (see "Memory") and its timers and reminders (see "Timers and reminders").
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. The first sentence plays while it's still being made: the pitch guard judges its first second, and a bad start is remade before anything plays. Later sentences are made whole while the previous one plays.
+   When someone asks it to look, one picture from the camera goes with the line (see "Seeing").
 4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
 
 ### What reaches Claude
@@ -246,6 +247,64 @@ Limits:
 - **Nobody has listened yet** to how the lines sound, or watched the move: the checks above read the log.
 - **Family voices are untested**, as for the name gate. People were talking near the robot during these checks, and their words ran into the Mac voice's lines more than once.
 
+### Seeing
+
+"Armo, what am I holding?" "Armo, what color is this?" "Armo, can you see me?" RMO takes one picture with the camera in its head, sends it to Claude with the question, and answers in its own voice. Until 2026-12-06 it was told it couldn't use the camera.
+
+- **Only when asked.** RMO sees nothing between questions. A picture is taken for a line that reached Claude and asks RMO to look, and for nothing else: not for a line the gate dropped, not during a nap, not when a timer comes due, never by itself.
+- **With the name, in one go.** A line that has RMO's name and plainly asks ("what am I holding", "look at this", "what do you see", "how do I look": the phrases are `_LOOK` in `gate.py`) gets the picture sent with it, so the answer takes one request.
+- **Any other way of asking, Claude asks first.** "Armo, which one is bigger?" matches no phrase. Claude gets the words, answers only `[look]`, the picture is taken, and Claude is asked again with it. That costs about a second more. The same goes for a line without the name, such as "And this one?" or "Look again." right after RMO spoke: no picture goes with it until Claude has judged that it is for RMO and needs its eyes.
+- **Holding still.** Before the picture RMO stops any move, levels its head and nods 8 degrees down, toward hands and the table, for a third of a second (`hold_to_look` in `motion.py`, the same loop as every other move). It keeps facing whoever it turned toward, so the picture is usually of the person who spoke.
+- **The picture.** 960 by 540 pixels, a JPEG of about 90 to 120 kB in a dim room. A dark frame is brightened first: in the evening light of the first tests the camera's own picture was almost black.
+- **Not who, only what.** RMO is told it can't recognize people: it never says who someone is from how they look, and never guesses a name from its notes. It says what anyone could see ("a person in a dark top"). It is also told to say so plainly when the thing isn't in view or the picture is too dark, and not to guess.
+
+Privacy, and where each rule lives:
+
+- **Pictures are held in memory only.** `camera.py` makes the JPEG in memory, `brain.py` puts it in the one request, and that is the last of it. Nothing writes it to disk. The log has one line per picture, `took a picture: 960x540 JPEG, 113562 bytes, dark so brightened 4.8x, in 0.19s`, and nothing of the picture.
+- **Not in the conversation history.** Later requests carry the person's words, a mark that RMO looked, and what RMO said: never the picture. So "what did you say it was?" works, and "is it still there?" needs a new look.
+- **What RMO saw never becomes a note.** A reply to a picture can't save to `memory/notes.md`: `brain.py` drops any `[remember: ...]` from it. To have RMO remember something it saw, tell it in words.
+- **The camera reader is closed between looks.** The daemon runs the camera the whole time, for every app, and the SDK starts reading its frames as soon as an app connects. RMO closes that reader at startup and opens it only while a picture is taken.
+- **The picture goes to Claude**, like the words of every line that passes the gate. Whoever is in front of RMO is in it, including people who didn't ask.
+
+How it was decided, with what was measured on 2026-12-06:
+
+- **Phrases, or Claude asking?** Both. Of 40 different ways to ask RMO to look, the phrases caught 22, and Claude asked to look for the other 18, so all 40 got a picture. Of 45 lines that only sound like it ("look left", "look up the weather", "do you see what I mean?", "what color is the sky?", "did you see that game last night?"), the phrases matched none and Claude asked to look for none. (With the first wording of the prompt Claude looked for 4 of the 45: "do you see what I mean?", "what is that supposed to mean?", "do you see why I was worried?" and "who's there?")
+- **Lines without the name.** In text, right after RMO answered: "Look again.", "What is this?", "Can you see this?", "And this one?" and the like got a picture 26 times out of 26. Thirteen lines that should get none, most of them table talk that sounds like asking ("Can you see the screen from over there, Dad?", "Look at this mess, who left the milk out?", "Hey, look at that, it's snowing outside!"), got none in 52 tries: Claude stayed quiet, or answered "Thanks!" without looking.
+- **An ordinary line is no slower.** Twelve ordinary questions asked twice each of the old code and the new, in turn: Claude's first sentence came at a median of 1.26 seconds before and 1.15 after.
+- **The size of the picture hardly matters.** Claude's first sentence, median of six: 1.39 seconds with no picture, 1.36 with one 640 pixels wide, 1.31 at 960, 1.49 at 1280, 1.58 at 1920. When Claude had to ask first, 2.32.
+- **Taking the picture** takes about half a second: 0.35 to settle the head and 0.13 to 0.19 to open the reader, take a frame, close it and pack the JPEG.
+
+On the robot, with a Mac voice, in a room lit only by the kitchen lights behind it:
+
+| Line | Time to first word |
+| --- | --- |
+| Ordinary ("what time is it?", "seven times eight") | 3.4 and 3.1 seconds |
+| Asks to look, by a phrase | 3.2 to 4.0 seconds (4.3 once, with the first sentence remade by the pitch guard) |
+| Claude asks to look first | 5.9 seconds (6.8 once, with three remakes) |
+
+- **Right:** "what do you see?" named the kitchen at the back, the glass jar, the wire basket with napkins, the white tumbler with a handle and the laptop with a sticker, all of them there. "What is on the table?" the same things. "What color is the big cup?": cream white. "And what color is the jar?" (no name, right after): clear glass, with water in it. "What am I holding?" with someone sitting there empty-handed: "Someone is sitting with their hands folded close together, and I can't see anything in them. Can you hold it up in front of my face, with a little more light?" "Who is in front of you?": "Armo cannot say who someone is from how they look", then a person in a dark top, holding something dark and narrow, which matched.
+- **Wrong, or can't tell:** one "what do you see?" got "a big black dog sitting up on a man's lap". Twenty seconds later "Look again." got "Sorry, sorry! Armo looked again and there is no dog." No frame was kept from either, so nobody knows which was right; in that light it may well have been a dark jacket.
+- **Long answers.** Asked what it sees, RMO lists five or six things over three sentences, more than it was asked to.
+- **Nap and gate:** told to sleep, then "Armo, what do you see?" and "Armo, look at this!": two `napping: heard ...` lines, no picture, no request. A question mixed up with the room's talk and heard without the name was dropped, with no picture.
+- **The dark.** The frames were brightened four to five times. The same frames as the camera gave them are close to black.
+- `tests/test_camera.py` needs no robot and no Claude: which lines ask and which only sound like it; the JPEG, its size, the brightening, and the reader closed before and after; one picture a line at most, with the line only when it has the name, and otherwise only after Claude asked; nothing of the picture in the history or in later requests; no note from a reply to a picture. It also runs the app's own loop with stand-ins: no picture for a dropped line, during a nap, for table talk after RMO spoke, or for a timer; the head held still first; no file opened for writing while RMO looks (every `open` in Python is watched); and no piece of the picture in the log. Fourteen ways of breaking the code on purpose (a picture during a nap, for a dropped line, sent with a line that has no name, kept in the history, written to disk, put in the log, saved as a note, the reader left open, and so on) each made a test fail.
+
+Limits:
+
+- **Everything on the robot was checked in one dim room, in one evening**, with a Mac voice and whatever was on the table. Not checked: a bright room, daylight, things held up by real hands, a child's drawing, anything to read, small things, colors under other light.
+- **Family voices are untested**, as for the name gate. Two people at the table did talk to RMO during the checks. At that point a line without the name could look only right after another look, and their "I turned the light on. Look again." and "Oh, look and tell me what you see." both got "Say Armo, look". That rule was dropped the same evening because of it; since then only the Mac voice has tried "Look again." (it worked).
+- **Claude decides for lines without the name.** If it takes table talk in the ten seconds after RMO spoke for a request to look, a picture of the table goes to Claude. It didn't in 52 tries; nothing proves the next one. To make RMO look only for lines with its name, change `if lines.look and saw is None and look is not None` in `Brain.reply` to also require `named`.
+- **What RMO says about a picture is kept like anything it says**: in the last 12 exchanges, and in `logs/rmo.log` until the log rotates. That can be a description of a person.
+- **A note can still come from RMO's own words.** "Armo, remember that" on the next line would save from what RMO said it saw. Not tried.
+- **Anyone can ask**, a guest or a child included, and whoever is in front of RMO is in the picture.
+- **The daemon's camera is always on.** RMO not reading it doesn't turn it off; the Control app and other apps can still show it.
+- **RMO sees what is in front of its face.** It doesn't search: a thing off to the side, or lying right at its base, isn't in the picture, and RMO says it can't find it. How far down the picture reaches wasn't measured.
+- **One picture per line**, taken about half a second after the line ends. Someone still lifting the thing into view may be too late.
+- **A moving head blurs.** RMO waits a third of a second, but if it is still turning toward the voice the picture is softer; two of the frames looked at were.
+- **Nobody has watched** how the looking pose looks.
+
+Not built: watching without being asked, following a face, recognizing people, keeping or showing pictures, zooming in on part of the picture, a second picture when the first is bad, turning the head to find something, and changing the camera's exposure (the daemon owns the camera).
+
 ### Time to first word
 
 Measured on the robot on 2026-12-06, from when the person stopped talking to when RMO's first word played:
@@ -256,6 +315,7 @@ Measured on the robot on 2026-12-06, from when the person stopped talking to whe
 | First sentence remade by the pitch guard | about 0.65 seconds more per remake (3.7 and 5.0 seconds seen) |
 | Search turn, the "looking it up" line | 2.6 to 3.2 seconds (5.0 once, with speech-to-text slowed by a busy Mac) |
 | Search turn, the answer | 6.5 to 7.9 seconds |
+| Asked to look | 3.2 to 4.0 seconds; about 6 when Claude has to ask for the picture first (see "Seeing") |
 
 A typical turn: 0.7 seconds of quiet to know the person finished, 0.2 to 0.3 seconds of speech-to-text, 1.0 to 1.8 seconds for Claude's first sentence, and 0.7 seconds for the voice to make the first second of audio. Every turn logs its own breakdown.
 
@@ -320,10 +380,10 @@ RMO_SEARCH_TOOL=web_search_20250305
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `camera.py` takes one picture when RMO is asked to look; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
 - `memory/notes.md`: what RMO remembers (see "Memory"). Gitignored; it appears when the first note is saved.
 - `memory/timers.json`: the timers and reminders that are waiting (see "Timers and reminders"). Gitignored too.
-- `tests/`: checks that need no robot, for the moves (see "Moving"), for the name gate and nap phrases, for the memory, for the timers and reminders, and for the voice check's scoring.
+- `tests/`: checks that need no robot, for the moves (see "Moving"), for the name gate and nap phrases, for the memory, for the timers and reminders, for seeing, and for the voice check's scoring.
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `voice_check.py`: reads real voices at the robot's mic and reports how well RMO's name and phrases are caught (see "Checking real voices").
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).

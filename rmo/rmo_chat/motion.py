@@ -6,6 +6,8 @@ What it does, from the bottom layer up:
   state     listening: slow breathing, an antenna flick now and then
             thinking:  head tilted, one antenna fidgeting
             speaking:  small nods and antenna sways
+            looking:   level and steady, a little down toward hands and the
+                       table, while the camera takes a picture
             still:     nothing is sent, so something else can move the robot
   a move    one of the recordings in moves.py, played when a reply asks for it
             (`play`). It takes over from the state until it ends.
@@ -45,7 +47,7 @@ from .moves import Moves
 
 log = logging.getLogger("rmo.motion")
 
-LISTENING, THINKING, SPEAKING, STILL = "listening", "thinking", "speaking", "still"
+LISTENING, THINKING, SPEAKING, LOOKING, STILL = "listening", "thinking", "speaking", "looking", "still"
 
 RATE_HZ = 50
 EASE = 0.15  # the share of the remaining distance covered each tick: settles in about 0.3 s
@@ -78,6 +80,11 @@ LIP_PITCH = 28.0  # degrees of nod allowed at rest height
 LIP_PER_MM_DOWN = 0.72
 LIP_PER_MM_FORWARD = 1.2
 
+# Looking, for a picture: the head settles here first. People hold things up
+# below RMO's eye line, and what lies on the table is lower still.
+LOOK_DOWN = 8.0  # degrees of nod
+LOOK_SETTLE_S = 0.35  # from listening or thinking the head is within half a degree by then
+
 TAU = 2 * math.pi
 
 
@@ -104,7 +111,12 @@ def _speaking(t: float, _flick: float):
     return head, np.array([a, -a]), 0.0
 
 
-POSES = {LISTENING: _listening, THINKING: _thinking, SPEAKING: _speaking}
+def _looking(_t: float, _flick: float):
+    """Nothing sways: the picture is taken in this pose."""
+    return create_head_pose(pitch=LOOK_DOWN), np.array([0.3, -0.3]), 0.0
+
+
+POSES = {LISTENING: _listening, THINKING: _thinking, SPEAKING: _speaking, LOOKING: _looking}
 
 
 def _turned(head: np.ndarray, angle: float) -> np.ndarray:
@@ -198,6 +210,13 @@ class Motion:
         log.info("move [%s]: %s, %.1fs", tag, label, move.duration)
         with self._lock:
             self._queued = (move, time.monotonic() if at is None else at)
+
+    def hold_to_look(self) -> None:
+        """Stop any move and settle in the looking pose, steady enough for a
+        picture when this returns. The caller sets the next state after it."""
+        self.cancel()
+        self.set(LOOKING)
+        time.sleep(LOOK_SETTLE_S)
 
     def perk(self) -> None:
         """Flick an antenna now: RMO heard its name."""

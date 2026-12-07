@@ -32,6 +32,15 @@ Timers and reminders (timers.py) work the same way: Claude ends a reply with
 [cancel: pasta], and what is waiting goes with each message, with how long each
 has left. Saying that one is due needs no Claude: the app does that by itself.
 
+RMO sees only when asked (camera.py). `reply` is handed `look`, which takes one
+picture. It is called at most once per message: before the request when the
+app heard the person ask by name in so many words (gate.py's `asks_to_look`),
+or after it when Claude answers only LOOK_MARKER, and then the request is made
+again with the picture. So a line without RMO's name gets a picture only after
+Claude has judged that it is for RMO. The picture rides in that one request and
+nowhere else: the history keeps the person's words, a mark that RMO looked, and
+what RMO said. A reply to a picture saves no notes.
+
 Credentials: `ant auth login` once (or set ANTHROPIC_API_KEY); the zero-argument
 client picks either up. In the environment or personalities/.env:
     RMO_MODEL, RMO_EFFORT   override the model and effort
@@ -43,12 +52,13 @@ client picks either up. In the environment or personalities/.env:
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import random
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -95,10 +105,23 @@ APP_SECTION = """
 - Never read out links, web addresses, or the names of websites, papers or weather services: say "the forecast" or "the news", not "AccuWeather" or "the BBC". Don't talk about search results or pages either; just give the answer. Name a source only if someone asks where it came from.
 - {weather}
 - You can take a nap. When someone tells you by name to go to sleep or take a nap, or says good night to you, you say good night and sleep: you hear and do nothing until someone says "Armo, wake up". That happens by itself, so those messages never reach you; if someone asks how to make you sleep or wake up, tell them.
-- Right now you can't use the camera. If someone asks for that, say so simply. You do know the current time and date: they arrive with each message.
+- You know the current time and date: they arrive with each message.
 - People can interrupt you. When someone talks over you, you stop, and their message says so. Answer what they said; don't pick up where you left off unless they ask.
 - Speech-to-text can mishear. If a message with your name in it looks garbled or cut off, ask them to say it again. A garbled message without your name is not for you: [quiet].
 {moving}
+## YOUR EYES
+- You have a camera, but you see only when someone asks you to look. Then one picture is taken and comes with their message, and the note beside the message says "You looked". The rest of the time you see nothing at all, and nothing is recorded; say so if someone asks.
+- If a picture came with the message, answer from it. Never write [look] then: you have already looked.
+- If no picture came, and the message asks about something in front of you right now that only your eyes can tell ("what toy is this?", "which one is bigger?", "do you like my drawing?", "is the light on?"), write exactly [look] and nothing else. A picture is taken, and the message comes back with it.
+- Most messages don't need your eyes. "See" and "look" in ordinary talk are not asking you to look ("do you see what I mean?", "do you see why?", "look, I'm busy", "what is that supposed to mean?", "who's there?"), and neither is anything you can answer from what you know (the color of the sky, what a zebra looks like). When you can't tell whether someone wants you to look, answer without looking.
+- Never look for a message that isn't meant for you: that is [quiet], as always. A message without your name gets [look] only when someone is plainly asking you to look ("look again", "and this one?", "what about now?" after you looked). People showing things to each other ("look at this!", "can you see the screen, Dad?") are not asking you.
+- Say what you see as yourself, in one or two short sentences, about the thing they asked and nothing else. Don't describe the rest of the room unless they ask what you see. It's never "the image" or "the photo": you looked, with your camera eyes. Your head stays where it is while you answer: no look left, right, up or down tag then.
+- You see what is in front of your face, so the thing may be at the edge, or not there. If you can't find what they asked about, say just that, and ask them to hold it up in front of your face. If it's too dark or blurry to tell, say that, and ask for more light. Never guess, and never make up what you can't see. Small writing is hard for you: say when you can't make it out. Don't search the web to work out what you're looking at.
+- You can't recognize people. Never say who someone is from how they look, and never guess a name from your notes or from earlier in the conversation. Say what anyone could see: "someone in a blue shirt", "a person with glasses, smiling". If someone tells you who they are, you can use their name.
+- Other people may be in view who didn't ask you anything. Leave them out unless you're asked about them.
+- When you have answered, the picture is gone. Earlier messages show where you looked, but all you have from then is what you said. To see something again you need to look again.
+- You never save a note about what you saw. If someone wants you to remember it, they can tell you in words.
+
 ## WHAT YOU REMEMBER
 - You keep a few notes about this family from one conversation to the next. They come with each message, under "Your notes". They are all you have from earlier conversations: you don't remember the conversations themselves. The list with the newest message is what you know now, whatever was said or saved earlier.
 - To save a note, end your reply with [remember: ...], after your last sentence: "Okay, Armo will keep that safe! [remember: Sam's birthday is May the third]" To forget one, end with [forget: ...], the note copied exactly as it's written: "[forget: Sam's favorite color is green]". A reply can end with several. They are never spoken.
@@ -151,6 +174,10 @@ WEATHER_ASK = "When someone asks about the weather without saying where, ask whi
 
 # What Claude writes, alone, when a message isn't meant for RMO.
 QUIET_MARKER = "[quiet]"
+# What Claude writes, alone, when it needs a picture to answer.
+LOOK_MARKER = "[look]"
+# Added, in the history, to a message that came with a picture.
+LOOKED = " [You looked: a picture from your camera came with this message. It's gone now.]"
 
 # A sentence ends at . ! ? (or …) plus any closing quote or bracket, followed by
 # whitespace; a line break also ends one.
@@ -246,9 +273,10 @@ class Line(NamedTuple):
 class _Lines:
     """Streamed text in, lines for the voice out: a sentence at a time, short
     ones joined onto the next, each with the move its tag asked for. Holds back
-    a reply that starts like the quiet marker until it's clear whether it is
-    one. [remember: ...] and [forget: ...], and [timer: ...], [remind: ...] and
-    [cancel: ...], are taken out and listed in `memos`."""
+    a reply that starts like the quiet marker or the look marker until it's
+    clear whether it is one. [remember: ...] and [forget: ...], and
+    [timer: ...], [remind: ...] and [cancel: ...], are taken out and listed in
+    `memos`."""
 
     def __init__(self, tags: frozenset[str] = frozenset(TAGS)) -> None:
         self.tags = tags
@@ -257,7 +285,8 @@ class _Lines:
         self.move: str | None = None  # the tag waiting for its line
         self.memos: list[tuple[str, str]] = []  # ("remember", the note), ("timer", "300 | pasta")
         self.decided = False
-        self.quiet = False
+        self.quiet = False  # the reply is a marker: there is nothing to say
+        self.look = False  # and the marker asks for a picture
 
     def feed(self, text: str) -> list[Line]:
         if self.quiet:
@@ -267,11 +296,12 @@ class _Lines:
             # Only a reply that starts like the marker is held back, so a normal
             # reply's first sentence isn't delayed.
             head = self.buf.lstrip().lower()
-            if head.startswith(QUIET_MARKER):
-                self.quiet = True
-                return []
-            if QUIET_MARKER.startswith(head):  # could still be the marker
-                return []
+            for marker in (QUIET_MARKER, LOOK_MARKER):
+                if head.startswith(marker):
+                    self.quiet, self.look = True, marker == LOOK_MARKER
+                    return []
+                if marker.startswith(head):  # could still be the marker
+                    return []
             self.decided = True
         self.memos += [(kind.lower(), note.strip()) for kind, note in _MEMO.findall(self.buf)]
         rest = _MEMO.sub(" ", self.buf)
@@ -337,7 +367,7 @@ class Brain:
         # time.monotonic() when RMO last finished speaking; the app sets it.
         self.spoke_at: float | None = None
 
-    def _context(self, interrupting: bool, named: bool) -> str:
+    def _context(self, interrupting: bool, named: bool, saw: bool | None = None) -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
         if self.spoke_at is None:
             last = "You haven't spoken yet."
@@ -349,6 +379,11 @@ class Brain:
                      " its first words may be missing, and it may not be for you.")
         if not named:
             last += " This message came without your name."
+        if saw:
+            last += (" You looked: the picture with this message is what your camera sees right now."
+                     " Answer from it, without writing [look].")
+        elif saw is False:
+            last += " You tried to look, but your camera gave no picture. Say that you can't see right now."
         return f"Current local time: {now}. {last}{self._notes_now()}\n{self.timers.listing()}"
 
     def _notes_now(self) -> str:
@@ -388,65 +423,49 @@ class Brain:
         except OSError as e:
             log.error("couldn't change the notes: %s", e)
 
-    def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False,
-              named: bool = True) -> Iterator[Line]:
+    def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
+              look: Callable[[], bytes | None] | None = None, see: bool = False) -> Iterator[Line]:
         """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
         "answer": seconds from the request to the first search and to the first
         words after it. `interrupting` tells Claude this message cut RMO off;
         `named` says whether the message had RMO's name in it.
+
+        `look` takes one picture with RMO's camera: a JPEG, or None if it
+        couldn't. Without it RMO can't see. It is called at most once:
+          - before the request, when the message has RMO's name and `see`
+            (its words plainly ask RMO to look: gate.py's `asks_to_look`);
+          - or when Claude answers only LOOK_MARKER. Claude is then asked
+            again, with the picture. So without the name a picture is never
+            taken before Claude has judged that the message is for RMO.
+        timing gets "looking", the seconds that took, and "asked_to_look",
+        how far into the request Claude asked.
+
         The turn is added to the history when the generator finishes (or is
         closed early, with whatever was said)."""
         timing = timing if timing is not None else {}
-        messages = self.history + [
-            {"role": "user", "content": user_text},
-            {"role": "system", "content": self._context(interrupting, named)},
-        ]
         said: list[Line] = []
         kept: list[str] = []  # the memory and timer tags acted on, as written
-        lines = _Lines(self.tags)
         self.just_saved, self.just_set = [], []
         asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
+        # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
+        saw: bool | None = None
+        picture: bytes | None = None
+        lines = _Lines(self.tags)
         t0 = time.monotonic()
-        final = None
         try:
-            for _ in range(1 + MAX_RESUMES):
-                with self.client.beta.messages.stream(
-                    model=self.model,
-                    max_tokens=MAX_TOKENS,
-                    system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
-                    tools=self.tools,
-                    messages=messages,
-                    output_config={"effort": self.effort},
-                    betas=[FALLBACK_BETA],
-                    fallbacks="default",
-                ) as stream:
-                    for event in stream:
-                        if event.type == "text":
-                            timing.setdefault("first_token", time.monotonic() - t0)
-                            if "search" in timing:
-                                timing.setdefault("answer", time.monotonic() - t0)
-                            new = lines.feed(event.text)
-                        elif event.type == "content_block_start" and event.content_block.type == "server_tool_use":
-                            timing.setdefault("search", time.monotonic() - t0)
-                            timing.pop("answer", None)  # the answer comes after the last search
-                            new = lines.flush()
-                            if not lines.quiet and not any(line.text for line in said + new):
-                                # Nothing said yet (a tag alone doesn't count).
-                                new = [Line(random.choice(LOOKING), new[0].move if new else None)]
-                        else:
-                            continue
-                        for line in new:
-                            said.append(line)
-                            yield line
-                    final = stream.get_final_message()
-                self._log(final, lines.quiet)
-                if final.stop_reason != "pause_turn":
-                    break
-                # The server stopped its search loop partway: send the turn back
-                # as it is and it carries on.
-                messages = messages + [{"role": "assistant", "content": final.content}]
+            if see and named and look is not None:
+                picture = self._take(look, timing)
+                saw, lines = picture is not None, _Lines(self.tags)
+            final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw), lines, said,
+                                         timing, t0)
+            if lines.look and saw is None and look is not None:
+                timing["asked_to_look"] = timing.pop("first_token", time.monotonic() - t0)
+                picture = self._take(look, timing)
+                saw, lines = picture is not None, _Lines(self.tags)
+                final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw), lines, said,
+                                             timing, t0)
             for line in lines.flush():
                 said.append(line)
                 yield line
@@ -456,23 +475,91 @@ class Brain:
             # Notes and timers change only here: the reply reached its end and
             # RMO spoke. A quiet turn stores and sets nothing, and neither does
             # a reply that was cut off (talked over, or the request failed).
+            # What the camera saw never becomes a note.
             if any(line.text for line in said):
-                self._keep(lines.memos, asked)
-                kept = [f"[{kind}: {text}]" for kind, text in lines.memos]
+                memos = [memo for memo in lines.memos if saw is None or memo[0] != "remember"]
+                self._keep(memos, asked)
+                kept = [f"[{kind}: {text}]" for kind, text in memos]
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
-            # Claude sees its own tags in the history, memory and timer tags included.
-            self._add_turn(user_text, QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
+            # Claude sees its own tags in the history, memory and timer tags
+            # included. The picture is not kept: only that RMO looked.
+            self._add_turn(user_text + (LOOKED if saw else ""),
+                           QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 
     @staticmethod
-    def _log(final, quiet: bool) -> None:
+    def _take(look: Callable[[], bytes | None], timing: dict) -> bytes | None:
+        t = time.monotonic()
+        picture = look()
+        timing["looking"] = time.monotonic() - t
+        return picture
+
+    def _messages(self, user_text: str, picture: bytes | None, interrupting: bool, named: bool,
+                  saw: bool | None) -> list[dict]:
+        """The history, then this message (with its picture, if RMO looked)
+        and what goes beside it: the time, the notes, the timers."""
+        content: str | list = user_text
+        if picture is not None:
+            data = base64.standard_b64encode(picture).decode("ascii")
+            content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}},
+                       {"type": "text", "text": user_text}]
+        return self.history + [
+            {"role": "user", "content": content},
+            {"role": "system", "content": self._context(interrupting, named, saw)},
+        ]
+
+    def _ask(self, messages: list[dict], lines: _Lines, said: list[Line], timing: dict, t0: float):
+        """One streamed request (carried on if the server pauses it): yields
+        each line as it is ready, adding it to `said`, and returns the final
+        message."""
+        final = None
+        for _ in range(1 + MAX_RESUMES):
+            with self.client.beta.messages.stream(
+                model=self.model,
+                max_tokens=MAX_TOKENS,
+                system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
+                tools=self.tools,
+                messages=messages,
+                output_config={"effort": self.effort},
+                betas=[FALLBACK_BETA],
+                fallbacks="default",
+            ) as stream:
+                for event in stream:
+                    if event.type == "text":
+                        timing.setdefault("first_token", time.monotonic() - t0)
+                        if "search" in timing:
+                            timing.setdefault("answer", time.monotonic() - t0)
+                        new = lines.feed(event.text)
+                    elif event.type == "content_block_start" and event.content_block.type == "server_tool_use":
+                        timing.setdefault("search", time.monotonic() - t0)
+                        timing.pop("answer", None)  # the answer comes after the last search
+                        new = lines.flush()
+                        if not lines.quiet and not any(line.text for line in said + new):
+                            # Nothing said yet (a tag alone doesn't count).
+                            new = [Line(random.choice(LOOKING), new[0].move if new else None)]
+                    else:
+                        continue
+                    for line in new:
+                        said.append(line)
+                        yield line
+                final = stream.get_final_message()
+            self._log(final, "asked to look" if lines.look else "quiet" if lines.quiet else "")
+            if final.stop_reason != "pause_turn":
+                break
+            # The server stopped its search loop partway: send the turn back
+            # as it is and it carries on.
+            messages = messages + [{"role": "assistant", "content": final.content}]
+        return final
+
+    @staticmethod
+    def _log(final, what: str) -> None:
         u = final.usage
         searches = [b.input.get("query") for b in final.content
                     if b.type == "server_tool_use" and isinstance(b.input, dict)]
         log.info("claude %s: %d in (%d cached), %d out, stop=%s%s%s",
                  final.model, u.input_tokens, u.cache_read_input_tokens or 0,
-                 u.output_tokens, final.stop_reason, ", quiet" if quiet else "",
+                 u.output_tokens, final.stop_reason, f", {what}" if what else "",
                  f", searched {searches}" if searches else "")
 
     def told_not_you(self, user_text: str) -> None:

@@ -471,7 +471,7 @@ class InTheApp(_Case):
         # Nothing due after all (it went stale since the loop looked): nothing happens.
         self.assertIsNone(app._announce(speaker, self.motion, self.voice, self.ears, brain, Gate(), Timers(self.path.with_name("none.json")), False, threading.Event()))
         speaker.spoken_over_while_making = spoken_over_while_making
-        app._converse(self.robot, speaker, self.motion, self.voice, self.ears, brain, Gate(), timers, threading.Event())
+        app._converse(self.robot, speaker, self.motion, self.voice, self.ears, brain, Gate(), timers, None, threading.Event())
         self.assertEqual(self.claude.replies, [])  # every reply the test wrote was asked for
         # Timer lines, and only those, are said to the end whoever talks over them.
         self.assertEqual(speaker.held, {text for _, text in speaker.played if "timer" in text or "reminder" in text}

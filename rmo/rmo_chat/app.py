@@ -17,6 +17,10 @@
             (timers.py). When it comes due RMO says so by itself, in the next
             moment nobody is speaking, napping or not, and once more half a
             minute later unless someone answers
+    eyes    "Armo, what am I holding?": RMO holds its head still, takes one
+            picture (camera.py) and sends it to Claude with the line. Only
+            for a line that passed the gate and asked to look, so never during
+            a nap, for a dropped line, or by itself
 
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
@@ -49,7 +53,8 @@ from reachy_mini.utils.interpolation import distance_between_poses
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 
 from .brain import Brain
-from .gate import Gate, has_name, nap_command, not_you, only_name
+from .camera import Camera
+from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name
 from .listen import Listener
 from .memory import Notes
 from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion
@@ -93,6 +98,7 @@ class RMOChat(ReachyMiniApp):
         notes = Notes()
         timers = Timers()
         brain = Brain(notes, timers, tags=moves.tags)
+        eyes = Camera(reachy_mini.media)  # closed until someone asks RMO to look
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(notes.load()),
                  len(timers.items))
@@ -104,14 +110,16 @@ class RMOChat(ReachyMiniApp):
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
         try:
-            self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, stop_event)
+            self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event)
         finally:
             motion.stop()
             mic.close()
 
-    def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, stop_event) -> None:
+    def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
-        tests/test_timers.py can drive it with stand-ins and no robot.)"""
+        the tests can drive it with stand-ins and no robot.) The only use of
+        `eyes` is in `_respond`, for a line that got this far: awake, past
+        the gate, and on its way to Claude."""
         napping = False
         self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
         brain.spoke_at = time.monotonic()
@@ -175,7 +183,7 @@ class RMOChat(ReachyMiniApp):
                 continue
             log.info("heard (%s): %s", why, text)
             motion.set(THINKING)
-            if self._respond(mic, motion, voice, brain, text, turn, heard_at, stt_s, named=why == "name"):
+            if self._respond(mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named=why == "name"):
                 gate.spoke(time.monotonic())
                 self._settled(timers)  # RMO answered someone: they are there, and heard
             else:
@@ -223,9 +231,19 @@ class RMOChat(ReachyMiniApp):
         for item in timers.answered():
             log.info("%s: someone answered, so it isn't said again", item.name)
 
-    def _respond(self, mic, motion, voice, brain, text, turn, heard_at, stt_s, named: bool = True) -> bool:
-        """Answer a line. False if RMO said nothing (it wasn't for RMO)."""
+    def _respond(self, mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named: bool = True) -> bool:
+        """Answer a line. False if RMO said nothing (it wasn't for RMO).
+        RMO looks when the line asks it to, by the rules in `Brain.reply`."""
         mic.resume()
+
+        def look() -> bytes | None:
+            """Hold still, take one picture, and go back to thinking."""
+            motion.hold_to_look()
+            try:
+                return eyes.picture()
+            finally:
+                motion.set(THINKING)
+
         speech_end = turn.speech_end
         timing: dict = {}
         chosen: set[str] = set()  # the accent's R-word picks, kept across the reply
@@ -233,7 +251,8 @@ class RMOChat(ReachyMiniApp):
         played: list[tuple[str, float, float]] = []  # each line, and when it starts and ends
         answer_logged = False
         claude_start = time.monotonic()
-        reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named)
+        reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named,
+                            look=look if eyes is not None else None, see=asks_to_look(text))
         try:
             for line in reply:
                 if mic.stopped:
@@ -265,6 +284,9 @@ class RMOChat(ReachyMiniApp):
                     lead = (f"first token {timing['first_token']:.2f}" if "first_token" in timing
                             else f"search started {timing['search']:.2f}" if "search" in timing
                             else "no text")
+                    if "looking" in timing:  # Claude's time here includes the look
+                        lead = (f"asked to look at {timing['asked_to_look']:.2f}, " if "asked_to_look" in timing
+                                else "") + f"looking {timing['looking']:.2f}, {lead}"
                     log.info("time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
                              " + Claude %.2f (%s) + voice %.2f",
                              span[0] - speech_end, heard_at - speech_end, stt_s,
