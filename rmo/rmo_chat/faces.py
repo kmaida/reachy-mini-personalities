@@ -11,9 +11,9 @@ from a picture; it is told, in words, who the camera sees (brain.py).
   knowing   a face is someone RMO knows when its signature is close enough to
             one that person gave, and clearly closer than to anyone else's
 
-What is kept: memory/faces.json (gitignored), a few signatures per person under
-the name they gave. No picture is kept, but a signature is still a measurement
-of a face: treat the file as private. A face nobody asked RMO to learn is never
+What is kept: a few signatures per person, in the "faces" part of that person's
+record in memory/people.json (see people.py; gitignored). No picture is kept,
+but a signature is still a measurement of a face: treat the file as private. A face nobody asked RMO to learn is never
 stored: it is only ever "someone you don't know". At most MAX_PEOPLE people,
 MAX_EACH signatures each (the oldest go first, so learning a face again in
 other light replaces them).
@@ -21,10 +21,7 @@ other light replaces them).
 
 from __future__ import annotations
 
-import json
 import logging
-import os
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,10 +29,11 @@ from pathlib import Path
 import numpy as np
 
 from .camera import lift_table
+from .people import PATH, People
+from .people import key as _key
 
 log = logging.getLogger("rmo.faces")
 
-PATH = Path(__file__).resolve().parent.parent / "memory" / "faces.json"
 MAX_PEOPLE = 12
 MAX_EACH = 8
 EVERYONE = ("everyone", "everybody", "all", "everything")  # [forget face: everyone]
@@ -78,10 +76,6 @@ class Seen:
     @property
     def where(self) -> str:
         return "on your left" if self.x < 0.36 else "on your right" if self.x > 0.64 else "in front of you"
-
-
-def _key(name: str) -> str:
-    return " ".join(re.sub(r"[\W_]+", " ", name.casefold()).split())
 
 
 def everyone(name: str) -> bool:
@@ -166,10 +160,11 @@ class Faces:
                  max_each: int = MAX_EACH):
         """`reader` turns a frame into (signature, x, width) for each face in
         it; the real one is `Reader`."""
-        self.path = Path(path)
+        self.file = People("faces", path)
         self.reader = reader or Reader()
         self.max_people, self.max_each = max_people, max_each
-        self.people: dict[str, list[np.ndarray]] = self._load()
+        self.people: dict[str, list[np.ndarray]] = {
+            name: [np.array(s, dtype=np.float64) for s in each] for name, each in self.file.load().items()}
 
     # -- who is there ----------------------------------------------------------
 
@@ -243,27 +238,8 @@ class Faces:
             self.people[mine] = before
         self._save()
 
-    # -- the file --------------------------------------------------------------
-
-    def _load(self) -> dict[str, list[np.ndarray]]:
-        try:
-            data = json.loads(self.path.read_text())
-            return {str(name): [np.array(s, dtype=np.float64) for s in each] for name, each in data.items() if each}
-        except FileNotFoundError:
-            return {}
-        except (OSError, ValueError, TypeError, AttributeError) as e:
-            log.error("couldn't read the faces file, starting with none: %s", e)
-            return {}
-
     def _save(self) -> None:
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({name: [[round(float(v), 5) for v in s] for s in each]
-                                       for name, each in self.people.items()}) + "\n")
-            os.replace(tmp, self.path)  # the file is never half-written
-        except OSError as e:  # still known until RMO stops; lost by a restart
-            log.error("couldn't save the faces: %s", e)
+        self.file.save({name: [[round(float(v), 5) for v in s] for s in each] for name, each in self.people.items()})
 
 
 def in_words(seen: list[Seen] | None, known: list[str]) -> str:

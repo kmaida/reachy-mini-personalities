@@ -43,6 +43,7 @@ from rmo_chat.brain import FACE_LINES, Brain  # noqa: E402
 from rmo_chat.faces import MATCH, Faces, Seen, _fit, _TEMPLATE, crop, in_words  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
+from rmo_chat.people import People  # noqa: E402
 from rmo_chat.timers import Timers  # noqa: E402
 
 
@@ -75,7 +76,7 @@ class _Case(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        self.path = Path(self.dir.name) / "memory" / "faces.json"
+        self.path = Path(self.dir.name) / "memory" / "people.json"
         self.faces = self.start()
 
     def start(self, **kw) -> Faces:
@@ -106,9 +107,9 @@ class Knowing(_Case):
         self.assertEqual(self.path.read_text(), before)
         # The file: a name, and numbers. Nothing else.
         kept = json.loads(before)
-        self.assertEqual(list(kept), ["Kim"])
-        self.assertTrue(all(len(s) == 128 and all(isinstance(v, float) for v in s) for s in kept["Kim"]))
-        self.assertEqual(sorted(p.name for p in self.path.parent.iterdir()), ["faces.json"])
+        self.assertEqual({name: list(record) for name, record in kept.items()}, {"Kim": ["faces"]})
+        self.assertTrue(all(len(s) == 128 and all(isinstance(v, float) for v in s) for s in kept["Kim"]["faces"]))
+        self.assertEqual(sorted(p.name for p in self.path.parent.iterdir()), ["people.json"])
 
     def test_two_faces_are_never_given_one_name(self):
         self.faces.learn("Kim", sitting("kim"))
@@ -194,8 +195,28 @@ class Learning(_Case):
         again = self.start()
         self.assertEqual([s.name for s in again.see(frame("kim", "leo", sitting=3))], ["Kim", None])
         self.path.write_text("{ not json")
-        with self.assertLogs("rmo.faces", "ERROR"):
+        with self.assertLogs("rmo.people", "ERROR"):
             self.assertEqual(self.start().names(), [])
+
+    def test_a_person_is_one_record_and_faces_touch_only_their_own_part(self):
+        # Someone else keeps voices in the same file (as voice recognition will).
+        voices = People("voices", self.path)
+        voices.save({"Kim": [[0.1, 0.2]], "Ana": [[0.3]]})
+        self.faces.learn("kim", sitting("kim"))  # spelled another way: the same record
+        self.faces.learn("Leo", sitting("leo"))
+        file = json.loads(self.path.read_text())
+        self.assertEqual({name: sorted(record) for name, record in file.items()},
+                         {"Kim": ["faces", "voices"], "Ana": ["voices"], "Leo": ["faces"]})
+        self.assertEqual(self.start().names(), ["Kim", "Leo"])
+        # Forgetting faces leaves voices alone, and someone with nothing left is gone from the file.
+        self.faces.forget("everyone")
+        self.assertEqual(json.loads(self.path.read_text()), {"Kim": {"voices": [[0.1, 0.2]]}, "Ana": {"voices": [[0.3]]}})
+        # And the other way round: a voice keeper saving doesn't lose a face learned meanwhile.
+        self.faces.learn("Ana", sitting("ana"))
+        voices.save({"Kim": [[0.1, 0.2]]})
+        self.assertEqual({name: sorted(record) for name, record in json.loads(self.path.read_text()).items()},
+                         {"Kim": ["voices"], "Ana": ["faces"]})
+        self.assertEqual(voices.load(), {"Kim": [[0.1, 0.2]]})
 
 
 class Words(unittest.TestCase):
