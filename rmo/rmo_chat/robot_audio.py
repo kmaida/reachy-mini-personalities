@@ -101,6 +101,11 @@ class RobotAudio:
     def speaking(self) -> bool:
         return time.monotonic() < self._until
 
+    def quiet_in(self) -> float:
+        """Seconds until the speaker has played all that is queued; zero or
+        less once it has."""
+        return self._until - time.monotonic()
+
     @property
     def echoing(self) -> bool:
         """RMO's voice is playing or still in the air."""

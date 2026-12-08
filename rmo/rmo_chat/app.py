@@ -6,8 +6,9 @@
             line said twice while RMO was working on its answer: one answer
     think   Claude, with RMO's personality, streamed a sentence at a time
     speak   each sentence in RMO's voice (rmo_tts.py), queued on the robot's
-            speaker while the next one is made; the first sentence plays while
-            it is still being made
+            speaker while the next one is made. A sentence the speaker has
+            run out waiting for (the first of a reply, a long one after a
+            short one) plays while it is still being made, unless it is short
     move    the body follows along by itself (motion.py); a sentence that
             starts with a tag such as [laugh] also gets that move (moves.py),
             started as the sentence starts playing
@@ -318,16 +319,20 @@ class RMOChat(ReachyMiniApp):
                 if not sentence:  # a move with no words to go with it
                     motion.play(line.move)
                     continue
-                # The first sentence plays while it's being made: it's what
-                # everyone is waiting for. So does the first one after a search
-                # (the announcement finished during the search). The rest are
-                # made whole while the previous one plays.
+                # The voice is told how long the speaker still has to play, and
+                # makes the sentence to fit: whole and judged while the one
+                # before it plays; sooner when everyone is waiting (the first
+                # sentence, the first after a search, a long one after a short
+                # one). See `RMOVoice.say`.
                 first = not played
                 answer = "answer" in timing and not answer_logged
                 if not first:
                     mic.play(gap, SAMPLE_RATE)
-                span = self._speak(mic, motion, voice, line, chosen, stream=first or answer)
+                span = self._speak(mic, motion, voice, line, chosen)
                 if span is not None:
+                    if played and span[0] - played[-1][2] > SENTENCE_GAP_S + 0.05:
+                        log.info("%.2fs of silence before the next sentence, beyond the pause",
+                                 span[0] - played[-1][2] - SENTENCE_GAP_S)
                     played.append((sentence, *span))
                 if mic.stopped:
                     break
@@ -386,13 +391,12 @@ class RMOChat(ReachyMiniApp):
         return played[0][1] if played else mic.stopped_at
 
     @staticmethod
-    def _speak(mic, motion, voice, line, chosen, stream: bool) -> tuple[float, float] | None:
+    def _speak(mic, motion, voice, line, chosen) -> tuple[float, float] | None:
         """Voice a line and queue it on the speaker; its move, if it has one,
         starts when its first sound does. Returns when it starts and ends, or
         None if none of it was queued (RMO had been interrupted)."""
-        chunks = voice.stream(line.text, chosen) if stream else [voice.sentence(line.text, chosen)]
         start = end = None
-        for chunk in chunks:
+        for chunk in voice.say(line.text, chosen, mic.quiet_in):
             if chunk.size == 0:
                 continue
             span = mic.play(chunk, SAMPLE_RATE)

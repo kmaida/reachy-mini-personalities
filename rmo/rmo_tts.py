@@ -13,26 +13,26 @@ Two things `sohee_voice.py` doesn't do:
   - A sentence that runs far longer than its text should is remade. Qwen3-TTS
     occasionally runs away and babbles ("the year the year the year..."),
     which the pitch guard can't see.
-  - `stream()` plays a sentence while it is being made, for the first sentence
-    of a reply, where every second is a wait. The pitch guard judges the first
-    second, and a remake is decided before anything plays. The silence the
-    model puts at the start of such a sentence isn't played (see LEAD_IN_S). The
-    robot effect is applied chunk by chunk (effects.Robotizer, within 0.3 dB
-    of robotize).
+  - `say()` makes a sentence of a reply for a speaker that may be waiting for
+    it. With time in hand the sentence is made whole and judged whole, as
+    `sentence()` does. With none, a short sentence is still made whole first,
+    and a longer one plays while it is being made (see SHORT_CHARS).
 
 Usage:
     voice = RMOVoice()
     voice.warm_up()
     chosen = set()                      # R words picked so far in this reply
     audio = voice.sentence("Hello, friends!", chosen)   # float32, 24 kHz
-    for chunk in voice.stream("Armo knows this one!", chosen): ...
+    for chunk in voice.say("Armo knows this one!", chosen, quiet_in): ...
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import os
 import re
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -60,19 +60,38 @@ PITCH_RANGE = (190, 320)
 PITCH_TARGET = 250
 MAX_TRIES = 4
 
-# Streaming (first sentence of a reply): playback starts once the first second
-# is made, and the pitch guard judges that first second. Small chunks get there
-# sooner: 0.64 s with 0.32 s chunks, 0.9-3.0 s with 1 s chunks (measured).
-PITCH_WINDOW_S = 1.0
+# A sentence of a reply (`say`) is made in chunks of STREAM_INTERVAL_S: the
+# first comes 0.21 s after the call and the rest every 0.125 s (0.24 s at
+# worst in 240 tries), so audio is made about 2.3 times faster than it plays.
+#
+# Made whole, a sentence can be judged whole, and that is what happens whenever
+# the speaker still has enough queued to cover the wait. When it doesn't (the
+# first sentence of a reply, or a long sentence after a short one), waiting for
+# the whole sentence is silence. Then its length decides:
+#
+#   - SHORT_CHARS or fewer, as spoken: made whole anyway (1.0 to 2.5 s of
+#     audio, so 0.5 to 1.1 s) and judged. Every off-pitch sentence measured
+#     was this short: 11 of 72 tries, against 0 of 168 longer ones (60
+#     sentences from the log, four tries each, 2026-12-07).
+#   - longer: played while it is being made, with no pitch check. A long
+#     sentence often opens high and settles, so its first second says little
+#     about the whole: the old check of that second turned away 24 of those
+#     168 good tries, each one a 0.6 s wait, and caught nothing.
+#
+# START_AHEAD_S: a longer sentence starts playing when the speaker will run
+# out within this long, about two chunks' making.
+SHORT_CHARS = 25
 STREAM_INTERVAL_S = 0.32
+START_AHEAD_S = 0.25
 
 # Qwen3-TTS starts a sentence with silence: a median 0.34 s over 160 first
-# sentences (2026-12-07), about 60 dB under the sentence's loudest part. Before
-# a sentence that plays while it is being made (the first of a reply, and the
-# first after a search) that is a wait nobody needs, so `stream` plays from
-# LEAD_IN_S before the first sound: the first 10 ms that comes within
-# SILENCE_DB of the loudest 10 ms made so far. Whole sentences (`sentence`,
-# `line`) keep their silence: between sentences it is part of RMO's pace.
+# sentences (2026-12-07), about 60 dB under the sentence's loudest part. When
+# the speaker has run out (the first sentence of a reply, the first after a
+# search, a sentence that came late) that is a wait nobody needs, so `say`
+# plays from LEAD_IN_S before the first sound: the first 10 ms that comes
+# within SILENCE_DB of the loudest 10 ms made so far. A sentence queued behind
+# one that is still playing keeps its silence, and so do fixed lines
+# (`sentence`, `line`): between sentences it is part of RMO's pace.
 #
 # SILENCE_DB was -40 on the first night, which cut a median 0.30 s. Three
 # outside reviewers each pointed out that a soft start to a word (an "h", an
@@ -82,10 +101,9 @@ STREAM_INTERVAL_S = 0.32
 # fresh sentences, against 0.25 s at -40. Nobody has yet judged by ear whether
 # -40 clips anything.
 #
-# MIN_QUEUED_S: the cut never leaves less than this queued when playback
-# starts. A sentence whose first sound comes late in the slice would otherwise
-# start with a few tenths of a second in hand, and if the next chunk were slow
-# RMO would fall silent mid-sentence, where someone speaking is no longer
+# MIN_QUEUED_S: a sentence played while it is being made starts once this
+# much of it is ready to play, after the cut. With less in hand, a slow chunk
+# would leave RMO silent mid-sentence, where someone speaking is no longer
 # taken as talking over it.
 LEAD_IN_S = 0.04
 SILENCE_DB = -50.0
@@ -147,59 +165,83 @@ class RMOVoice:
     def warm_up(self) -> None:
         """The first generation and the first pitch check are slow (compiling,
         loading numba); do them before anyone is waiting."""
-        median_pitch(self._generate("Hello there.", 4.0), SAMPLE_RATE)
+        median_pitch(np.concatenate(list(self._chunks("Hello there.", 4.0))), SAMPLE_RATE)
 
     def sentence(self, text: str, chosen: set[str] | None = None) -> np.ndarray:
-        """One sentence in RMO's voice. `chosen` carries the accent's R-word picks
-        across the sentences of one reply (see accent.py)."""
-        spoken = accentuate(text, self.accent, chosen)
-        return robotize(self._guarded(spoken), SAMPLE_RATE, self.robot_fx)
+        """One sentence in RMO's voice, made whole and judged whole. `chosen`
+        carries the accent's R-word picks across the sentences of one reply
+        (see accent.py)."""
+        parts = list(self.say(text, chosen, lambda: math.inf))
+        return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
 
-    def stream(self, text: str, chosen: set[str] | None = None) -> Iterator[np.ndarray]:
-        """One sentence in RMO's voice, in chunks as they're made. The first
-        second is judged by the pitch guard before anything is yielded; a bad
-        start is remade. The last try plays whatever it gets, where `sentence`
-        would keep the closest try. The silence before the sentence's first
-        sound is left out: the pitch guard reads it, and nobody hears it."""
+    def say(self, text: str, chosen: set[str] | None = None,
+            quiet_in: Callable[[], float] = lambda: 0.0) -> Iterator[np.ndarray]:
+        """One sentence of a reply in RMO's voice, as audio to queue on the
+        speaker. `quiet_in()` is how many seconds the speaker still has to
+        play: zero or less when it has run out and someone is waiting.
+
+        The sentence is made whole and judged (pitch, running away), and a
+        bad one is remade, keeping the closest of MAX_TRIES. But a sentence
+        longer than SHORT_CHARS starts playing, unjudged, as soon as the
+        speaker is about to run out and MIN_QUEUED_S of it is ready."""
         spoken = accentuate(text, self.accent, chosen)
         limit = max_duration(spoken)
-        for attempt in range(MAX_TRIES):
+        short = len(spoken) <= SHORT_CHARS
+        best: tuple[float, np.ndarray] | None = None
+        for _ in range(MAX_TRIES):
             t0 = time.monotonic()
-            gen = self.model.generate(
-                text=spoken, ref_audio=self.ref_audio, ref_text=self.ref_text,
-                lang_code=self.language, temperature=self.temperature,
-                max_tokens=int(limit * TOKENS_PER_S), stream=True, streaming_interval=STREAM_INTERVAL_S,
-            )
-            head = []
-            for r in gen:
-                if self.cancel():
-                    return
-                head.append(np.array(r.audio, dtype=np.float32))
-                if sum(h.size for h in head) >= PITCH_WINDOW_S * SAMPLE_RATE:
-                    break
-            first = np.concatenate(head) if head else np.zeros(0, dtype=np.float32)
-            seconds = first.size / SAMPLE_RATE
-            f0 = median_pitch(first, SAMPLE_RATE)
-            log.info("voice: first %.2fs of audio in %.2fs, pitch %.0f Hz: %s", seconds, time.monotonic() - t0, f0, spoken[:60])
-            last_try = attempt == MAX_TRIES - 1
-            if not (PITCH_RANGE[0] <= f0 <= PITCH_RANGE[1] or last_try):
-                gen.close()
-                log.info("remaking (%.0f Hz, outside %d-%d): %s", f0, *PITCH_RANGE, spoken[:60])
+            chunks = self._chunks(spoken, limit)
+            made: list[np.ndarray] = []
+            for chunk in chunks:
+                made.append(chunk)
+                left = quiet_in()
+                if short or left > START_AHEAD_S:
+                    continue
+                audio = np.concatenate(made)
+                seconds = audio.size / SAMPLE_RATE
+                skip = max(0.0, first_sound(audio, SAMPLE_RATE) - LEAD_IN_S) if left <= 0 else 0.0
+                if seconds - skip < MIN_QUEUED_S:
+                    continue
+                log.info("voice: first %.2fs of audio in %.2fs: %s", seconds, time.monotonic() - t0, spoken[:60])
+                if skip:
+                    log.info("voice: not playing %.2fs of silence at the start", skip)
+                fx = Robotizer(SAMPLE_RATE, self.robot_fx)
+                yield fx(audio[int(skip * SAMPLE_RATE):])
+                for chunk in chunks:
+                    made.append(chunk)
+                    yield fx(chunk)
+                audio = np.concatenate(made)
+                if audio.size / SAMPLE_RATE >= limit * 0.95:
+                    log.warning("sentence ran to the %.1fs limit while playing: %s", limit, spoken[:60])
+                elif not self.cancel():
+                    threading.Thread(target=self._note_pitch, args=(audio, spoken), daemon=True).start()
+                return
+            if self.cancel():
+                return
+            if not made:
                 continue
-            skip = max(0.0, first_sound(first, SAMPLE_RATE) - LEAD_IN_S)
-            skip = min(skip, max(0.0, seconds - MIN_QUEUED_S))
-            if skip:
-                log.info("voice: not playing %.2fs of silence at the start", skip)
-            fx = Robotizer(SAMPLE_RATE, self.robot_fx)
-            yield fx(first[int(skip * SAMPLE_RATE):])
-            total = seconds
-            for r in gen:  # nothing more if the sentence ended inside that first second
-                chunk = np.array(r.audio, dtype=np.float32)
-                total += chunk.size / SAMPLE_RATE
-                yield fx(chunk)
-            if total >= limit * 0.95:
-                log.warning("sentence ran to the %.1fs limit while playing: %s", limit, spoken[:60])
+            audio = np.concatenate(made)
+            seconds = audio.size / SAMPLE_RATE
+            if seconds >= limit * 0.95:
+                log.info("remaking (ran to %.1fs, limit %.1fs): %s", seconds, limit, spoken[:60])
+                continue
+            t1 = time.monotonic()
+            f0 = median_pitch(audio, SAMPLE_RATE)
+            log.info("voice: made %.2fs of audio in %.2fs, pitch %.0f Hz (checked in %.2fs): %s",
+                     seconds, t1 - t0, f0, time.monotonic() - t1, spoken[:60])
+            if best is None or abs(f0 - PITCH_TARGET) < best[0]:
+                best = (abs(f0 - PITCH_TARGET), audio)
+            if PITCH_RANGE[0] <= f0 <= PITCH_RANGE[1]:
+                break
+            log.info("remaking (%.0f Hz, outside %d-%d): %s", f0, *PITCH_RANGE, spoken[:60])
+        if best is None:  # every try ran away, or made nothing: say nothing rather than babble
+            log.warning("giving up on a sentence no try of which could be played: %s", spoken[:60])
             return
+        audio = best[1]
+        skip = max(0.0, first_sound(audio, SAMPLE_RATE) - LEAD_IN_S) if quiet_in() <= 0 else 0.0
+        if skip:
+            log.info("voice: not playing %.2fs of silence at the start", skip)
+        yield robotize(audio[int(skip * SAMPLE_RATE):], SAMPLE_RATE, self.robot_fx)
 
     def line(self, text: str) -> np.ndarray:
         """A whole line, sentence by sentence, joined with short gaps."""
@@ -210,47 +252,24 @@ class RMOVoice:
             parts += [gap, self.sentence(s, chosen)] if i else [self.sentence(s, chosen)]
         return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
 
-    def _guarded(self, text: str) -> np.ndarray:
-        """Remake a sentence whose pitch drifted out of the child range (too high
-        sounded like screaming, too low like an adult woman) or that ran away.
-        Keeps the closest try."""
-        limit = max_duration(text)
-        best: tuple[float, np.ndarray] | None = None
-        for attempt in range(MAX_TRIES):
-            t0 = time.monotonic()
-            audio = self._generate(text, limit)
-            if self.cancel():
-                return np.zeros(0, dtype=np.float32)
-            seconds = audio.size / SAMPLE_RATE
-            if seconds >= limit * 0.95:
-                log.info("remaking (ran to %.1fs, limit %.1fs): %s", seconds, limit, text[:60])
-                continue
-            t1 = time.monotonic()
-            f0 = median_pitch(audio, SAMPLE_RATE)
-            log.info("voice: made %.2fs of audio in %.2fs, pitch %.0f Hz (checked in %.2fs): %s",
-                     seconds, t1 - t0, f0, time.monotonic() - t1, text[:60])
-            if PITCH_RANGE[0] <= f0 <= PITCH_RANGE[1]:
-                return audio
-            off = abs(f0 - PITCH_TARGET)
-            if best is None or off < best[0]:
-                best = (off, audio)
-            log.info("remaking (%.0f Hz, outside %d-%d): %s", f0, *PITCH_RANGE, text[:60])
-        if best is None:  # every try ran away: say nothing rather than babble
-            log.warning("giving up on a sentence that kept running away: %s", text[:60])
-            return np.zeros(0, dtype=np.float32)
-        return best[1]
-
-    def _generate(self, text: str, limit_s: float) -> np.ndarray:
-        """A whole sentence. Made in chunks only so it can be cancelled between
-        them: the joined chunks match one-pass audio (same length and pitch,
-        0.996 correlated, checked 2026-12-06)."""
-        parts = []
+    def _chunks(self, spoken: str, limit_s: float) -> Iterator[np.ndarray]:
+        """A sentence as it is made, STREAM_INTERVAL_S at a time, stopping
+        within a chunk of being cancelled. (The joined chunks match audio made
+        in one pass: same length and pitch, 0.996 correlated, checked
+        2026-12-06.)"""
         for r in self.model.generate(
-            text=text, ref_audio=self.ref_audio, ref_text=self.ref_text,
+            text=spoken, ref_audio=self.ref_audio, ref_text=self.ref_text,
             lang_code=self.language, temperature=self.temperature,
             max_tokens=int(limit_s * TOKENS_PER_S), stream=True, streaming_interval=STREAM_INTERVAL_S,
         ):
             if self.cancel():
-                break
-            parts.append(np.array(r.audio, dtype=np.float32))
-        return np.concatenate(parts) if parts else np.zeros(0, dtype=np.float32)
+                return
+            yield np.array(r.audio, dtype=np.float32)
+
+    @staticmethod
+    def _note_pitch(audio: np.ndarray, spoken: str) -> None:
+        """For the log only: the pitch of a sentence that played unjudged, so
+        the log shows how often one of those was off."""
+        f0 = median_pitch(audio, SAMPLE_RATE)
+        log.info("voice: played unjudged at %.0f Hz%s: %s", f0,
+                 "" if PITCH_RANGE[0] <= f0 <= PITCH_RANGE[1] else f" (outside {PITCH_RANGE[0]}-{PITCH_RANGE[1]})", spoken[:60])

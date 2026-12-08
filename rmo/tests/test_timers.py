@@ -357,6 +357,7 @@ class _Voice:
     def __init__(self, clock: Clock, speaker):
         self.clock, self.speaker = clock, speaker
         self.made: list[str] = []
+        self.waited_on: list[tuple[str, bool]] = []  # each sentence of a reply, and whether the speaker was silent
 
     def line(self, text: str) -> _Clip:
         self.made.append(text)
@@ -367,11 +368,10 @@ class _Voice:
             return clip("")[:0]
         return clip(text)
 
-    def sentence(self, text: str, chosen=None) -> _Clip:
-        return clip(text)
-
-    def stream(self, text: str, chosen=None):
-        self.clock.sleep(0.7)  # the first sound of a reply takes this long
+    def say(self, text: str, chosen=None, quiet_in=lambda: 0.0):
+        self.waited_on.append((text, quiet_in() <= 0))
+        if quiet_in() <= 0:
+            self.clock.sleep(0.7)  # with the speaker silent, the first sound takes this long
         yield clip(text)
 
 
@@ -411,6 +411,9 @@ class _Speaker:
         return self.clock() < self.until
 
     echoing = speaking
+
+    def quiet_in(self) -> float:
+        return self.until - self.clock()
 
 
 class _Ears:
@@ -529,7 +532,7 @@ class InTheApp(_App):
         self.assertEqual(history[3]["content"], "Ding ding ding, the egg timer is done!")
 
     def test_nothing_is_set_when_the_voice_makes_nothing_of_the_reply(self):
-        with mock.patch.object(_Voice, "stream", lambda self, text, chosen=None: iter([clip(text)[:0]])):
+        with mock.patch.object(_Voice, "say", lambda self, text, chosen=None, quiet_in=None: iter([clip(text)[:0]])):
             said = self.run_app(60, [(5, "Armo, set a timer for twenty seconds.")], ["Okay, twenty seconds! [timer: 20 | egg]"])
         self.assertEqual((said, self.start().items), ([], []))  # RMO never said "okay", so there is no timer
 
@@ -603,6 +606,15 @@ class InTheApp(_App):
             "Armo says it one more time, here is your reminder: call Grandma!",
         ])
         self.assertEqual([item.label for item in self.start().items], ["bread"])  # still waiting for its time
+
+
+class Speaking(_App):
+    def test_the_voice_is_told_whether_the_speaker_has_run_out(self):
+        # The first sentence is made with everyone waiting; the next ones while the one before still plays.
+        said = self.run_app(30, [(5, "Armo, tell me about cows.")], ["Cows say moo! They eat grass. They sleep standing up."])
+        self.assertEqual(self.voice.waited_on, [("Cows say moo!", True), ("They eat grass.", False),
+                                                ("They sleep standing up.", False)])
+        self.assertEqual([text for _, text in said], ["Cows say moo!", "They eat grass.", "They sleep standing up."])
 
 
 class SaidTwice(_App):
