@@ -17,6 +17,17 @@ a search is spoken right away; if it says nothing (the prompt asks it not to
 announce searches), RMO says one of the LOOKING lines as the search starts.
 Only the spoken words go into the history, never the search results.
 
+The weather at home needs no search: the forecast is read on this Mac
+(weather.py) and goes with each message, beside the time.
+
+When someone talks over RMO, the history keeps the words that were heard as
+RMO's reply. What RMO had been about to say next is not thrown away: it is
+added to the message RMO was answering, marked as unheard (CUT_OFF), so "what's
+the temperature?" said over the sentence that had the temperature in it is
+answered from that sentence, not from a new search. "About to say" is every
+sentence the app had taken from the reply, whether or not the voice had started
+on it; what was still in Claude's stream is lost.
+
 A reply can also ask for a move: a tag such as [laugh] at the start of a
 sentence (the tags are in moves.py). Each line handed to the voice carries the
 tag of its sentence, and the app plays that move as the line starts.
@@ -61,6 +72,8 @@ client picks either up. In the environment or personalities/.env:
     RMO_CITY, RMO_REGION    where RMO lives, for local results and the weather;
                             the timezone (and from it the country) is read from
                             the Mac
+    RMO_LAT, RMO_LON        where that is on the map, for the forecast for home
+                            (weather.py); without them the weather is a search
 """
 
 from __future__ import annotations
@@ -85,6 +98,7 @@ from .numbers import spoken_numbers
 from .timers import Timers
 from .voices import Voices, nameable
 from .voices import in_words as voice_in_words
+from .weather import Forecast
 
 log = logging.getLogger("rmo.brain")
 
@@ -121,9 +135,11 @@ APP_SECTION = """
 - You can search the web, but only to answer someone who is talking to you (see WHEN TO STAY QUIET). Use it for anything current or that changes: the weather, news, sports, opening hours, prices, or a fact you're not sure of. When you search, your voice tells everyone you're looking, so don't say it yourself: just answer, in your own words, with the facts exactly right.
 - Never read out links, web addresses, or the names of websites, papers or weather services: say "the forecast" or "the news", not "AccuWeather" or "the BBC". Don't talk about search results or pages either; just give the answer. Name a source only if someone asks where it came from.
 - {weather}
+- When you tell the weather, put the sky and the temperature together in your first sentence: "Tomorrow looks mostly sunny, with a high of forty-two and a low of twenty-six." Add rain, snow or wind only when it matters that day, or when someone asks. Say it the way you talk, not like a list.
+- A weather search brings back several sites, and they never quite agree. Pick one and answer from it: the National Weather Service's page (weather.gov) when it is among them and is for the right day, otherwise the best of the others. Take from a second site only what the first doesn't have, and never mix two sites' numbers for the same thing. Sites differing is no reason to say you aren't sure: you picked one.
 - You can take a nap. When someone tells you by name to go to sleep or take a nap, or says good night to you, you say good night and sleep: you hear and do nothing until someone says "Armo, wake up". That happens by itself, so those messages never reach you; if someone asks how to make you sleep or wake up, tell them.
 - You know the current time and date: they arrive with each message.
-- People can interrupt you. When someone talks over you, you stop, and their message says so. Answer what they said; don't pick up where you left off unless they ask.
+- People can interrupt you. When someone talks over you, you stop, and their message says so. Answer what they said; don't pick up where you left off unless they ask. The message you were answering is then marked with what you were about to say and nobody heard. If they ask for something that was in it, you already have the answer: tell them, without searching again. It is only what you meant to say then: the notes, the timers and the forecast that come with the newest message are what is true now.
 - Speech-to-text can mishear. If a message with your name in it looks garbled or cut off, ask them to say it again. A garbled message without your name is not for you: [quiet].
 {moving}
 ## YOUR EYES
@@ -204,7 +220,16 @@ MOVING = """
 """
 NO_MOVING = """- Right now you can't move on command either.
 """
-WEATHER_HOME = "You live in {home}. When someone asks about the weather without saying where, they mean there."
+WEATHER_HOME = ("You live in {home}. When someone asks about the weather, and neither they nor the talk just before"
+                " says where, they mean there.")
+# Added to it when the forecast for home is read on this Mac (weather.py).
+WEATHER_FORECAST = (" The forecast for there usually comes with each message, under \"Forecast for home\": the National"
+                    " Weather Service's, in degrees Fahrenheit, a line for each day with its night after it. \"Now\" is"
+                    " this hour's forecast and \"precipitation\" the chance of rain or snow. When the forecast is"
+                    " there, answer from it and don't search: it is the real forecast, and nobody has to wait. Search"
+                    " only when it isn't there, or for something it doesn't have: it has no wind or gusts after now, no"
+                    " hour-by-hour times, and no weather warnings. Another place always needs a search. Don't bring up"
+                    " the weather unless someone asks.")
 WEATHER_ASK = "When someone asks about the weather without saying where, ask which city."
 
 # What Claude writes, alone, when a message isn't meant for RMO.
@@ -253,6 +278,9 @@ NO_VOICES = " You can't tell or learn voices right now: if someone asks you to, 
 # one that told it to stop.
 VOICE_ONLY = "[Someone talked so that you could learn {name}'s voice. The words didn't reach you.]"
 VOICE_STOPPED = "[Someone told you to stop while you were learning {name}'s voice. The words didn't reach you.]"
+# Added, in the history, to a message whose answer wasn't heard to the end:
+# someone talked over it, or the voice made nothing of it.
+CUT_OFF = ' [Nobody heard the end of your answer to this. You were about to say: "{rest}"]'
 # Added, in the history, to a message that came with a picture.
 LOOKED = " [You looked: a picture from your camera came with this message. It's gone now.]"
 
@@ -277,12 +305,13 @@ _MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget|learn face|l
 MIN_WORDS = 3
 
 
-def system_prompt(tags: list[str]) -> str:
-    """`tags` are the moves this robot can make now (none: it can't move on command)."""
+def system_prompt(tags: list[str], forecast: bool = False) -> str:
+    """`tags` are the moves this robot can make now (none: it can't move on
+    command). `forecast`: the forecast for home will come with the messages."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
-    weather = WEATHER_HOME.format(home=home) if CITY else WEATHER_ASK
+    weather = WEATHER_HOME.format(home=home) + (WEATHER_FORECAST if forecast else "") if CITY else WEATHER_ASK
     moving = MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING
     return body.strip() + APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
 
@@ -429,13 +458,15 @@ class _Lines:
 
 class Brain:
     def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
-                 model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None):
+                 model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
+                 forecast: Forecast | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
         sight) and `voices` the voices (see voices.py; without it, nobody by
         sound). `tags` are the moves the robot can make (see moves.py); none
-        by default."""
+        by default. `forecast` is the forecast for home (see weather.py);
+        without it RMO searches the web for the weather."""
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
@@ -444,13 +475,16 @@ class Brain:
         self.timers = timers
         self.faces = faces
         self.voices = voices
+        self.forecast = forecast
+        # The words of the last reply, as the app took them for the voice: `cut_short` works out from them what nobody heard.
+        self._said = ""
         # While RMO is learning a voice: whose, and the lines heard for it so far.
         self._lesson: tuple[str, list] | None = None
         # How to take back each thing the last reply changed (a note, a timer,
         # a face, a voice: saved, set, learned, forgotten or cancelled), in the
         # order done.
         self._undo: list[Callable[[], object]] = []
-        self.system = system_prompt(list(tags or ()))
+        self.system = system_prompt(list(tags or ()), forecast is not None)
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
@@ -473,7 +507,9 @@ class Brain:
                      " Answer from it, without writing [look].")
         elif saw is False:
             last += " You tried to look, but your camera gave no picture. Say that you can't see right now."
-        return f"Current local time: {now}. {last}{who}{self._notes_now()}\n{self.timers.listing()}"
+        forecast = self.forecast.in_words() if self.forecast else ""
+        return (f"Current local time: {now}. {last}{who}{self._notes_now()}\n{self.timers.listing()}"
+                + (f"\n{forecast}" if forecast else ""))
 
     def _notes_now(self) -> str:
         """The notes as the file has them at this moment, for the message that
@@ -616,6 +652,7 @@ class Brain:
             # included. The picture is not kept: only that RMO looked. Whose
             # voice the message was in is kept, so that a later message from
             # someone else doesn't make this one theirs.
+            self._said = " ".join(line.text for line in said if line.text)
             self._add_turn(user_text + in_voice + (LOOKED if saw else ""),
                            QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 
@@ -871,11 +908,21 @@ class Brain:
         did, what the reply saved or set is taken back: nobody heard RMO say
         so. Once a word has been heard it is kept, because anything that
         sounds like speech stops RMO, a TV included, and a timer must not
-        vanish because of that. ("Not you" still takes it back.)"""
+        vanish because of that. ("Not you" still takes it back.)
+
+        What RMO was about to say next is added to the message it was
+        answering, marked as unheard (CUT_OFF): the person's next line is
+        often about just that."""
         if not heard:
             self.take_back()
         self.stop_learning()  # if this reply asked someone to talk, they didn't hear all of that
         self.history[-1]["content"] = heard or "..."
+        # `heard` is the start of what the app took for the voice, and the
+        # rest is what RMO was about to say. (If the voice made nothing of a
+        # sentence in the middle, `heard` isn't the start, and nothing is added.)
+        words, got = self._said.split(), heard.split()
+        if got == words[:len(got)] and len(got) < len(words):
+            self.history[-2]["content"] += CUT_OFF.format(rest=" ".join(words[len(got):]))
 
     def _add_turn(self, user_text: str, reply: str) -> None:
         """One exchange into the history, which keeps the last HISTORY_TURNS."""

@@ -23,6 +23,9 @@
             for a line that passed the gate and asked to look, so never during
             a nap, for a dropped line, or by itself
     faces   while awake RMO's head follows the nearest face (the daemon's own
+    weather the forecast for RMO's home is read on this Mac every half hour
+            (weather.py) and goes to Claude with each message, so the weather
+            there needs no web search
             tracking, switched by motion.py). For a line that reaches Claude,
             faces.py checks on this Mac whether the camera sees someone who
             asked RMO to learn their face, and Claude is told the name.
@@ -37,8 +40,9 @@
 
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped`,
-drops the rest of the reply, and keeps only the words that were heard in
-Claude's history. What the person said arrives as the next turn.
+drops the rest of the reply, and keeps only the words that were heard as RMO's
+reply in Claude's history (the sentence it was about to say is kept beside
+them, marked as unheard). What the person said arrives as the next turn.
 
 Every turn logs its time to first word: from the moment the person stopped
 talking to the moment RMO's first sentence starts playing, split into the
@@ -65,7 +69,7 @@ from reachy_mini.utils.interpolation import distance_between_poses
 
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 
-from .brain import Brain
+from .brain import CITY, Brain
 from .camera import Camera
 from .faces import Faces
 from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words
@@ -77,6 +81,7 @@ from .robot_audio import RobotAudio
 from .timers import Timers
 from .voices import Voices
 
+from .weather import LAT, LON, Forecast
 log = logging.getLogger("rmo")
 
 # No sentences of one or two words: the pitch guard misreads them (see brain.py).
@@ -107,6 +112,10 @@ class RMOChat(ReachyMiniApp):
         t0 = time.monotonic()
         camera = Camera(reachy_mini.media)  # first: the SDK has been reading the camera since it connected
         voice = RMOVoice()
+        # Early, so the forecast is there by the time someone can ask.
+        forecast = Forecast(LAT, LON).start() if CITY and LAT and LON else None
+        if forecast is None:
+            log.info("no forecast for home (it needs RMO_CITY, RMO_LAT and RMO_LON): RMO searches for the weather")
         voice.warm_up()
         listener = Listener()
         listener.warm_up()
@@ -125,7 +134,7 @@ class RMOChat(ReachyMiniApp):
         except Exception as e:  # the same for the voice model
             log.warning("can't load the voice model (%s): RMO will know nobody by voice", e)
             voices = None
-        brain = Brain(notes, timers, faces, voices, tags=moves.tags)
+        brain = Brain(notes, timers, faces, voices, tags=moves.tags, forecast=forecast)
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders, %d faces, %d voices)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(notes.load()),
                  len(timers.items), len(faces.names()) if faces else 0, len(voices.names()) if voices else 0)

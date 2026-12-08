@@ -40,7 +40,7 @@ from rmo_chat import app as app_mod  # noqa: E402
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat import camera as camera_mod  # noqa: E402
 from rmo_chat.app import Eyes, RMOChat  # noqa: E402
-from rmo_chat.brain import LOOKED, Brain, Line, _Lines  # noqa: E402
+from rmo_chat.brain import CUT_OFF, LOOKED, Brain, Line, _Lines  # noqa: E402
 from rmo_chat.camera import Camera, lift, to_jpeg  # noqa: E402
 from rmo_chat.gate import Gate, asks_to_look  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
@@ -312,8 +312,10 @@ class Looking(unittest.TestCase):
         next(reply)
         reply.close()
         self.brain.cut_short("It is a")
-        self.assertEqual(self.brain.history[-2:], [{"role": "user", "content": "Armo, what is this?" + LOOKED},
-                                                   {"role": "assistant", "content": "It is a"}])
+        # (Beside the message: the words RMO didn't get to say. Still no picture.)
+        self.assertEqual(self.brain.history[-2:], [
+            {"role": "user", "content": "Armo, what is this?" + LOOKED + CUT_OFF.format(rest="very long answer.")},
+            {"role": "assistant", "content": "It is a"}])
 
     def test_what_rmo_saw_is_never_a_note(self):
         self.turn("Armo, who is in front of you?", "Someone in a blue shirt! [remember: Kim wears a blue shirt]")
