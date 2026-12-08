@@ -3,6 +3,7 @@
   - the file a person writes is read, and what RMO learns is written back in the same form
   - the words reach Whisper's hint, Claude's message and the voice's text
   - [word: ...] counts at the end of a reply, [say: ...] at once, and both are taken back with the reply
+  - a line that could be Whisper writing its hint back is told from one that could not
 
 Claude is replaced by test_memory's stand-in, which streams a reply written in the test.
 """
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat.brain import Brain  # noqa: E402
-from rmo_chat.listen import NAME_HINT, hint  # noqa: E402
+from rmo_chat.listen import NAME_HINT, hint, looks_like_hint  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat.words import MAX_CHARS, Word, Words  # noqa: E402
@@ -78,6 +79,18 @@ class File(unittest.TestCase):
         self.assertEqual(self.words.forget("cave"), "not known")  # only its exact letters
         self.assertIsNone(self.words.forget("The Cave!"))
         self.assertEqual(len(self.words.load()), 4)
+
+
+class Echo(unittest.TestCase):
+    def test_a_line_that_could_be_whispers_hint_written_back_is_told_from_one_that_is_not(self):
+        told = hint("snorfle, the cave")
+        # As the log and the faint clips had them, 2026-12-08. "Armo?" alone is checked again too.
+        for echo in ("Armo, Reachy Mini.", "Armo, Armo, Armo.", "Armo, Reachy, Reachy, Reachy, Reachy.", "Armo, Reachy and",
+                     "Armo, Reachy language.", "Li Armo, Reachy Mini.", "Snorfle, the cave. Armo.", "Armo?"):
+            self.assertTrue(looks_like_hint(echo, told), echo)
+        for said in ("Armo, what time is it?", "Hey Armo.", "Reachy Mini, look to your left.", "Is she in the cave, Armo?",
+                     "Can you reach the top shelf?", ""):
+            self.assertFalse(looks_like_hint(said, told), said)
 
 
 class Voice(unittest.TestCase):

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import re
 import threading
 import time
 from collections import deque
@@ -103,6 +104,25 @@ class Turn:
 def hint(words: str) -> str:
     """What Whisper is told may come up: the family's words, then RMO's name."""
     return f"{words}. {NAME_HINT}" if words else NAME_HINT
+
+
+# Handed speech too faint to make out (people in the next room), Whisper
+# sometimes writes its hint back instead: "Armo, Reachy Mini.", "Armo, Armo,
+# Armo.", "Armo, Reachy, Reachy, Reachy...". On 2026-12-08 the log had about 25
+# of these; RMO answered 22 ("Hi, Armo is here! What do you need?"), and each
+# answer let whatever was said next in without the name. Faint, muffled Mac
+# voices saying lines without the name gave 12 such lines in 288 with the hint
+# and none without it (see the README). So a line that looks like the hint is
+# written down again without one, and that is what counts.
+_HINT_START = re.compile(r"\barmo\W+reachy\b", re.I)  # two of RMO's names in a row: nobody calls it that
+
+
+def looks_like_hint(text: str, told: str) -> bool:
+    """The line could be Whisper writing its hint back: it has no word that
+    isn't in the hint (so "Armo?" by itself is one), or it has the hint's own
+    "Armo, Reachy"."""
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    return bool(words) and (words <= set(re.findall(r"[a-z]+", told.lower())) or bool(_HINT_START.search(text)))
 
 
 class Listener:
@@ -249,6 +269,17 @@ class Listener:
     # -- speech to text ----------------------------------------------------
 
     def transcribe(self, audio: np.ndarray) -> str:
+        """What was said, with the hint's help; without it when the line
+        looks like the hint itself (see `looks_like_hint`)."""
+        told = hint(self.family_words.hint())
+        text = self._write_down(audio, told)
+        if looks_like_hint(text, told):
+            log.info("a line looked like Whisper's own hint: written down again without the hint")
+            text = self._write_down(audio, None)
+        return text
+
+    @staticmethod
+    def _write_down(audio: np.ndarray, told: str | None) -> str:
         import mlx_whisper
 
         out = mlx_whisper.transcribe(
@@ -256,7 +287,7 @@ class Listener:
             path_or_hf_repo=WHISPER_MODEL,
             language="en",
             condition_on_previous_text=False,
-            initial_prompt=hint(self.family_words.hint()),
+            initial_prompt=told,
         )
         kept = [s["text"] for s in out.get("segments", []) if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
         return " ".join(t.strip() for t in kept).strip()

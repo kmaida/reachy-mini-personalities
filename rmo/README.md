@@ -88,6 +88,18 @@ The window was 20 seconds at first. That was long enough for the table to move o
 
 Before the gate, Claude's own judgment was tested on its own (2026-12-06): with two Mac voices as family members near the robot, RMO stayed quiet for all six lines of people talking to each other and answered all four questions meant for it; a text-only run of the same kind of scenes got 75 of 75 lines right over three rounds. Claude takes about 1.5 seconds to decide to stay quiet.
 
+#### When Whisper writes its hint back
+
+Whisper is told a few words that may come up (RMO's name, and the household words). Handed speech too faint to make out, such as people talking in the next room, it sometimes writes that hint back instead of what was said: "Armo, Reachy Mini.", "Armo, Armo, Armo.", or "Armo, Reachy, Reachy, Reachy..." for a whole line. The gate then sees RMO's name where nobody said it.
+
+- **What it did.** On 2026-12-08 the log had about 25 such lines, from 10:27 on. RMO answered 22 of them out of nowhere ("Hi, Armo is here! What do you need?"), and each answer opened the ten seconds in which a line needs no name: 18 stray lines got to Claude that way, and some were answered.
+- **The fix** (`looks_like_hint` in `rmo_chat/listen.py`). A line that looks like the hint is written down a second time with no hint, and the second version is the one that counts. "Looks like the hint" means it has no word that isn't in the hint (so "Armo?" by itself is checked again too), or it has the hint's own "Armo, Reachy": two of RMO's names in a row, which nobody says. A question with the name in it ("Armo, what time is it?") is never checked twice. The second pass is one more speech-to-text run, about 0.4 seconds, usually inside the quiet wait that ends a turn.
+- **Reproduced** with 16 Mac voices saying six lines without the name, made faint and muffled under room noise at three levels (288 clips). At the faintest level Whisper made up the name in 12 clips with the hint as it was that afternoon (household words and name), in 5 with the name hint alone, and in none with no hint. So the hint is the cause, and a longer hint does it more often. Checked a second time without the hint, 11 of those 12 no longer had a name; the twelfth was other nonsense with a name-like word in it. The rows are in `logs/echo_check_2026-12-08.json`.
+- **The listener's own code, on fresh clips:** at the faintest level the name was made up in 4 of 96 lines before the fix and 0 after. A question with the name was caught 16 times out of 16 clean and 16 out of 16 from far, before and after. The name by itself was caught 32 times out of 32 clean before and 31 after.
+- **What it costs.** A faint "Armo?" from far away, with nothing after it, is now caught less often: 11 of 32 against 23. At that distance a real "Armo?" and an echo look the same to Whisper. Saying the name with the question still works from there.
+- **On the robot**, with a Mac voice: "Armo?" was checked a second time and still caught (0.78 seconds for both passes, inside the quiet wait), and a question with the name was answered as before.
+- **Still open.** After a real exchange the ten-second window is open as it always was, and a stray line from across the room can still get in. Claude stays quiet for most of them and answers some.
+
 ### Nap mode
 
 For dinner, a movie, or any time RMO should not react at all.
