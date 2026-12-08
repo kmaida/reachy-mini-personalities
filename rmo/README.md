@@ -183,7 +183,6 @@ RMO has Claude's web search tool, so it can answer the news, scores, the weather
 - **Where RMO is.** The search gets the Mac's timezone and the country it's in, so "the news" means the US news. Set `RMO_CITY` (and `RMO_REGION`) to give it a home for "What's the weather?"; without one, RMO asks which city, or uses the last city talked about.
 - **Which tool.** It uses `web_search_20250305`, not the newer `web_search_20260209`. The newer one filters results by having Claude write and run code over them, and at low effort that put the answer at 7.3 to 9.5 seconds after the request instead of 3.3 to 4.0, with worse answers: twice a regional Indian news roundup for "What's the big news today?", and a stale weather page. `RMO_SEARCH_TOOL` switches it. At most three searches per reply.
 
-### Memory
 ### The weather at home
 
 Asked "what's the weather going to be like tomorrow?" on 2026-12-07, RMO first asked which city, then took ten seconds to search, and the answer went wrong in two ways (see the log of 18:15). Its second sentence, the one with the temperatures, took 5.7 seconds to voice, and "What's the temperature?" was said into that silence and stopped it. The follow-up then searched again and found forecasts that disagreed. Three sources gave three highs for that Tuesday: 45 from the search, 42 from the National Weather Service, 39 from Open-Meteo.
@@ -202,6 +201,7 @@ Checked in text against Claude with the real forecast (2026-12-07): "what's the 
 
 Limits: "now" is the forecast for the hour, not a thermometer. Wind and gusts after now aren't in what Claude gets, so "will it be windy tomorrow?" is a search, and for a town this small the search found no number; the forecaster's wind sentence for today and tomorrow would add about 50 tokens. Weather warnings aren't read. After the Mac has slept, the next read can be up to half an hour away, and until then the weather is a search.
 
+### Memory
 
 RMO keeps a few notes about the family from one conversation to the next: names, who is who, birthdays, favorites, and whatever it was asked to remember. Until 2026-12-06 it started blank after every restart.
 
@@ -615,8 +615,10 @@ Claude credentials come from `ant auth login` (or set `ANTHROPIC_API_KEY`). Othe
 ```
 RMO_MODEL=claude-sonnet-5-5   # or claude-haiku-5-5 (faster), claude-opus-5-5
 RMO_EFFORT=low
-RMO_CITY=...                  # optional: RMO's home city, for the weather and local results
+RMO_CITY=...                  # optional: RMO's home town, for the weather and local results
 RMO_REGION=...                # optional: its state or region
+RMO_LAT=...                   # optional, with RMO_LON: where home is on the map, for the forecast
+RMO_LON=...                   #   (see "The weather at home"); three decimals is plenty
 RMO_SEARCH_TOOL=web_search_20250305
 ```
 
@@ -655,5 +657,3 @@ OPENAI_API_KEY=sk-...
 ```
 
 `sohee_voice.py` saves clips to `voice_samples/` (gitignored) and reuses them, so replays are instant. The app doesn't save what it says.
-RMO_LAT=...                   # optional, with RMO_LON: where home is on the map, for the forecast
-RMO_LON=...                   #   (see "The weather at home"); three decimals is plenty

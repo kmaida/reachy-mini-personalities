@@ -23,10 +23,10 @@
             picture (camera.py) and sends it to Claude with the line. Only
             for a line that passed the gate and asked to look, so never during
             a nap, for a dropped line, or by itself
-    faces   while awake RMO's head follows the nearest face (the daemon's own
     weather the forecast for RMO's home is read on this Mac every half hour
             (weather.py) and goes to Claude with each message, so the weather
             there needs no web search
+    faces   while awake RMO's head follows the nearest face (the daemon's own
             tracking, switched by motion.py). For a line that reaches Claude,
             faces.py checks on this Mac whether the camera sees someone who
             asked RMO to learn their face, and Claude is told the name.
@@ -81,8 +81,8 @@ from .moves import Moves
 from .robot_audio import RobotAudio
 from .timers import Timers
 from .voices import Voices
-
 from .weather import LAT, LON, Forecast
+
 log = logging.getLogger("rmo")
 
 # No sentences of one or two words: the pitch guard misreads them (see brain.py).
@@ -112,11 +112,11 @@ class RMOChat(ReachyMiniApp):
     def run(self, reachy_mini: ReachyMini, stop_event: threading.Event) -> None:
         t0 = time.monotonic()
         camera = Camera(reachy_mini.media)  # first: the SDK has been reading the camera since it connected
-        voice = RMOVoice()
         # Early, so the forecast is there by the time someone can ask.
         forecast = Forecast(LAT, LON).start() if CITY and LAT and LON else None
         if forecast is None:
             log.info("no forecast for home (it needs RMO_CITY, RMO_LAT and RMO_LON): RMO searches for the weather")
+        voice = RMOVoice()
         voice.warm_up()
         listener = Listener()
         listener.warm_up()
