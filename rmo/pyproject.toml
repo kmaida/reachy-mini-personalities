@@ -5,7 +5,7 @@ description = "A BMO-style personality and voice experiments for Reachy Mini."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # Pinned to the version the Reachy Mini Control app's daemon runs.
-    "reachy-mini==1.15.1",
+    "reachy-mini==1.16.0",
     "openai>=1.68",
     "librosa",
     "numpy",

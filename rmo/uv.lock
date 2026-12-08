@@ -238,7 +238,7 @@ wheels = [
 
 [[package]]
 name = "gstreamer-bundle"
-version = "1.28.3"
+version = "1.28.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gstreamer-cli" },
@@ -251,7 +251,7 @@ dependencies = [
     { name = "gstreamer-python" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/0f/0dedd5e30e6a7f553cddf850ee39dadbd729a40e9509976f85437a9aaf26/gstreamer_bundle-1.28.3-py3-none-any.whl", hash = "sha256:1270a2f84b4bdb72ecc76c20802d7fafc58a8af0c8540a8e25dbcff91e190b71", size = 2572, upload-time = "2026-05-16T00:03:25.433Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/55/840ec50ca7460de945ca80969f667b7fcc51e90e7bbd01c01675903f824d/gstreamer_bundle-1.28.9-py3-none-any.whl", hash = "sha256:64a744beb0ae5663313e133aa6cab6d086616415283f99a81978f4e53770ee47", size = 2572, upload-time = "2026-11-09T03:05:46.986Z" },
 ]
 
 [[package]]
@@ -1014,7 +1014,7 @@ wheels = [
 
 [[package]]
 name = "reachy-mini"
-version = "1.15.1"
+version = "1.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -1046,9 +1046,9 @@ dependencies = [
     { name = "winnie-nfc" },
     { name = "zeroconf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ff/ee/7d39539a52d91c69a44d2e30d7781467938b71dc264c823a4c568cb04659/reachy_mini-1.15.1.tar.gz", hash = "sha256:af740be61daf2d7e2b8d7f2e2878255c4127c5361f254742184bb535a066bb63", size = 21426588, upload-time = "2026-11-24T10:59:08.619Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/53/9f/78284b29aa6a866fd13c6d740e257a948e2b40eeabd6357d8185ccd07374/reachy_mini-1.16.0.tar.gz", hash = "sha256:c1046b289ce00dc844a682ff927fae3eeebe999b65aabdd96a05541ebb60e3c9", size = 21424134, upload-time = "2026-12-08T15:03:06.735Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5f/f0/28e6d5ceed90a6d487fa8516d23f97a69be6be465c8ed25ad7cadb873d55/reachy_mini-1.15.1-py3-none-any.whl", hash = "sha256:b15f1a6a4d3963f1c4403792e834c495e2d9fe3c4c3b09838d5b99ce8d5e9351", size = 21527574, upload-time = "2026-11-24T10:59:05.388Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/c7/7e1088697b7658baa77cb64b4ab199e539aaeca1f6c1d055d4be008dd8f6/reachy_mini-1.16.0-py3-none-any.whl", hash = "sha256:1587129ec518bfbeab7837ba2e43995a621afe6e4be728bb1e0e1d4d6b363d39", size = 21527606, upload-time = "2026-12-08T15:03:04.01Z" },
 ]
 
 [[package]]
@@ -1135,7 +1135,7 @@ requires-dist = [
     { name = "mlx-whisper" },
     { name = "numpy" },
     { name = "openai", specifier = ">=1.68" },
-    { name = "reachy-mini", specifier = "==1.15.1" },
+    { name = "reachy-mini", specifier = "==1.16.0" },
     { name = "scipy" },
     { name = "silero-vad" },
     { name = "sounddevice" },

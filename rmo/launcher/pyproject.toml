@@ -13,7 +13,7 @@ name = "rmo"
 version = "0.1.0"
 description = "RMO, a BMO-style personality for Reachy Mini, talking in its own local voice."
 requires-python = ">=3.12,<3.13"
-dependencies = ["reachy-mini==1.15.1"]
+dependencies = ["reachy-mini==1.16.0"]
 keywords = ["reachy-mini-app"]
 
 [project.entry-points."reachy_mini_apps"]
