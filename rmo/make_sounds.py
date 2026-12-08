@@ -49,6 +49,7 @@ MADE: dict[str, tuple[str, int, int]] = {
     "cow": ("A single cow mooing loudly, close up, clean recording", 3, 0),
     "sheep": ("A sheep bleating baa, close up, clean recording", 2, 1),
     "goat": ("A goat bleating, close up, clean recording", 2, 0),
+    "pig": ("Pig grunting and oinking in a barn, isolated, no background", 3, 2),
     "horse": ("A horse neighing and whinnying, close up, clean recording", 3, 0),
     "rooster": ("A rooster crowing cock-a-doodle-doo, clean recording", 3, 0),
     "chicken": ("A hen clucking, close up, clean recording", 3, 2),
