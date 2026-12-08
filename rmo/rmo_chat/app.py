@@ -20,6 +20,10 @@
     notes   a reply that ends with [remember: ...] or [forget: ...] changes
             what RMO knows about the family from one conversation to the next
             (memory.py); the tags are never spoken
+    words   the family's own words (words.py) are in Whisper's hint, go to
+            Claude with each message, and are read by the voice from a
+            spelling by sound where they have one. [word: ...] and [say: ...]
+            in a reply teach RMO one, or how to say one
     timers  a reply that ends with [timer: ...] or [remind: ...] sets one
             (timers.py). When it comes due RMO says so by itself, in the next
             moment nobody is speaking, napping or not, and once more half a
@@ -88,6 +92,7 @@ from .sounds import load as load_sounds
 from .timers import Timers
 from .voices import Voices
 from .weather import LAT, LON, Forecast
+from .words import Words
 
 log = logging.getLogger("rmo")
 
@@ -124,9 +129,11 @@ class RMOChat(ReachyMiniApp):
         forecast = Forecast(LAT, LON).start() if CITY and LAT and LON else None
         if forecast is None:
             log.info("no forecast for home (it needs RMO_CITY, RMO_LAT and RMO_LON): RMO searches for the weather")
+        words = Words()
         voice = RMOVoice()
+        voice.say_as = words.say_as
         voice.warm_up()
-        listener = Listener()
+        listener = Listener(words)
         listener.warm_up()
         moves = Moves()
         sounds = load_sounds()
@@ -144,11 +151,12 @@ class RMOChat(ReachyMiniApp):
         except Exception as e:  # the same for the voice model
             log.warning("can't load the voice model (%s): RMO will know nobody by voice", e)
             voices = None
-        brain = Brain(notes, timers, faces, voices, tags=moves.tags, forecast=forecast, sounds=list(sounds))
-        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d timers and reminders,"
-                 " %d faces, %d voices)",
+        brain = Brain(notes, timers, faces, voices, tags=moves.tags, forecast=forecast, sounds=list(sounds),
+                      words=words)
+        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d words, %d timers and"
+                 " reminders, %d faces, %d voices)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(sounds),
-                 len(notes.load()), len(timers.items), len(faces.names()) if faces else 0,
+                 len(notes.load()), len(words.load()), len(timers.items), len(faces.names()) if faces else 0,
                  len(voices.names()) if voices else 0)
 
         wake_up_if_sleeping(reachy_mini)

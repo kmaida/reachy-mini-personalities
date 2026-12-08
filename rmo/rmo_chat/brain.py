@@ -44,6 +44,12 @@ Claude ends a reply with [remember: ...] or [forget: ...] to change them. Those
 tags are never spoken, and they count only once the reply has reached its end
 and RMO has said something.
 
+The family's own words (words.py) go with each message too, with what each
+means here. Claude ends a reply with [word: snorfle | to sniff for snacks] or
+[forget word: snorfle] when someone teaches it one. [say: Saoirse | Seer-sha]
+is how the voice is to read a word it says wrong, and that tag starts a reply
+and counts at once, so that the reply itself is said the new way.
+
 Timers and reminders (timers.py) work the same way: Claude ends a reply with
 [timer: 300 | pasta], [remind: 2026-12-07 07:00 | take the trash out] or
 [cancel: pasta], and what is waiting goes with each message, with how long each
@@ -106,6 +112,7 @@ from .timers import Timers
 from .voices import Voices, nameable
 from .voices import in_words as voice_in_words
 from .weather import Forecast
+from .words import Words
 
 log = logging.getLogger("rmo.brain")
 
@@ -194,6 +201,18 @@ APP_SECTION = """
 - When the message says your notes are full you can't save another one, and you never forget a note just to make room. If someone asks you to remember something then, say your memory is full and that they can ask you to forget something, or to tidy up your memory, first.
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
 - Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
+
+## HOUSEHOLD WORDS
+- This family has words and sayings of its own: made-up words, ordinary words it uses its own way, and things it says that mean something particular here. They come with each message, under "Household words", each with what it means here, and for some, when it means that. The list with the newest message is what you know now, whatever was said earlier.
+- They are there so that you understand what people tell you. When someone uses one, take it the family's way, and don't remark on it or explain it back. Where the list says when one is meant that way (who says it, or what is going on), it means that only then. And an ordinary word or saying still has its ordinary meaning when that is plainly what is being talked about.
+- Speech-to-text doesn't always know these words. When a message has a word that sounds like one of them and makes more sense as it, take it for that word.
+- What the list tells you, you simply know, and you can use it and say it like anything else you know ("when Sam says the usual, he means pizza"; "the family calls the basement office the cave"). Only your own way of talking stays plain: when you talk about a thing yourself, call it by its ordinary name ("the basement office", "sniffing for snacks"), not by the family's word for it, and don't drop a family word in for fun. When someone asks what the family calls something, or asks you to say it the family's way, do. A name in the list is simply a name, and you use it as you would any name. Whenever you do write a word from the list, write it exactly as it is listed.
+- To learn one, end your reply with [word: the word or saying | what it means here, and when, if that matters]: "Ooh, Armo likes that one! [word: snorfle | to sniff around for snacks]" Do it when someone teaches you a word, or what the family means when it says something, in a message meant for you ("Armo, in our house a snorfle is a sniff for snacks", "we call the basement the cave", "when Sam says the usual about dinner, he means pizza": [word: the usual | when Sam says it about dinner, he means pizza]). Write the word or saying as it reached you, short, the way it is said, and the meaning in one short sentence. The same tag with a new meaning changes one you have. To forget one, end with [forget word: the word], copied from the list. Tell them in a few words that you did. A plain fact about the family is a note, not a word.
+- How you say a word: your voice reads what you write and works out the sounds by itself, and it gets some words wrong, names most of all. When someone tells you that you say a word wrong, or how it is said, write [say: the word | its spelling by sound] as the very first thing in your reply, before any other word, then say the word in a sentence and ask whether that was right: "[say: Saoirse | Seer-sha] Okay, Armo will try it like this: Saoirse. Did Armo say it right?" This is the one tag that goes first, not last: your voice starts on each sentence as soon as you have written it, so a tag that comes after the word comes too late for it. From the tag on, your voice reads the word from its spelling by sound, every time. You go on writing the word itself, never the spelling by sound.
+- A spelling by sound is the word's sounds in plain English syllables with hyphens between, as a children's dictionary shows them: "Seer-sha", "Nyoh-kee", "Sill-vee". Use syllables that can only be read one way ("rye", not "ri"; "jell", not "gel").
+- Speech-to-text writes what it hears as the word itself, so the sound they made often doesn't reach you: "it's Saoirse, not Saoirse". Then go by how the word is properly said, if you know it, or by what they say it sounds like or rhymes with. If you can't tell, ask what it rhymes with.
+- If they say it is still wrong, start your next reply with a different spelling by sound. Once they say it's right there is nothing more to do: it is kept already. To go back to the word as written, the spelling by sound is the word itself: [say: Saoirse | Saoirse].
+- These tags are never spoken. When the message says the words are full, say so, and that one has to be forgotten first.
 
 ## TIMERS AND REMINDERS
 - You can set timers and reminders. When one comes due your voice says so by itself, with no message reaching you, and says it once more half a minute later if nobody answers. The ones waiting come with each message, under "Your timers and reminders", with how long each has left. That list is what is really set, whatever was said earlier.
@@ -314,8 +333,8 @@ _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", 
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta]: what a reply asks RMO to keep or drop
-_MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget|learn face|learn voice|timer|remind|cancel)"
-                   r"\s*:\s*([^\[\]]*)\]", re.I)
+_MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget word|forget|learn face|learn voice|timer|remind"
+                   r"|cancel|word|say)\s*:\s*([^\[\]]*)\]", re.I)
 _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
@@ -509,7 +528,7 @@ class _Lines:
 class Brain:
     def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
                  model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
-                 forecast: Forecast | None = None, sounds: list[str] | None = None):
+                 forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -517,8 +536,10 @@ class Brain:
         sound). `tags` are the moves the robot can make (see moves.py); none
         by default. `forecast` is the forecast for home (see weather.py);
         without it RMO searches the web for the weather. `sounds` are the
-        names of the clips RMO can play (see sounds.py); none by default."""
+        names of the clips RMO can play (see sounds.py); none by default.
+        `words` are the family's own words (see words.py); none without it."""
         self.client = anthropic.Anthropic()
+        self.words = words
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
@@ -560,8 +581,33 @@ class Brain:
         elif saw is False:
             last += " You tried to look, but your camera gave no picture. Say that you can't see right now."
         forecast = self.forecast.in_words() if self.forecast else ""
-        return (f"Current local time: {now}. {last}{who}{self._notes_now()}\n{self.timers.listing()}"
+        words = f"\n{self.words.listing()}" if self.words else ""
+        return (f"Current local time: {now}. {last}{who}{self._notes_now()}{words}\n{self.timers.listing()}"
                 + (f"\n{forecast}" if forecast else ""))
+
+    def _word(self, what: str, change: Callable[[], str | None]) -> None:
+        """Change the household words as a reply's tag asked (`change` returns
+        why it couldn't), and note in `_undo` how to put them back as they were."""
+        if self.words is None:
+            return
+        try:
+            before = self.words.load()
+            why = change()
+            log.info("%s: %s", what, why or "kept")
+            if why is None:
+                self._undo.append(lambda: self.words.save(before))
+        except OSError as e:
+            log.error("couldn't change the words: %s", e)
+
+    def _respell(self, memos: list[tuple[str, str]]) -> None:
+        """Do what the [say: word | spelling by sound] tags among `memos`
+        ask. They count as they are written, not at the end of the reply
+        like the other tags: the sentences after the tag are then said the
+        new way, which is how the person hears whether it is right."""
+        for kind, text in memos:
+            if kind == "say":
+                word, _, sound = text.partition("|")
+                self._word(f"how to say {word.strip()}", lambda: self.words.learn(word, say_as=sound))
 
     def _notes_now(self) -> str:
         """The notes as the file has them at this moment, for the message that
@@ -579,7 +625,7 @@ class Brain:
         so a changed fact or timer can replace its old one even when they are
         full. A timer's seconds count from `asked`."""
         try:
-            for kind, text in sorted(memos, key=lambda memo: memo[0] not in ("forget", "cancel")):
+            for kind, text in sorted(memos, key=lambda memo: memo[0] not in ("forget", "cancel", "forget word")):
                 if kind == "forget":
                     # The words of a forgotten note stay out of the log.
                     gone = self.notes.forget(text)
@@ -602,6 +648,11 @@ class Brain:
                     else:
                         log.info("set: %s, due in %.0fs", item.name, item.at - self.timers.now())
                         self._undo.append(lambda item=item: self.timers.drop(item))
+                elif kind == "word":
+                    word, _, means = text.partition("|")
+                    self._word(f"the word {word.strip()}", lambda: self.words.learn(word, means))
+                elif kind == "forget word":
+                    self._word(f"forgetting the word {text}", lambda: self.words.forget(text))
         except OSError as e:
             log.error("couldn't change the notes: %s", e)
 
@@ -651,6 +702,7 @@ class Brain:
         timing = timing if timing is not None else {}
         said: list[Line] = []
         kept: list[str] = []  # the memory, timer and face tags acted on, as written
+        led: list[str] = []  # and the [say: ...] tags, which go first in a reply
         self._undo = []
         asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
         # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
@@ -687,7 +739,8 @@ class Brain:
             if any(line.text for line in said):
                 memos = [memo for memo in lines.memos if saw is None or memo[0] != "remember"]
                 self._keep(memos, asked)
-                kept = [f"[{kind}: {text}]" for kind, text in memos]
+                kept = [f"[{kind}: {text}]" for kind, text in memos if kind != "say"]
+                led = [f"[say: {text}]" for kind, text in memos if kind == "say"]
                 # Faces: forgetting first, so a face can be learned again under a new name.
                 for kind, name in sorted(memos, key=lambda memo: memo[0] != "forget face"):
                     if kind in ("learn face", "forget face") and self.faces is not None:
@@ -697,6 +750,8 @@ class Brain:
                     if kind in ("learn voice", "forget voice") and (line := self._voice(kind, name)):
                         said.append(Line(line))
                         yield said[-1]
+            else:
+                self.take_back()  # a [say: ...] that came with no words to hear
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
@@ -706,7 +761,7 @@ class Brain:
             # someone else doesn't make this one theirs.
             self._said = " ".join(line.heard() for line in said if line.heard())
             self._add_turn(user_text + in_voice + (LOOKED if saw else ""),
-                           QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
+                           QUIET_MARKER if quiet else " ".join(led + [line.written() for line in said] + kept))
 
     @staticmethod
     def _take(eyes, timing: dict) -> bytes | None:
@@ -903,7 +958,9 @@ class Brain:
                         timing.setdefault("first_token", time.monotonic() - t0)
                         if "search" in timing:
                             timing.setdefault("answer", time.monotonic() - t0)
+                        seen = len(lines.memos)
                         new = lines.feed(event.text)
+                        self._respell(lines.memos[seen:])
                     elif event.type == "content_block_start" and event.content_block.type == "server_tool_use":
                         timing.setdefault("search", time.monotonic() - t0)
                         timing.pop("answer", None)  # the answer comes after the last search

@@ -143,12 +143,38 @@ def first_sound(audio: np.ndarray, sr: int) -> float:
     return float(np.argmax(rms >= rms.max() * 10 ** (SILENCE_DB / 20))) * _WINDOW_S
 
 
+def as_spoken(text: str, accent: str | None, chosen: set[str] | None = None,
+              say_as: dict[str, str] | None = None) -> str:
+    """The text as the voice is handed it: the accent's respellings
+    (accent.py), and each word of `say_as` in the spelling given for it, for
+    the family's words that the voice says wrong as written (rmo_chat/words.py).
+    "Saoirse's" is respelled with "Saoirse", but no other word that only
+    starts like one: "Don" is not in "don't", nor "Les" in "less". The accent
+    leaves these spellings alone: each stands as a single odd letter while it
+    works."""
+    if not say_as:
+        return accentuate(text, accent, chosen)
+    words = "|".join(re.escape(word) for word in sorted(say_as, key=len, reverse=True))
+    kept: list[str] = []
+
+    def hold(m: re.Match) -> str:
+        kept.append(say_as[m.group(0).lower()])
+        return chr(0xE000 + len(kept) - 1)
+
+    text = re.sub(rf"(?<!\w)(?:{words})(?=(?:['’]s)?(?![\w'’]))", hold, text, flags=re.IGNORECASE)
+    return re.sub("[-]", lambda m: kept[ord(m.group(0)) - 0xE000], accentuate(text, accent, chosen))
+
+
 def max_duration(text: str) -> float:
     weight = sum(3 if "가" <= ch <= "힣" else 1 for ch in text)
     return 2.0 + 0.16 * weight
 
 
 class RMOVoice:
+    # The app sets this to the family's words that have a "say as" spelling,
+    # read for each sentence (see `as_spoken`).
+    say_as: Callable[[], dict[str, str]] = dict
+
     def __init__(self, reference: Path = REFERENCE_WAV, temperature: float = TEMPERATURE,
                  language: str = LANGUAGE, accent: str | None = None, robot_fx: float | None = None):
         """`accent` and `robot_fx` default to RMO_ACCENT and RMO_ROBOT_FX, then to
@@ -189,7 +215,7 @@ class RMOVoice:
         bad one is remade, keeping the closest of MAX_TRIES. But a sentence
         longer than SHORT_CHARS starts playing, unjudged, as soon as the
         speaker is about to run out and MIN_QUEUED_S of it is ready."""
-        spoken = accentuate(text, self.accent, chosen)
+        spoken = as_spoken(text, self.accent, chosen, self.say_as())
         limit = max_duration(spoken)
         short = len(spoken) <= SHORT_CHARS
         best: tuple[float, np.ndarray] | None = None
