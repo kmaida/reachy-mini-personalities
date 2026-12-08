@@ -45,7 +45,12 @@ from effects import Robotizer, robotize
 log = logging.getLogger("rmo.voice")
 
 ROOT = Path(__file__).resolve().parent
-CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16"
+# The 6-bit copy of the model, not the full one (-bf16) the voice was picked on.
+# On the Mac mini (M6) the full one made audio 1.4 times faster than it plays
+# and this one 2.3 times, with no more off-pitch sentences, runaways or word
+# errors and the same match to the reference clip (2026-12-08; see the README,
+# "Time to first word"). To go back, end the name in -bf16.
+CLONE_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-6bit"
 REFERENCE_WAV = ROOT / "voice" / "reference.wav"
 SAMPLE_RATE = 24000
 LANGUAGE = "korean"

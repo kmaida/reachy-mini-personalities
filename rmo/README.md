@@ -37,7 +37,9 @@ Each turn:
 4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
 5. **Make sounds.** A reply can ask for a real sound, like a cow or a laser, and RMO plays the clip between its sentences (see "Sounds").
 
-**Not yet heard on the robot** (as of 2026-12-08). Four changes pass their checks but nobody has listened to them on RMO, so if a reply sounds odd, look here first, and take a line out once it has been heard:
+**Not yet heard on the robot** (as of 2026-12-08). Five changes pass their checks but nobody has listened to them on RMO, so if a reply sounds odd, look here first, and take a line out once it has been heard:
+
+- **The 6-bit copy of the voice model** (`CLONE_MODEL` in `rmo_tts.py`, since 2026-12-08 at 15:25): RMO not sounding quite like itself, or words coming out less clearly. The numbers say it is as good as the full copy (see "Time to first word"); no one has compared them by ear. End the name in `-bf16` and restart to go back.
 
 - **Numbers as words** (`rmo_chat/numbers.py`): a number, price, time, date or phone number read wrong or worded strangely. In a quiet try on the robot that morning, with RMO's volume at 10 of 100, answers with a date, a sum, a year and "nine one one" reached the voice with no digits in them, but the log doesn't show whether Claude had written digits, and nobody was listening.
 - **The more careful cut of the silence before a first word** (`SILENCE_DB` and `MIN_QUEUED_S` in `rmo_tts.py`): the start of a reply clipped, or a stutter inside its first sentence. In the same try it left out between 0.02 and 0.41 seconds a reply. The earlier cut, at -40 dB, was heard on the robot only for its timing; nobody has judged by ear how replies start.
@@ -546,6 +548,44 @@ A typical turn: 0.7 seconds of quiet to know the person finished, 1.0 to 1.8 sec
 
 The lines are in `logs/rmo.log` from 18:00:55 on 2026-12-07.
 
+**Measured on the Mac mini** (2026-12-08, 14:47), RMO's home since that day (Apple M6, 24 GB). The same 19 questions in the same order, asked by a Mac voice through the Mac mini's own speaker, after one warm-up question that wasn't counted; the questions and the rule that every timed turn counts were fixed before the run. All 19 were heard and timed. Nothing else was running but the Claude Code session asking the questions: the processor was 85% idle and memory 93% free. Music was playing in the basement; no line of it reached the app during the run and nothing talked over RMO.
+
+| Part | Mac mini, typical | Fastest to slowest | Personal Mac, typical |
+| --- | --- | --- | --- |
+| Time to first word | 2.38 seconds | 2.02 to 3.33 | 2.73 above; 2.45 over eight questions after the voice was rebuilt |
+| Quiet, to know the person finished | 0.71 | 0.70 to 0.77 | 0.71 |
+| Speech-to-text after the quiet | 0.00 | done inside the quiet in all 19 | 0.00 |
+| Claude's first sentence | 0.92 | 0.74 to 1.32 | 1.22 |
+| of which, Claude's first word | 0.76 | 0.60 to 1.02 | 0.78 |
+| Voice, to its first sound | 0.71 | 0.52 to 1.65 | 0.68 above; 0.50 after the rebuild |
+
+- **The total is no worse, but only because Claude answered faster that afternoon.** Claude's part doesn't run on the Mac. The parts that do are slower on the Mac mini than on the personal Mac (an M5 Pro).
+- **The voice is made about a third slower:** 1.50 times faster than it plays (1.21 to 1.64, over the 18 sentences made whole), against 2.28 times on the personal Mac (1.74 to 2.55, over 144 after the rebuild).
+- **A longer first sentence starts about 0.2 seconds later:** 0.71 seconds typical over 15 (0.52 to 0.91), against 0.50 (0.36 to 0.61). A short first sentence, made whole and judged first, took 1.26 to 1.65 seconds over 4, against 0.5 to 1.1.
+- **Speech-to-text took 0.32 seconds** (0.31 to 0.33) against 0.19, still inside the 0.7 seconds of quiet, so it adds nothing to a turn.
+- **No sentence waited in silence** in the middle of a reply, though the voice now has less in hand: 29 sentences started while still being made.
+- **Not measured:** search turns, turns with a look, and a turn while someone else is using the Mac mini.
+
+The lines are in `logs/rmo.log` from 14:47:30 on 2026-12-08.
+
+**A lighter copy of the voice model, for the Mac mini** (2026-12-08, 15:00). The voice was slower on the Mac mini because of its chip, not its setup: low power mode was off, the daemon's job runs as an interactive program, and nothing else was running. RMO loaded the full copy of Qwen3-TTS 1.7B Base (`-bf16`); the same model is published at 8, 6 and 4 bits. All four made the 45 sentences RMO said in the run above, twice each (90 tries), taking turns sentence by sentence with the same accent respelling, and the full copy was made twice over to see the noise. Written down before the run: a lighter copy is taken only if, against the worse of the full copy's two runs, it has no more off-pitch sentences, no more that ran to the length limit, no more word errors when the app's speech-to-text writes them down, and a typical match to the reference clip no more than 0.02 lower (the app's own voice model); then the fastest that passes, if it is at least 15% faster.
+
+| Copy | Times faster than it plays | A longer sentence can start after: typical, slowest 1 in 10 | A short sentence, made whole | Off-pitch | Word errors | Match to the reference |
+| --- | --- | --- | --- | --- | --- | --- |
+| Full, first run | 1.38 | 0.88, 1.26 seconds | 1.56 seconds | 7 | 48 | 0.742 |
+| Full, second run | 1.41 | 0.70, 1.24 | 1.62 | 6 | 55 | 0.720 |
+| 8 bits | 2.01 | 0.58, 1.05 | 1.09 | 4 | 57 | 0.736 |
+| **6 bits** | 2.34 | 0.54, 1.06 | 0.95 | 4 | 46 | 0.735 |
+| 4 bits | 3.00 | 0.41, 0.86 | 0.85 | 2 | 54 | 0.673 |
+
+- **RMO now runs the 6-bit copy** (`CLONE_MODEL` in `rmo_tts.py`; end the name in `-bf16` to go back). It passed all four checks. The 8-bit copy missed on word errors by 2, which is inside the noise, but it is slower anyway. The 4-bit copy is the fastest and sounds least like the reference clip (0.673), so it was left out.
+- **One thing the rule didn't ask:** the 6-bit copy's least-alike tenth of sentences matched the reference a little less (0.589 against 0.627 and 0.637).
+- **Nobody has judged it by ear.** Five of the sentences are saved in both copies, before the robot effect, in `voice_samples/bits_2026-12-08/`; every try's numbers are in `logs/voice_bits_2026-12-08.json`. No sentence ran to the length limit in any copy.
+- **On the robot**, the 19 questions again at 15:28, after a restart: the voice took 0.47 seconds typical to its first sound (0.36 to 1.07) against 0.71 before. A longer first sentence started after 0.46 (0.36 to 0.57, over 13) against 0.71, and a short one after 0.78 to 1.07 (4) against 1.26 to 1.65. Whole sentences were made 2.69 times faster than they play (2.17 to 2.88, over 28) against 1.50, which is faster than the personal Mac made them (2.28). None waited in silence in the middle of a reply.
+- **Time to first word in that run was 2.67 seconds typical**, not better than the 2.38 above, for two reasons that aren't the voice. Claude took longer (1.03 seconds to its first word against 0.76). And people were talking near the robot: two questions were lost under their speech, five replies were talked over, and one turn waited 12 seconds for them to stop, so 17 of 19 were timed. Quiet plus voice, the parts the Mac mini decides, came to 1.18 seconds typical against 1.42.
+
+The lines are in `logs/rmo.log` from 15:28:35 on 2026-12-08.
+
 **Which sentences play while they are made, rebuilt** (2026-12-07, later that evening). Two waits came from the same rule. A reply's first sentence played while it was being made, after the pitch guard had read its first 1.28 seconds, and about a quarter of those reads sent it back to be made again at 0.6 seconds a try. Every later sentence was made whole before any of it played, so a long sentence after a short one left RMO silent in the middle of a reply (about five seconds once, before a sentence full of numbers, on a busy Mac). GPT, Gemini and a Codex model were each given the code, the timings and 240 fresh tries (60 first sentences from the log, four tries each), and asked from scratch what they would do. All three said the same two things, and the tries bore both out:
 
 - **Only short sentences are off pitch.** All 11 off-pitch tries of the 240 were sentences of 25 characters or fewer (11 of 72 tries); none of the 168 longer ones was. A long sentence often opens high and settles, so its first second says little about the whole: the old read of that second turned away 24 of those 168 good tries and caught nothing. In a short sentence the opening is most of the sentence.
@@ -714,7 +754,7 @@ It speaks through Pollen's hosted Qwen3-TTS service, which always sets the langu
 
 ## Setup
 
-The Python environment installs with `uv sync`. The first run downloads two Qwen3-TTS models from Hugging Face, about 4 GB each: the CustomVoice model (Sohee, for making sample clips) and the Base model (for cloning). The app also uses Whisper large-v3-turbo (about 1.6 GB) and, for faces, SFace (37 MB); without SFace RMO runs but knows nobody by sight. `make_sounds.py` downloads Stable Audio 3 small SFX (3.5 GB) the first time it makes a sound from a description; RMO itself only needs the clips in `sounds/`.
+The Python environment installs with `uv sync`. The first run downloads two Qwen3-TTS models from Hugging Face: the CustomVoice model (about 4 GB; Sohee, for making sample clips) and the 6-bit copy of the Base model (2.5 GB; for cloning). The app also uses Whisper large-v3-turbo (about 1.6 GB) and, for faces, SFace (37 MB); without SFace RMO runs but knows nobody by sight. `make_sounds.py` downloads Stable Audio 3 small SFX (3.5 GB) the first time it makes a sound from a description; RMO itself only needs the clips in `sounds/`.
 
 `rmo_voice.py` needs an OpenAI key in `personalities/.env` (gitignored):
 
