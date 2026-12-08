@@ -7,6 +7,8 @@
   - every sound make_sounds.py lists has its clip in sounds/
   - in the app's own loop, with stand-ins for the robot: the clip is queued between the sentences around it, the
     voice is never asked to say the tag, and Claude sees its tag in the history
+  - RMO's own beeps play by themselves: a ding before a due timer, power down after the nap line, power up
+    before the wake line, and each has its clip in sounds/
   - a sound that had started when someone talked over RMO stays in the history: RMO knows it played it
 """
 
@@ -32,7 +34,7 @@ from test_timers import Clock, _Ears, _Speaker, _Voice, clip  # noqa: E402
 import make_sounds  # noqa: E402
 from rmo_chat import app as app_mod  # noqa: E402
 from rmo_chat import brain as brain_mod  # noqa: E402
-from rmo_chat.app import RMOChat, heard_before  # noqa: E402
+from rmo_chat.app import DUE_SOUND, NAP_LINES, NAP_SOUND, WAKE_LINES, WAKE_SOUND, RMOChat, heard_before  # noqa: E402
 from rmo_chat.brain import Brain, Line, _Lines, system_prompt  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
@@ -176,8 +178,9 @@ class InTheApp(unittest.TestCase):
         for line in lines:
             ears.says(*line)
         folder = Path(self.dir.name)
-        sounds = {name: clip(f"<{name}>") for name in ("cow", "fanfare")}
-        brain = Brain(Notes(folder / "notes.md"), Timers(folder / "timers.json"), tags=["dance"], sounds=list(sounds))
+        sounds = {name: clip(f"<{name}>") for name in ("cow", "fanfare", DUE_SOUND, NAP_SOUND, WAKE_SOUND)}
+        brain = Brain(Notes(folder / "notes.md"), Timers(folder / "timers.json", now=self.clock), tags=["dance"],
+                      sounds=list(sounds))
         RMOChat.__new__(RMOChat)._converse(mock.MagicMock(), self.speaker, self.motion, self.voice, ears, brain, Gate(),
                                            brain.timers, mock.MagicMock(), threading.Event(), sounds)
         self.assertEqual(self.claude.replies, [])
@@ -202,6 +205,19 @@ class InTheApp(unittest.TestCase):
         start = next(when for when, text in self.speaker.played if text == "<fanfare>")
         at = next(call.kwargs["at"] for call in self.motion.play.mock_calls if call.args == ("dance",))
         self.assertAlmostEqual(at - self.speaker.t0, start, delta=0.01)
+
+    def test_rmos_own_beeps(self):
+        played = self.run_app([(5, "Armo, set a timer for ten seconds."), (9, "Armo, go to sleep."), (22, "Armo, wake up.")],
+                              ["Okay, ten seconds! [timer: 10 | egg]"])
+        nap_line, ding, timer, power_up, wake_line = played[1], *played[3:7]
+        self.assertIn(nap_line, NAP_LINES)
+        self.assertEqual(played[2], f"<{NAP_SOUND}>")
+        # The timer came due during the nap: the ding is held like its line, so talking over it doesn't stop it.
+        self.assertEqual((ding, timer), (f"<{DUE_SOUND}>", "Ding ding ding, the egg timer is done!"))
+        self.assertLessEqual({ding, timer}, self.speaker.held)
+        self.assertEqual(power_up, f"<{WAKE_SOUND}>")
+        self.assertIn(wake_line, WAKE_LINES)
+        self.assertLessEqual({DUE_SOUND, NAP_SOUND, WAKE_SOUND}, set(load()))  # and RMO has all three clips
 
 
 class TalkedOver(unittest.TestCase):

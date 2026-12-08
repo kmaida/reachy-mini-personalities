@@ -13,7 +13,10 @@
             starts with a tag such as [laugh] also gets that move (moves.py),
             started as the sentence starts playing
     sounds  [sound: cow] in a reply plays that clip (sounds.py) where the tag
-            stands, queued on the speaker between the sentences around it
+            stands, queued on the speaker between the sentences around it.
+            Three of RMO's own beeps play by themselves: a ding before a due
+            timer or reminder, power down after the nap line, power up
+            before the wake line
     notes   a reply that ends with [remember: ...] or [forget: ...] changes
             what RMO knows about the family from one conversation to the next
             (memory.py); the tags are never spoken
@@ -107,6 +110,8 @@ WAKE_LINES = [
 # the voice takes 1.3 to 2.5 seconds to make one.
 PREPARE_S = 4.0
 DUE_MOVE = "excited"
+# RMO's own beeps, which the app plays by itself (the clips are in sounds/).
+DUE_SOUND, NAP_SOUND, WAKE_SOUND = "ding", "power down", "power up"
 
 
 class RMOChat(ReachyMiniApp):
@@ -168,7 +173,8 @@ class RMOChat(ReachyMiniApp):
         in `_respond`, for a line that got this far: awake, past the gate,
         and on its way to Claude. Otherwise it is only closed for a nap and
         opened again after. `sounds` are the clips a reply can ask for, the
-        ones `brain` was told of."""
+        ones `brain` was told of, and the ones RMO's own beeps come from."""
+        beeps = sounds or {}
         napping = False
         answered: tuple[str, float] | None = None  # the last line RMO answered, and when its answer began
         self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
@@ -184,7 +190,8 @@ class RMOChat(ReachyMiniApp):
             if turn is None:
                 if stop_event.is_set() or listener.dead:
                     break
-                self._announce(mic, motion, voice, listener, brain, gate, timers, napping, stop_event)
+                self._announce(mic, motion, voice, listener, brain, gate, timers, napping, stop_event,
+                               beeps.get(DUE_SOUND))
                 continue
             heard_at = time.monotonic()
             text = listener.words(turn)  # often written down already, during the quiet that ended the turn
@@ -204,7 +211,7 @@ class RMOChat(ReachyMiniApp):
                 listener.head_start = True
                 wake(reachy_mini, motion)
                 eyes.camera.open()
-                self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello")
+                self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello", before=beeps.get(WAKE_SOUND))
                 brain.spoke_at = time.monotonic()
                 gate.spoke(brain.spoke_at)
                 continue
@@ -213,7 +220,7 @@ class RMOChat(ReachyMiniApp):
                 continue
             if order == "sleep":
                 log.info("told to nap: sleeping until the wake phrase")
-                self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy")
+                self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy", after=beeps.get(NAP_SOUND))
                 eyes.camera.close()  # a napping RMO reads no camera
                 brain.stop_learning()  # and is done listening for a voice to learn
                 nap(reachy_mini, motion)
@@ -264,13 +271,15 @@ class RMOChat(ReachyMiniApp):
 
     _made: tuple[str, np.ndarray] | None = None  # a due line, voiced and waiting for its moment
 
-    def _announce(self, mic, motion, voice, listener, brain, gate, timers, napping: bool, stop_event) -> None:
+    def _announce(self, mic, motion, voice, listener, brain, gate, timers, napping: bool, stop_event,
+                  ding: np.ndarray | None = None) -> None:
         """Say the timer or reminder that is due (or will be within PREPARE_S),
-        in a moment when nobody is speaking. If someone starts before its
-        time, nothing is said now: the line keeps, and the loop comes back
-        here in the next quiet moment. Once begun the line is said to the end,
-        whoever talks over it: it's short, and it is there to be heard. During
-        a nap RMO says it lying down, without moving, and stays asleep."""
+        in a moment when nobody is speaking, with the `ding` before it. If
+        someone starts before its time, nothing is said now: the line keeps,
+        and the loop comes back here in the next quiet moment. Once begun the
+        line is said to the end, whoever talks over it: it's short, and it is
+        there to be heard. During a nap RMO says it lying down, without
+        moving, and stays asleep."""
         due = timers.due(PREPARE_S)
         if not due:  # dropped as too late since the loop looked
             return
@@ -292,7 +301,7 @@ class RMOChat(ReachyMiniApp):
         if audio.size == 0:
             log.warning("the voice couldn't make this line; counting it as said: %s", line)
         log.info("%s%s: %s", "napping, but saying it: " if napping else "", item.name, line)
-        self._play(mic, None if napping else motion, audio, move=DUE_MOVE, hold=True)
+        self._play(mic, None if napping else motion, ding, audio, move=DUE_MOVE, hold=True)
         timers.said(item)
         brain.announced(item.name, line)
         brain.spoke_at = time.monotonic()
@@ -425,25 +434,32 @@ class RMOChat(ReachyMiniApp):
             end = span[1]
         return None if start is None else (start, end)
 
-    def _say(self, mic: RobotAudio, motion: Motion, voice: RMOVoice, line: str, move: str | None = None) -> None:
-        """Say a fixed line, with a move if one is named, and wait for it to
-        finish (or be interrupted)."""
+    def _say(self, mic: RobotAudio, motion: Motion, voice: RMOVoice, line: str, move: str | None = None,
+             before: np.ndarray | None = None, after: np.ndarray | None = None) -> None:
+        """Say a fixed line, with a move if one is named and a beep before or
+        after it if one is given, and wait for it to finish (or be interrupted)."""
         mic.resume()
-        self._play(mic, motion, voice.line(line), move)
+        self._play(mic, motion, before, voice.line(line), after, move=move)
 
     @staticmethod
-    def _play(mic: RobotAudio, motion: Motion | None, audio: np.ndarray, move: str | None = None,
+    def _play(mic: RobotAudio, motion: Motion | None, *pieces: np.ndarray | None, move: str | None = None,
               hold: bool = False) -> None:
-        """Play a line that is already voiced, and wait for it to finish (or
-        be interrupted). With no `motion` (a nap) the body stays as it is.
-        With `hold`, talking over it doesn't stop it (see robot_audio.py)."""
+        """Play a line that is already voiced, and any beep with it, a
+        sentence's pause apart, and wait for them to finish (or be
+        interrupted). A piece that is None is a beep RMO has no clip for.
+        With no `motion` (a nap) the body stays as it is. With `hold`,
+        talking over it doesn't stop it (see robot_audio.py)."""
         mic.resume()
         if motion is not None:
             motion.set(SPEAKING)
             if move:
                 motion.play(move)
+        gap = np.zeros(int(SAMPLE_RATE * SENTENCE_GAP_S), dtype=np.float32)
         try:
-            mic.play(audio, SAMPLE_RATE, hold=hold)
+            for i, audio in enumerate(piece for piece in pieces if piece is not None and piece.size):
+                if i:
+                    mic.play(gap, SAMPLE_RATE, hold=hold)
+                mic.play(audio, SAMPLE_RATE, hold=hold)
             # A held line is held until its sound has left the room too.
             while mic.echoing if hold else mic.speaking:
                 time.sleep(0.05)
