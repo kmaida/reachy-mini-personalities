@@ -526,6 +526,16 @@ On a search turn, Claude starts the search 0.8 to 2.0 seconds into the request; 
 
 With Claude Haiku 5.5, Claude's part was about half as long, but its answers were looser (it said its camera could see the sun). Opus 5.5 took about 1.5 seconds and sometimes up to 3.
 
+**Haiku was measured against Sonnet, and Sonnet stays** (2026-12-07). `scene_check.py` over the 53 scenes, twice, with the rule written down first: Haiku only if it failed no more checks than Sonnet's worse run and its typical first sentence came at least 0.3 seconds sooner. As the app sends its request, Haiku 5.5 thinks before every answer and was slower (2.30 seconds against 1.18 on two trial scenes), so it was run with `"thinking": {"type": "disabled"}`.
+
+| | Failed checks, of 152 | First sentence: typical, slowest 1 in 10 |
+| --- | --- | --- |
+| Sonnet 5.5, as it is now | 0 | 0.92, 1.59 seconds |
+| Sonnet 5.5, again | 3 | 0.96, 1.54 seconds |
+| Haiku 5.5, thinking off | 6 | 0.93, 1.22 seconds |
+
+Haiku was no sooner on a typical line (0.06 seconds, inside the noise); it only trimmed the slow ones. It answered three lines that weren't for RMO ("I need to leave by eight tomorrow for the dentist.", both times), stayed quiet for "Are you a robot?" once, and once didn't say it had no note of someone's favorite color. Sonnet's three misses were all on one garbled line.
+
 **Turning Sonnet's thinking off was tried, and left out** (2026-12-07). Sonnet 5.5 decides for itself whether to think before it answers; `thinking: {"type": "between_tools"}` stops it. `scene_check.py` ran RMO's own `Brain` (its real prompt, tools and notes; no robot) over 53 short scenes, 76 lines in all, each with an answer code can check: a word that has to be there, staying quiet, a timer of the right length, a note saved, a move. Every scene was run as the app sends it now, the same again to see the noise, and with thinking off, taking turns scene by scene, twice over.
 
 | | Failed checks, of 152 | First sentence: typical, slowest 1 in 10 | First word from Claude, typical |
