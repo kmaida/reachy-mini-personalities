@@ -32,6 +32,12 @@ A reply can also ask for a move: a tag such as [laugh] at the start of a
 sentence (the tags are in moves.py). Each line handed to the voice carries the
 tag of its sentence, and the app plays that move as the line starts.
 
+A reply can ask for a sound the same way: [sound: cow], for a clip RMO has
+(sounds.py). The sound is a line of its own, handed over where its tag stands:
+whatever the reply said before the tag is spoken first, a finished sentence or
+not, and what comes after it is spoken after. A name RMO has no clip for is
+dropped like any stray tag, and Claude is told to make such a sound in words.
+
 RMO's notes about the family (memory.py) ride along the same way, with no extra
 request. They go with each message, beside the time, read fresh from the file;
 Claude ends a reply with [remember: ...] or [forget: ...] to change them. Those
@@ -95,6 +101,7 @@ from .faces import Faces, everyone, in_words
 from .memory import Notes
 from .moves import TAGS, describe
 from .numbers import spoken_numbers
+from .sounds import name_of
 from .timers import Timers
 from .voices import Voices, nameable
 from .voices import in_words as voice_in_words
@@ -141,7 +148,7 @@ APP_SECTION = """
 - You know the current time and date: they arrive with each message.
 - People can interrupt you. When someone talks over you, you stop, and their message says so. Answer what they said; don't pick up where you left off unless they ask. The message you were answering is then marked with what you were about to say and nobody heard. If they ask for something that was in it, you already have the answer: tell them, without searching again. It is only what you meant to say then: the notes, the timers and the forecast that come with the newest message are what is true now.
 - Speech-to-text can mishear. If a message with your name in it looks garbled or cut off, ask them to say it again. A garbled message without your name is not for you: [quiet].
-{moving}
+{moving}{sounds}
 ## YOUR EYES
 - You have a camera, but you see only when someone asks you to look. Then one picture is taken and comes with their message, and the note beside the message says "You looked". The rest of the time you see nothing at all, and nothing is recorded; say so if someone asks.
 - If a picture came with the message, answer from it. Never write [look] then: you have already looked.
@@ -219,6 +226,16 @@ MOVING = """
 - Write only tags from this list, exactly as they are. Never describe a movement in words.
 """
 NO_MOVING = """- Right now you can't move on command either.
+"""
+# Left out when RMO has no clips: asked for a sound, Claude then makes it in words anyway.
+SOUNDS = """
+## MAKING SOUNDS
+- You can play real sounds through your speaker: animal noises and sound effects. Write [sound: name] where the sound belongs, between two sentences, or at the very start or end of your reply: "Armo knows that one! [sound: cow] That is what a cow says." The tag is never spoken. What you write before it is said first, and what you write after it is said after. Say at least a few words before a sound, or start right with it: not "Listen! [sound: cow]".
+- The sounds: {names}.
+- Play one when someone asks for a sound ("what does a sheep say?", "make a laser noise", "do the rooster"), and when a sound is the point of what you're doing: a guess-the-sound game, or a story someone asked you to tell with sound effects. A plain answer to a plain question needs none. At most three in a reply; a story with sound effects can have a few more.
+- The sound speaks for itself, so don't spell it out in words ("moo") beside its tag.
+- In a guessing game, play one sound, ask what it was, and don't name it until someone guesses. You'll see your own tag in the conversation, so you know the answer.
+- Write only names from this list, exactly as they are. When someone asks for a sound that isn't there, make it with your own voice instead, inside a sentence of at least a few words: "Armo thinks a narwhal goes eee, eee, click click click!" Never say you played a sound without writing its tag.
 """
 WEATHER_HOME = ("You live in {home}. When someone asks about the weather, and neither they nor the talk just before"
                 " says where, they mean there.")
@@ -299,21 +316,25 @@ _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta]: what a reply asks RMO to keep or drop
 _MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget|learn face|learn voice|timer|remind|cancel)"
                    r"\s*:\s*([^\[\]]*)\]", re.I)
+_SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
 # such lines up to three times before RMO's first word.
 MIN_WORDS = 3
 
 
-def system_prompt(tags: list[str], forecast: bool = False) -> str:
+def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | None = None) -> str:
     """`tags` are the moves this robot can make now (none: it can't move on
-    command). `forecast`: the forecast for home will come with the messages."""
+    command). `forecast`: the forecast for home will come with the messages.
+    `sounds` are the names of the clips RMO can play (none: it has none)."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
     weather = WEATHER_HOME.format(home=home) + (WEATHER_FORECAST if forecast else "") if CITY else WEATHER_ASK
     moving = MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING
-    return body.strip() + APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
+    making = SOUNDS.replace("{names}", ", ".join(sounds)) if sounds else ""
+    return body.strip() + (APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
+                           .replace("{sounds}", making))
 
 
 def speakable(text: str) -> str:
@@ -334,7 +355,8 @@ def speakable(text: str) -> str:
     text = text.replace("°", " degrees").replace("%", " percent")
     text = text.replace("&", " and ").replace("RMO", "Armo")
     text = spoken_numbers(text)  # the voice misreads big numbers left in digits (see numbers.py)
-    return re.sub(r"\s+", " ", text).strip()
+    # "A cow goes [sound: cow]. And a pig..." leaves the full stop at the start of what comes next.
+    return re.sub(r"\s+", " ", text).strip().lstrip(".,;:!?… ")
 
 
 def local_place() -> dict:
@@ -367,28 +389,36 @@ def web_search_tool() -> dict:
 
 
 class Line(NamedTuple):
-    """Something for RMO to say, and the move to make as it starts. `text` is
-    empty when the reply asked for a move with no words after it."""
+    """Something for RMO to say or a sound for it to play, and the move to
+    make as it starts. A line has words or a sound, never both; with neither,
+    the reply asked for a move with nothing to hear after it."""
 
     text: str
     move: str | None = None
+    sound: str | None = None
+
+    def heard(self) -> str:
+        """What there is to hear of it: its words, or its sound, as its tag."""
+        return f"[sound: {self.sound}]" if self.sound else self.text
 
     def written(self) -> str:
         """As Claude wrote it, for the history: seeing its own tags there is
         what keeps Claude using them."""
-        return f"[{self.move}] {self.text}".strip() if self.move else self.text
+        return f"[{self.move}] {self.heard()}".strip() if self.move else self.heard()
 
 
 class _Lines:
     """Streamed text in, lines for the voice out: a sentence at a time, short
-    ones joined onto the next, each with the move its tag asked for. Holds back
+    ones joined onto the next, each with the move its tag asked for. A sound
+    tag is a line of its own, in its place among the sentences. Holds back
     a reply that starts like the quiet marker or the look marker until it's
     clear whether it is one. [remember: ...] and [forget: ...], and
     [timer: ...], [remind: ...] and [cancel: ...], are taken out and listed in
     `memos`."""
 
-    def __init__(self, tags: frozenset[str] = frozenset(TAGS)) -> None:
+    def __init__(self, tags: frozenset[str] = frozenset(TAGS), sounds: frozenset[str] = frozenset()) -> None:
         self.tags = tags
+        self.sounds = sounds
         self.buf = ""
         self.held = ""
         self.move: str | None = None  # the tag waiting for its line
@@ -420,16 +450,36 @@ class _Lines:
         if cut < 0 or "]" in rest[cut:]:
             cut = len(rest)
         ready, waiting = rest[:cut], rest[cut:]
-        out = []
-        while m := _SENTENCE_END.match(ready):
-            ready = ready[m.end():]
-            text = self._take(m.group(1))
-            if len(text.split()) < MIN_WORDS:
-                self.held = text
+        out: list[Line] = []
+        # A sound plays where its tag stands. Everything written before the
+        # tag is said first, even a short line or half a sentence, and the
+        # sound takes a move tag that was still waiting for its words.
+        while m := _SOUND.search(ready):
+            before, name, ready = ready[:m.start()], name_of(m.group(1)), ready[m.end():]
+            if name not in self.sounds:
+                log.info("the reply asked for a sound RMO doesn't have: %s", name)
+                ready = f"{before} {ready}"
                 continue
-            out.append(self._line(text))
+            lines, unfinished = self._sentences(before)
+            text = self._take(unfinished)
+            out += lines + ([self._line(text)] if text else []) + [self._line("", name)]
+        lines, ready = self._sentences(ready)
         self.buf = ready + waiting
-        return out
+        return out + lines
+
+    def _sentences(self, text: str) -> tuple[list[Line], str]:
+        """The finished sentences at the start of `text` as lines, and what is
+        left of it after them. A sentence too short to voice alone is held for
+        the next line."""
+        out = []
+        while m := _SENTENCE_END.match(text):
+            text = text[m.end():]
+            words = self._take(m.group(1))
+            if len(words.split()) < MIN_WORDS:
+                self.held = words
+                continue
+            out.append(self._line(words))
+        return out, text
 
     def flush(self) -> list[Line]:
         """Everything not yet said, short or not: at the end of the reply, and
@@ -450,8 +500,8 @@ class _Lines:
                 self.move = tag.lower()
         return f"{self.held} {speakable(raw)}".strip()
 
-    def _line(self, text: str) -> Line:
-        line = Line(text, self.move)
+    def _line(self, text: str, sound: str | None = None) -> Line:
+        line = Line(text, self.move, sound)
         self.held, self.move = "", None
         return line
 
@@ -459,18 +509,20 @@ class _Lines:
 class Brain:
     def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
                  model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
-                 forecast: Forecast | None = None):
+                 forecast: Forecast | None = None, sounds: list[str] | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
         sight) and `voices` the voices (see voices.py; without it, nobody by
         sound). `tags` are the moves the robot can make (see moves.py); none
         by default. `forecast` is the forecast for home (see weather.py);
-        without it RMO searches the web for the weather."""
+        without it RMO searches the web for the weather. `sounds` are the
+        names of the clips RMO can play (see sounds.py); none by default."""
         self.client = anthropic.Anthropic()
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
+        self.sounds = frozenset(sounds or ())
         self.notes = notes
         self.timers = timers
         self.faces = faces
@@ -484,7 +536,7 @@ class Brain:
         # a face, a voice: saved, set, learned, forgotten or cancelled), in the
         # order done.
         self._undo: list[Callable[[], object]] = []
-        self.system = system_prompt(list(tags or ()), forecast is not None)
+        self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds))
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
@@ -604,7 +656,7 @@ class Brain:
         # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
         saw: bool | None = None
         picture: bytes | None = None
-        lines = _Lines(self.tags)
+        lines = _Lines(self.tags, self.sounds)
         in_voice = ""
         t0 = time.monotonic()
         try:
@@ -618,7 +670,7 @@ class Brain:
             if lines.look and saw is None and eyes is not None:
                 timing["asked_to_look"] = timing.pop("first_token", time.monotonic() - t0)
                 picture = self._take(eyes, timing)
-                saw, lines = picture is not None, _Lines(self.tags)
+                saw, lines = picture is not None, _Lines(self.tags, self.sounds)
                 final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
                                              said, timing, t0)
             for line in lines.flush():
@@ -652,7 +704,7 @@ class Brain:
             # included. The picture is not kept: only that RMO looked. Whose
             # voice the message was in is kept, so that a later message from
             # someone else doesn't make this one theirs.
-            self._said = " ".join(line.text for line in said if line.text)
+            self._said = " ".join(line.heard() for line in said if line.heard())
             self._add_turn(user_text + in_voice + (LOOKED if saw else ""),
                            QUIET_MARKER if quiet else " ".join([line.written() for line in said] + kept))
 

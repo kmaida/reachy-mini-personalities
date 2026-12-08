@@ -35,12 +35,15 @@ Each turn:
 3. **Speak.** The reply streams in and is spoken a sentence at a time in RMO's voice. Each sentence is made while the one before it plays, whole, and judged by the pitch guard before it is queued. A sentence the speaker has run out waiting for (the first of a reply, or a long one after a short one) plays while it is still being made, unless it is short (see "Time to first word"). Numbers that Claude left in digits are written out as words first (`rmo_chat/numbers.py`), because the voice, which reads English with its Korean setting, often says digits wrong. Measured on 2026-12-07 by making each sentence three times in RMO's voice, playing nothing, and writing it down again with the app's own speech-to-text: over 18 kinds of written numbers the voice got 38 of 54 right as digits ("Call 911" came out as "Call Nuiwon1", "12 miles" as "two miles", "$3.50" as "$3.05", "2026" as "2016", a phone number as gibberish) and 53 of 54 through the new code (the miss was "legs" heard as "rex", not a number). GPT, Gemini and Codex each read the first version and found real mistakes in it ("911" as "nine hundred eleven", a phone number read as a range, "21,001st" as "twenty-one thousand oneth", a hyphen deleted from "Pre- and post-game"); their cases are now tests, with 5,000 random strings that must come out with no digit left and no error. A 2000 to 2099 number is read as a year only when the words around it say so ("in 2026"), otherwise as a count ("2025 calories"). Not yet heard on the robot.
    When someone asks it to look, one picture from the camera goes with the line (see "Seeing"). Claude is also told who RMO's camera sees, if they had RMO learn their face (see "Faces"), and whose voice the line is in, if they had RMO learn their voice (see "Voices").
 4. **Move.** The body follows along by itself: slow breathing while it listens, a tilted head while it thinks, nods and antenna sways while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving").
+5. **Make sounds.** A reply can ask for a real sound, like a cow or a laser, and RMO plays the clip between its sentences (see "Sounds").
 
-**Not yet heard on the robot** (as of 2026-12-07). Three changes pass their checks but nobody has listened to them on RMO, so if a reply sounds odd, look here first, and take a line out once it has been heard:
+**Not yet heard on the robot** (as of 2026-12-08). Four changes pass their checks but nobody has listened to them on RMO, so if a reply sounds odd, look here first, and take a line out once it has been heard:
 
 - **Numbers as words** (`rmo_chat/numbers.py`): a number, price, time, date or phone number read wrong or worded strangely. In a quiet try on the robot that morning, with RMO's volume at 10 of 100, answers with a date, a sum, a year and "nine one one" reached the voice with no digits in them, but the log doesn't show whether Claude had written digits, and nobody was listening.
 - **The more careful cut of the silence before a first word** (`SILENCE_DB` and `MIN_QUEUED_S` in `rmo_tts.py`): the start of a reply clipped, or a stutter inside its first sentence. In the same try it left out between 0.02 and 0.41 seconds a reply. The earlier cut, at -40 dB, was heard on the robot only for its timing; nobody has judged by ear how replies start.
 - **Longer first sentences play without a pitch check** (`SHORT_CHARS` in `rmo_tts.py`): a reply whose first sentence starts high, even shrill, before it settles. Later sentences that open like that have always played, since they were judged on their whole length; first sentences used to be remade for it. The log has `voice: played unjudged at ... Hz` for each one, with `(outside 190-320)` when the whole sentence was off.
+
+- **Sounds** (`rmo_chat/sounds.py`, added 2026-12-08): nobody has heard a single clip, on the robot or anywhere else. Two outside listening models named each one correctly, which says it is recognizable, not that it sounds good. Listen for a clip that is too loud or too quiet beside the voice (`VOICE_RMS` and `PEAK`), one that sounds wrong through the robot effect (`ROBOT_FX`; 0 turns it off), and RMO stopping itself in the middle of a sound: the log then says `someone spoke over RMO` with nobody speaking. The mic chip cancels RMO's voice well enough that this never happened with speech, but no clip has been played through it yet.
 
 Tried in that quiet run, by the log: the head start's changes (no early speech-to-text for two lines of talk and the wake phrase during a nap, and back for the first question after waking) and "Asked twice, answered once" (see "What reaches Claude").
 
@@ -171,6 +174,65 @@ The mic chip reports where sound comes from, measured from wherever the head poi
 - **On the robot**, with a Mac voice asking: every move started with its sentence, and the voice's first sound took 0.66 seconds as before.
 - **Can the motors' noise pass for speech?** No. With the first, sharper playback: 73 seconds of the sharpest moves in silence started no turn, and a 31-second story with those moves the whole time had no speech-like run long enough to log. Four more karate moves and a dance in the app: the same.
 - `tests/test_moves.py` needs no robot (`.venv/bin/python -m unittest discover tests`): tags land on the right sentences and are never spoken, the quiet marker still works beside them, every recording a tag names is on this Mac and plays to its end, the loop never moves faster than its top speed, nothing it sends nods past the lip limit, and it turns toward a made-up voice.
+
+### Sounds
+
+"Armo, what does a cow say?" gets a real moo. Claude writes a tag where the sound belongs, like `Armo knows that one! [sound: cow] That is what a cow says.`, and the app queues that clip on the speaker between the two sentences. The tag is never spoken. A clip needs no voice, so it starts at once, and the sentence after it is made while it plays.
+
+RMO has 50 sounds, each a `.wav` in `sounds/`:
+
+- **Animals (18):** cow, sheep, goat, horse, rooster, chicken, duck, dog, cat, lion, elephant, wolf, owl, frog, bee, bird, crow, dinosaur.
+- **Weather, machines and the house (14):** thunder, wind, train, car horn, siren, race car, helicopter, doorbell, telephone, bell, clock, knock, footsteps, typing.
+- **For stories and games (12):** applause, drum roll, drums, fanfare, sad trombone, piano, whistle, boing, fireworks, magic, baby laughing, snore.
+- **Game sounds (6):** robot, laser, power up, power down, coin, ding.
+
+How it behaves:
+
+- **When Claude plays one.** When someone asks for a sound, and when a sound is the point: a guess-the-sound game, or a story with sound effects. A plain question gets none. In ten real requests on 2026-12-08, the cow, the laser, "a rooster and then a horse", a guessing game and a spooky story each got their sounds in the right places, and seven times eight, "how are you" and a spelling test got none. Claude's first token came no later than before (0.55 to 0.85 seconds).
+- **A sound RMO doesn't have.** Claude is told the names, and to make anything else with RMO's own voice, in words: asked for a narwhal, it said "Armo thinks it goes eee, eee, click click click, whistle!" If Claude writes a name that isn't there anyway, the tag is dropped and the log says which sound was asked for.
+- **Order.** A sound plays where its tag stands. Whatever the reply said before the tag is spoken first, even half a sentence, so "A cow goes [sound: cow] and a pig goes..." comes out in that order. Claude is asked to say at least a few words before a sound or to start with it, because the voice does one- and two-word lines badly.
+- **Talking over RMO** stops a sound like it stops a sentence. A sound that had started stays in the history as its tag, so in a guessing game RMO still knows what it played when someone shouts the answer over its question.
+- **A move can go with it.** `[dance] [sound: fanfare]` starts the dance as the fanfare starts.
+- **History.** Claude sees its own sound tags in the conversation history, as with moves.
+
+#### Where the clips come from
+
+They are made on this Mac by `make_sounds.py`. Nothing is recorded from anywhere.
+
+- **44 come from a text-to-sound model**, Stable Audio 3 small SFX (Stability AI), run through the same `mlx-audio` library as the voice. It is asked for "A single cow mooing loudly, close up, clean recording" and makes a clip in about a tenth of a second. The model is 3.5 GB in the Hugging Face cache (`mlx-community/stable-audio-3-small-sfx`), under Stability AI's Community License and Google's Gemma terms. It is only loaded by `make_sounds.py`, never while RMO runs.
+- **6 game sounds are a few tones each**, worked out in code in the same file: the same every time, and they need no model.
+
+To add a sound, describe it, listen, and try another take if it's off. RMO has it the next time it starts:
+
+```bash
+.venv/bin/python make_sounds.py narwhal --describe "A narwhal clicking and whistling under water" --play
+```
+
+```bash
+.venv/bin/python make_sounds.py narwhal --describe "A narwhal clicking and whistling under water" --take 2 --play
+```
+
+Any other `.wav` put in `sounds/` works too, named for what Claude should write (`fire truck.wav` is `[sound: fire truck]`).
+
+#### How a clip is made ready
+
+Every file in `sounds/` gets the same treatment when RMO starts (`ready` in `rmo_chat/sounds.py`), so a clip from anywhere fits:
+
+- One channel, at the voice's sample rate.
+- Nothing below 200 Hz. The robot's speaker can't play much under 250 Hz, and a rumble nobody hears would still count toward how loud the clip is taken to be.
+- The silence at both ends cut, at most 4 seconds long, with a short fade in and out.
+- As loud as the voice. RMO's voice was measured over 220 saved clips: its louder stretches sit at 0.047 (RMS) and its peaks at 0.30. A clip is brought to 0.05, then turned down if its peak would pass 0.8. Four clips that are mostly sharp knocks come out quieter for that: typing at about half the voice's loudness, and helicopter, snore and drums a little under it.
+- A little of the voice's robot effect (0.2, where the voice has 0.4), so a sound comes out of the same tin speaker as the voice.
+
+#### What was checked
+
+Nobody has listened to the clips (see "Not yet heard on the robot"). What stands in for that:
+
+- **Named blind by two listening models.** The model's takes differ a lot: of four takes of "a sheep", one was heard as a duck and one as a cow. So each take was played, as RMO plays it, to an outside model that takes sound (OpenAI's `gpt-audio-1.5`), which was asked only "what is making this sound?". Takes it named correctly, with nothing else audible, went to a second model (`gpt-audio`) with the same question. The take in `make_sounds.py` is one both named correctly. The 44 finished files in `sounds/` were then named once more, all correctly, with two soft spots: the goat was heard as a sheep that time, and the dinosaur is "a roar" to every listener (a lion's, an elephant's).
+- **What didn't pass and was left out.** 550 takes of 75 sounds were made, and 44 sounds were kept. Pig, monkey, snake, donkey, turkey, dolphin, rain, ocean, explosion and ghost are among those with no take that both models named. Several of them are low sounds that lose their body under 200 Hz. RMO makes them in its own voice.
+- **The game sounds** are not checked at all. The same two models, given a list to choose from, put them among game and robot sounds but not reliably on the right one (and often heard a falling pitch as rising), so their choices decided nothing. Each is a few lines of tones in `make_sounds.py`; listen with `--play` after changing one. A buzzer both models heard as a bell was left out.
+- `tests/test_sounds.py` needs no robot and no model: tags land in the right place and are never spoken, however the reply streams in; a clip is made ready the same whatever it was; every sound in `make_sounds.py` has its clip; in the app's own loop the clip is queued between its sentences and the voice is never handed the tag; and a sound that had started when someone talked over RMO stays in the history.
+- **One outside review.** GPT and Gemini each read the code once. Taken from it: a full stop left behind by a tag (`A cow goes [sound: cow].`) is no longer sent to the voice, and the code and tests got smaller. Not taken: getting the clips ready when they are made instead of when RMO starts (it takes 0.12 seconds for all 50, and the loudness and robot effect still have to be tuned by ear), and cases a reply would have to break the prompt to reach (a timer confirmed with only a sound).
 
 ### Looking things up
 
@@ -626,11 +688,13 @@ RMO_SEARCH_TOOL=web_search_20250305
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
-- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `numbers.py` writes numbers out as words for the voice; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `weather.py` reads the forecast for home; `camera.py` reads the camera and takes one picture when RMO is asked to look; `faces.py` knows the faces RMO was asked to learn, `voices.py` the voices, and `people.py` keeps the file they are in; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `numbers.py` writes numbers out as words for the voice; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `weather.py` reads the forecast for home; `camera.py` reads the camera and takes one picture when RMO is asked to look; `faces.py` knows the faces RMO was asked to learn, `voices.py` the voices, and `people.py` keeps the file they are in; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `sounds.py` reads the clips a reply can ask for and makes each ready to play; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `sounds/`: the clips RMO plays, one `.wav` per sound (see "Sounds").
+- `make_sounds.py`: makes those clips, from a description or from a few tones in code.
 - `memory/notes.md`: what RMO remembers (see "Memory"). Gitignored; it appears when the first note is saved.
 - `memory/timers.json`: the timers and reminders that are waiting (see "Timers and reminders"). Gitignored too.
 - `memory/people.json`: one record per person RMO was asked to learn, with a few signatures of their face (see "Faces") and of their voice (see "Voices"). Gitignored too.
-- `tests/`: checks that need no robot, for the moves (see "Moving"), for the name gate and nap phrases, for the memory, for the timers and reminders, for the forecast and cut-off replies, for seeing, for faces, for voices, and for the voice check's scoring.
+- `tests/`: checks that need no robot, for the moves (see "Moving"), for the sounds (see "Sounds"), for the name gate and nap phrases, for the memory, for the timers and reminders, for the forecast and cut-off replies, for seeing, for faces, for voices, and for the voice check's scoring.
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `voice_check.py`: reads real voices at the robot's mic and reports how well RMO's name and phrases are caught (see "Checking real voices").
 - `voice_who.py`: measures how well RMO tells voices apart, from folders of recordings (see "Voices").
@@ -648,7 +712,7 @@ It speaks through Pollen's hosted Qwen3-TTS service, which always sets the langu
 
 ## Setup
 
-The Python environment installs with `uv sync`. The first run downloads two Qwen3-TTS models from Hugging Face, about 4 GB each: the CustomVoice model (Sohee, for making sample clips) and the Base model (for cloning). The app also uses Whisper large-v3-turbo (about 1.6 GB) and, for faces, SFace (37 MB); without SFace RMO runs but knows nobody by sight.
+The Python environment installs with `uv sync`. The first run downloads two Qwen3-TTS models from Hugging Face, about 4 GB each: the CustomVoice model (Sohee, for making sample clips) and the Base model (for cloning). The app also uses Whisper large-v3-turbo (about 1.6 GB) and, for faces, SFace (37 MB); without SFace RMO runs but knows nobody by sight. `make_sounds.py` downloads Stable Audio 3 small SFX (3.5 GB) the first time it makes a sound from a description; RMO itself only needs the clips in `sounds/`.
 
 `rmo_voice.py` needs an OpenAI key in `personalities/.env` (gitignored):
 

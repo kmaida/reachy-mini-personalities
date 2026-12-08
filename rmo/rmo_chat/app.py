@@ -12,6 +12,8 @@
     move    the body follows along by itself (motion.py); a sentence that
             starts with a tag such as [laugh] also gets that move (moves.py),
             started as the sentence starts playing
+    sounds  [sound: cow] in a reply plays that clip (sounds.py) where the tag
+            stands, queued on the speaker between the sentences around it
     notes   a reply that ends with [remember: ...] or [forget: ...] changes
             what RMO knows about the family from one conversation to the next
             (memory.py); the tags are never spoken
@@ -70,7 +72,7 @@ from reachy_mini.utils.interpolation import distance_between_poses
 
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
 
-from .brain import CITY, Brain
+from .brain import CITY, Brain, Line
 from .camera import Camera
 from .faces import Faces
 from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words
@@ -79,6 +81,7 @@ from .memory import Notes
 from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import Moves
 from .robot_audio import RobotAudio
+from .sounds import load as load_sounds
 from .timers import Timers
 from .voices import Voices
 from .weather import LAT, LON, Forecast
@@ -121,6 +124,7 @@ class RMOChat(ReachyMiniApp):
         listener = Listener()
         listener.warm_up()
         moves = Moves()
+        sounds = load_sounds()
         notes = Notes()
         timers = Timers()
         faces = Faces()
@@ -135,10 +139,12 @@ class RMOChat(ReachyMiniApp):
         except Exception as e:  # the same for the voice model
             log.warning("can't load the voice model (%s): RMO will know nobody by voice", e)
             voices = None
-        brain = Brain(notes, timers, faces, voices, tags=moves.tags, forecast=forecast)
-        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d notes, %d timers and reminders, %d faces, %d voices)",
-                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(notes.load()),
-                 len(timers.items), len(faces.names()) if faces else 0, len(voices.names()) if voices else 0)
+        brain = Brain(notes, timers, faces, voices, tags=moves.tags, forecast=forecast, sounds=list(sounds))
+        log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d timers and reminders,"
+                 " %d faces, %d voices)",
+                 time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(sounds),
+                 len(notes.load()), len(timers.items), len(faces.names()) if faces else 0,
+                 len(voices.names()) if voices else 0)
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
@@ -149,18 +155,20 @@ class RMOChat(ReachyMiniApp):
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
         try:
-            self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event)
+            self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds)
         finally:
             motion.stop()
             camera.close()
             mic.close()
 
-    def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event) -> None:
+    def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event,
+                  sounds: dict[str, np.ndarray] | None = None) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
         the tests can drive it with stand-ins and no robot.) `eyes` is used
         in `_respond`, for a line that got this far: awake, past the gate,
         and on its way to Claude. Otherwise it is only closed for a nap and
-        opened again after."""
+        opened again after. `sounds` are the clips a reply can ask for, the
+        ones `brain` was told of."""
         napping = False
         answered: tuple[str, float] | None = None  # the last line RMO answered, and when its answer began
         self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
@@ -245,7 +253,8 @@ class RMOChat(ReachyMiniApp):
                 continue
             log.info("heard (%s): %s", why, text)
             motion.set(THINKING)
-            began = self._respond(mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named=why == "name")
+            began = self._respond(mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named=why == "name",
+                                  sounds=sounds)
             if began is not None:
                 answered = (text, began)
                 gate.spoke(time.monotonic())
@@ -296,7 +305,7 @@ class RMOChat(ReachyMiniApp):
             log.info("%s: someone answered, so it isn't said again", item.name)
 
     def _respond(self, mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s,
-                 named: bool = True) -> float | None:
+                 named: bool = True, sounds: dict[str, np.ndarray] | None = None) -> float | None:
         """Answer a line. Returns when RMO began to (time.monotonic()), or
         None if it said nothing: the line wasn't for RMO. RMO looks when the
         line asks it to, by the rules in `Brain.reply`."""
@@ -305,7 +314,7 @@ class RMOChat(ReachyMiniApp):
         timing: dict = {}
         chosen: set[str] = set()  # the accent's R-word picks, kept across the reply
         gap = np.zeros(int(SAMPLE_RATE * SENTENCE_GAP_S), dtype=np.float32)
-        played: list[tuple[str, float, float]] = []  # each line, and when it starts and ends
+        played: list[tuple[Line, float, float]] = []  # each line, and when it starts and ends
         answer_logged = False
         claude_start = time.monotonic()
         reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
@@ -315,30 +324,32 @@ class RMOChat(ReachyMiniApp):
                 if mic.stopped:
                     break
                 got_sentence = time.monotonic()
-                sentence = line.text
-                if not sentence:  # a move with no words to go with it
+                if not (line.text or line.sound):  # a move with nothing to hear with it
                     motion.play(line.move)
                     continue
                 # The voice is told how long the speaker still has to play, and
                 # makes the sentence to fit: whole and judged while the one
                 # before it plays; sooner when everyone is waiting (the first
                 # sentence, the first after a search, a long one after a short
-                # one). See `RMOVoice.say`.
+                # one). See `RMOVoice.say`. A sound is a clip, ready as it is.
                 first = not played
                 answer = "answer" in timing and not answer_logged
                 if not first:
                     mic.play(gap, SAMPLE_RATE)
-                span = self._speak(mic, motion, voice, line, chosen)
+                span = self._speak(mic, motion, voice, line, chosen, sounds)
                 if span is not None:
                     if played and span[0] - played[-1][2] > SENTENCE_GAP_S + 0.05:
                         log.info("%.2fs of silence before the next sentence, beyond the pause",
                                  span[0] - played[-1][2] - SENTENCE_GAP_S)
-                    played.append((sentence, *span))
+                    played.append((line, *span))
                 if mic.stopped:
                     break
                 if span is None:
                     continue
-                log.info("said: %s", sentence)
+                if line.sound:
+                    log.info("played the sound: %s (%.1fs)", line.sound, span[1] - span[0])
+                else:
+                    log.info("said: %s", line.text)
                 if first:
                     # On a search turn the first line is said as the search
                     # starts, before Claude has written anything.
@@ -391,12 +402,15 @@ class RMOChat(ReachyMiniApp):
         return played[0][1] if played else mic.stopped_at
 
     @staticmethod
-    def _speak(mic, motion, voice, line, chosen) -> tuple[float, float] | None:
-        """Voice a line and queue it on the speaker; its move, if it has one,
-        starts when its first sound does. Returns when it starts and ends, or
-        None if none of it was queued (RMO had been interrupted)."""
+    def _speak(mic, motion, voice, line, chosen, sounds=None) -> tuple[float, float] | None:
+        """Voice a line, or take its sound's clip, and queue it on the
+        speaker; its move, if it has one, starts when its first sound does.
+        Returns when it starts and ends, or None if none of it was queued
+        (RMO had been interrupted)."""
         start = end = None
-        for chunk in voice.say(line.text, chosen, mic.quiet_in):
+        # A line has a sound only if `brain` was told RMO has that clip.
+        pieces = [sounds[line.sound]] if line.sound else voice.say(line.text, chosen, mic.quiet_in)
+        for chunk in pieces:
             if chunk.size == 0:
                 continue
             span = mic.play(chunk, SAMPLE_RATE)
@@ -475,13 +489,14 @@ class Eyes:
         return out
 
 
-def heard_before(played: list[tuple[str, float, float]], cut: float) -> str:
-    """Roughly the words of a reply that had played by `cut`: whole sentences,
-    plus the same share of the interrupted one's words as of its time."""
+def heard_before(played: list[tuple[Line, float, float]], cut: float) -> str:
+    """Roughly what had been heard of a reply by `cut`: whole sentences, plus
+    the same share of the interrupted one's words as of its time. A sound
+    counts, as its tag, once it has started: a second of a cow is a cow."""
     words: list[str] = []
-    for sentence, start, end in played:
-        w = sentence.split()
-        if end <= cut:
+    for line, start, end in played:
+        w = line.heard().split()
+        if end <= cut or (line.sound and start < cut):
             words += w
         elif start < cut:
             words += w[: int(len(w) * (cut - start) / (end - start))]
