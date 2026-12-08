@@ -382,8 +382,6 @@ class RMOChat(ReachyMiniApp):
                 return began
         finally:
             reply.close()  # ends Claude's stream if RMO was interrupted
-        if mic.stopped:
-            motion.cancel()  # someone talked over RMO: stop mid-move too, and listen
         if not played and not mic.stopped:
             # Nothing played (usually Claude stayed quiet: not for RMO).
             if not timing.get("quiet"):
@@ -394,6 +392,9 @@ class RMOChat(ReachyMiniApp):
         while mic.speaking:
             time.sleep(0.05)
         if mic.stopped:
+            # Someone talked over RMO, perhaps over its last sentence, when
+            # the reply had already ended: stop mid-move too, and listen.
+            motion.cancel()
             heard = heard_before(played, mic.stopped_at)
             brain.cut_short(heard)
             log.info("interrupted; got as far as: %s", heard or "(nothing)")
