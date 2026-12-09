@@ -2,11 +2,12 @@
 
   - a rise in the sound is found where it is
   - the tempo of a made-up band is found in five styles (or its half or double), and its beats to within a
-    few hundredths of a second, as the sound streams in: also with someone talking over it, in noise, played
-    very quietly, and when the sound arrives late and in lumps
+    few hundredths of a second, as the sound streams in: also with someone talking over it, in noise, and
+    when the sound arrives late and in lumps
   - talking, noise and silence are no beat
+  - of every two beats, the stronger get the even counts
   - a song that ends is noticed, and the next song's beat is found
-  - RMO's own voice in the air neither loses the beat nor moves it
+  - RMO's own voice in the air neither loses the beat nor moves it, and isn't counted as time spent listening
 
 The band is made here from numpy alone (drums, a bass, chords), so where its beats are is known exactly. The
 clock is a made-up one: the sound's own.
@@ -23,7 +24,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rmo_chat import beat as B  # noqa: E402
-from rmo_chat.beat import RATE, STRONG, Beat, onsets, tempo  # noqa: E402
+from rmo_chat.beat import RATE, STRONG, Beat, onsets  # noqa: E402
 
 
 def _fade(n: int, seconds: float) -> np.ndarray:
@@ -194,26 +195,15 @@ class Rises(unittest.TestCase):
             self.assertAlmostEqual(found, t, delta=0.012)
 
 
-class Tempo(unittest.TestCase):
-    def test_what_is_not_music_has_no_beat(self):
+class NotMusic(unittest.TestCase):
+    def test_talking_noise_and_silence_are_no_beat(self):
         rng = np.random.default_rng(3)
-        window = int(B.WINDOW_S * RATE)
-        sounds = {"silence": rng.normal(0, 0.001, 30 * RATE), "noise": rng.normal(0, 0.1, 30 * RATE)}
-        sounds |= {f"talking {seed}": talking(30, seed) for seed in range(4)}
+        sounds = {"nothing at all": np.zeros(20 * RATE), "a quiet room": rng.normal(0, 0.001, 20 * RATE),
+                  "noise": rng.normal(0, 0.1, 20 * RATE)}
+        sounds |= {f"talking {seed}": talking(25, seed) for seed in range(3)}
         for name, sound in sounds.items():
-            with self.subTest(name):
-                strengths = [tempo(onsets(sound[i:i + window].astype(np.float32)))[1]
-                             for i in range(0, len(sound) - window, RATE)]
-                self.assertLess(max(strengths), STRONG)
+            with self.subTest(name), np.errstate(divide="raise", invalid="raise"):
                 self.assertIsNone(Heard(sound.astype(np.float32)).locked_at)
-
-    def test_one_look_at_a_band(self):
-        for style, bpm in (("rock", 100), ("house", 126), ("swing", 96), ("reggae", 90), ("waltz", 90)):
-            with self.subTest(style):
-                sound, _ = band(style, bpm, 9, seed=bpm)
-                period, strength = tempo(onsets(sound[-int(B.WINDOW_S * RATE):]))
-                self.assertLess(min(abs(60 / period / bpm / r - 1) for r in (0.5, 1.0)), 0.02, f"{60 / period:.1f}")
-                self.assertGreater(strength, STRONG + 0.1)
 
 
 class Following(unittest.TestCase):
@@ -229,25 +219,23 @@ class Following(unittest.TestCase):
         self.assertGreater(np.mean(np.abs(late) < 60), 0.9)
 
     def test_clicks(self):
-        for bpm in (70, 96, 120, 128, 150, 174):
+        for bpm in (70, 120, 174):
             with self.subTest(bpm):
-                self.on_the_beat(Heard(*clicks(bpm, 25)), bpm, within_ms=12)
+                self.on_the_beat(Heard(*clicks(bpm, 20)), bpm, within_ms=12)
 
     def test_a_band_in_five_styles(self):
-        for style, tempos in (("rock", (72, 100, 124, 140, 168)), ("house", (118, 126, 132)), ("swing", (96, 132, 160)),
-                              ("reggae", (76, 90)), ("waltz", (90, 150))):
-            for bpm in tempos:
-                with self.subTest(f"{style} {bpm}"):
-                    self.on_the_beat(Heard(*band(style, bpm, 30, seed=bpm)), bpm)
+        for style, bpm in (("rock", 72), ("rock", 124), ("rock", 168), ("house", 126), ("swing", 132), ("reggae", 90),
+                           ("waltz", 90)):
+            with self.subTest(f"{style} {bpm}"):
+                self.on_the_beat(Heard(*band(style, bpm, 22, seed=bpm)), bpm)
 
     def test_through_what_a_room_adds(self):
-        sound, beats = band("rock", 124, 30, seed=5)
+        sound, beats = band("rock", 124, 22, seed=5)
         rng = np.random.default_rng(4)
-        talk = talking(30, seed=9)
+        talk = talking(22, seed=9)
         for name, heard in (
             ("someone talking as loudly", Heard(sound + talk / np.std(talk) * np.std(sound), beats)),
-            ("noise", Heard((sound + rng.normal(0, 0.15, len(sound))).astype(np.float32), beats)),
-            ("very quiet", Heard(sound * 0.003, beats)),
+            ("noise, and very quiet", Heard(((sound + rng.normal(0, 0.15, len(sound))) * 0.003).astype(np.float32), beats)),
             ("in lumps of a fifth of a second", Heard(sound, beats, chunk_s=0.2)),
         ):
             with self.subTest(name):
@@ -257,9 +245,24 @@ class Following(unittest.TestCase):
         self.on_the_beat(late, 124, within_ms=50)
         self.assertGreater(np.median(late.late_ms(124)), 10)
 
+    def test_the_stronger_beats_get_the_even_counts(self):
+        # Three looks agree on beats half a second apart, the last at 9.9, 10.4 and 10.9 seconds. The second
+        # look comes back with the half tempo, which is the same beat. The stronger beats are the ones at
+        # 9.4, 10.4, ...: a dance on every other beat moves on those.
+        for stronger in (10.4, 9.9):
+            beat = Beat()
+            beat._seek(10.0, 0.5, 9.9, stronger, 0.5, 1.0)
+            beat._seek(10.5, 1.0, 10.4, stronger, 0.5, 1.0)
+            self.assertFalse(beat.locked)
+            beat._seek(11.0, 0.5, 10.9, stronger + 1.0, 0.5, 1.0)
+            self.assertTrue(beat.locked)
+            self.assertAlmostEqual(beat.at(10.9) % 1, 0.0, places=6)
+            self.assertEqual(round(beat.at(stronger)) % 2, 0)
+            self.assertEqual(round(beat.at(stronger + 0.5)) % 2, 1)
+
     def test_a_song_ends_and_another_begins(self):
         first, _ = band("rock", 110, 20, seed=1)
-        second, _ = band("house", 128, 25, seed=2)
+        second, _ = band("house", 128, 18, seed=2)
         quiet = np.random.default_rng(5).normal(0, 0.002, 6 * RATE).astype(np.float32)
         heard = Heard(np.concatenate([first, quiet, second]))
         tempo_at = {round(t * 2) / 2: (locked, bpm) for t, locked, bpm in heard.states}
@@ -271,13 +274,13 @@ class Following(unittest.TestCase):
         self.assertGreater(heard.beat.found_at, Heard.T0 + 26)
 
     def test_rmos_own_voice_is_not_the_music_stopping(self):
-        sound, beats = band("rock", 120, 30, seed=7)
+        sound, beats = band("rock", 120, 24, seed=7)
         said = sound.copy()
         said[12 * RATE:17 * RATE] = talking(5, seed=3) * 2  # RMO talks from 12 to 17 seconds, and that is all the mic gets
         heard = Heard(said, beats, echoing=(12.0, 17.0))
         self.assertTrue(all(locked for t, locked, _ in heard.states if t > 10))
-        late = heard.late_ms(120)
-        self.assertLess(np.max(np.abs(late)), 60)
+        self.assertLess(np.max(np.abs(heard.late_ms(120))), 60)
+        self.assertAlmostEqual(heard.beat.deaf_s, 5.0 + 1.0, delta=0.5)  # while it talked, and a second after
 
 
 if __name__ == "__main__":

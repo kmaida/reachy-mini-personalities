@@ -5,15 +5,16 @@
     loop lets it, or to nod past the front lip, at any tempo RMO dances at
   - RMO dances only while it has a beat, the head and the antennas each ahead of the count by their own lead;
     a fast beat gets a nod on every other one
-  - no beat found, or the beat lost for a while, ends the dance by itself
+  - no beat found, or the beat lost for a while, ends the dance by itself; time RMO spent talking doesn't count
   - the body: the tag starts it and stops it; listening, RMO dances, or cocks its head while it has no beat;
     it doesn't follow faces meanwhile; thinking and speaking look as always
   - the listener: over music a voice doesn't stop RMO, a line is cut after eight seconds, and the singer isn't
     someone speaking; every chunk of sound reaches the beat follower
-  - "Armo, stop dancing" and what isn't that
+  - "stop dancing" and what isn't that
   - what Claude is told: the two tags, the section about dancing, and that RMO is dancing while it is
   - in the app's own loop: the dance starts with the reply; the song's words go nowhere, even right after RMO
-    spoke; "Armo, stop" ends it without Claude; a question with RMO's name is answered and the dance goes on;
+    spoke; "Armo, stop" ends it without Claude, and so does "Armo?" and then "stop dancing"; a question with
+    RMO's name is answered and the dance goes on;
     a nap ends it; RMO says by itself that it found no beat, or that the music stopped
 """
 
@@ -61,6 +62,7 @@ class _Beat:
         self.found_at: float | None = None
         self.lost_at: float | None = None
         self.started = self.stopped = 0
+        self.deaf_s = 0.0
         self.chunks: list[tuple[int, float, bool]] = []
 
     @property
@@ -149,6 +151,9 @@ class Mode(unittest.TestCase):
         t0 = time.monotonic()
         self.assertIsNone(dance.news(t0 + FIND_S - 1))
         self.assertEqual(dance.news(t0 + FIND_S + 1), NO_BEAT)
+        beat.deaf_s = 20.0  # RMO talked for 20 of those seconds: it hasn't listened for long enough yet
+        self.assertIsNone(dance.news(t0 + FIND_S + 19))
+        self.assertEqual(dance.news(t0 + FIND_S + 21), NO_BEAT)
         beat.find(t0 + 5)
         self.assertIsNone(dance.news(t0 + FIND_S + 1000))  # with a beat, it goes on as long as the music does
         beat.lose(t0 + 100)
@@ -292,11 +297,12 @@ class Stopping(unittest.TestCase):
         for line in ("Armo, stop dancing.", "Armo, stop!", "Armo stop", "Okay Armo, you can stop now.", "Stop, Armo.",
                      "Armo, that's enough.", "Hey Armo, stop it please.", "Armo, can you stop dancing?",
                      "Arno, enough dancing, thank you.", "Stop dancing, Armo!", "Armo, stop moving.", "Armo, hold still.",
-                     "Armo, freeze!", "Reachy, stop."):
+                     "Armo, freeze!", "Reachy, stop.", "Stop dancing."):
             self.assertTrue(stop_dancing(line), line)
 
     def test_what_does_not(self):
-        for line in ("Stop dancing.", "Don't stop me now", "Armo, don't stop dancing!", "Armo, never stop dancing.",
+        for line in ("Don't stop me now", "Armo, don't stop dancing!", "Armo, never stop dancing.",
+                     "Armo, why did you stop dancing?", "Armo, when will you stop dancing?",
                      "Armo, stop the pasta timer.", "Armo, what time is it?", "Armo, when does the bus stop here?",
                      "Armo, do you like dancing?", "Armo, is that enough flour?"):
             self.assertFalse(stop_dancing(line), line)
@@ -373,6 +379,18 @@ class InTheApp(_App):
         self.assertEqual(len(self.claude.sent), 1)
         self.assertIn("Armo, stop dancing. [You were dancing along", self.brain.history[-2]["content"])
         self.assertEqual(self.brain.history[-1]["content"], STOPPED)
+
+    def test_the_name_alone_and_then_stop(self):
+        self.beat.find(0.0)
+        said = self.rmo(60, [self.ASK, (15, "Armo?"), (18, "Stop dancing."), (40, "Stop dancing.")], [ASKED])
+        self.assertEqual([text for _, text in said], ["Ooh, music! Armo is listening for the beat.", STOPPED])
+        self.assertEqual(len(self.claude.sent), 1)
+
+    def test_the_songs_stop_is_not_for_rmo(self):
+        self.beat.find(0.0)
+        self.rmo(40, [self.ASK, (15, "Stop dancing."), (20, "Stop, in the name of love.")], [ASKED])
+        self.assertTrue(self.dance.on)
+        self.assertEqual(len(self.claude.sent), 1)
 
     def test_a_question_is_answered_and_the_dance_goes_on(self):
         self.beat.find(0.0)

@@ -67,7 +67,8 @@
             has RMO listen for the beat of music in the room (beat.py) and
             move in time to it while it listens (dance.py), for as long as
             the music plays. Meanwhile only a line with RMO's name goes
-            anywhere: the rest is the song. "Armo, stop dancing" ends it at
+            anywhere, or one that follows its name said alone: the rest is
+            the song. "Armo, stop dancing" ends it at
             the gate; so does a nap. When the music stops, or no beat is
             found, RMO says so by itself and stops
 
@@ -246,6 +247,7 @@ class RMOChat(ReachyMiniApp):
         RMO's name gets past the gate."""
         beeps = sounds or {}
         napping = False
+        called_until = 0.0  # someone said RMO's name alone: a line that starts before this is for RMO, even over music
         answered: tuple[str, float] | None = None  # the last line RMO answered, and when its answer began
         waiting: deque[Turn] = deque()  # lines `_respond` took from the listener while RMO was stopped: next, in order
         self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
@@ -337,9 +339,10 @@ class RMOChat(ReachyMiniApp):
                 log.info("heard a thinking sound (%.1fs of speech): not sent", turn.voiced_s)
                 continue
             why = gate.passes(text, turn.started, turn.interrupted)
-            # Over music RMO is dancing to, most of what it hears is the song: only a line with its name is for it.
+            # Over music RMO is dancing to, most of what it hears is the song: only a line with its name is
+            # for it, or one that follows its name said alone ("Armo?" and then "stop dancing").
             dancing = dance is not None and dance.on
-            if dancing and why != "name":
+            if dancing and why != "name" and turn.started >= called_until:
                 why = None
             # RMO looked up at its name as this line began, but the whole line was written down without it.
             if why is None and listener.name_began(turn):
@@ -361,6 +364,7 @@ class RMOChat(ReachyMiniApp):
                 log.info("heard RMO's name alone: listening for a follow-up")
                 motion.attend(turn.started)
                 gate.called(time.monotonic())
+                called_until = time.monotonic() + gate.follow_up_s
                 continue
             if not_you(text):  # RMO answered something that wasn't for it
                 log.info("told that wasn't for RMO: quiet until its name")

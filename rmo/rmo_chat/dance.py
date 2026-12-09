@@ -17,8 +17,9 @@ lasts EIGHT pulses, and the steps follow each other in a fixed, mixed order.
 
 A pulse is one nod. It is the beat, unless the beat is fast (over FAST_BPM):
 then RMO nods on every other one, which is easier on its neck and reads as
-dancing just the same. (beat.py counts a slow tempo double, so a slow song
-comes here fast, and is danced at its own pace.)
+dancing just the same. Those are the even counts, which beat.py gives to the
+stronger of every two beats: a slow song found at double its tempo is danced
+on its real beats, not between them.
 
 Every part is asked for ahead of the beat count's own time, or each nod
 would land after the beat. Three things make it late:
@@ -157,8 +158,8 @@ class DanceAlong:
     def start(self) -> None:
         if self.on:
             return
+        self.beat.start()  # first: the body's loop asks for a pose as soon as the dance is on
         self.on, self._since, self._found = True, time.monotonic(), None
-        self.beat.start()
         log.info("dancing along: listening for a beat")
 
     def stop(self) -> None:
@@ -193,10 +194,11 @@ class DanceAlong:
     def news(self, now: float) -> str | None:
         """Why the dance is over by itself, if it is: NO_BEAT (none was found
         in FIND_S) or OVER (the beat has been lost for GONE_S). The app says
-        the line for it and calls `stop`."""
+        the line for it and calls `stop`. Time RMO spent talking doesn't
+        count toward either: it can't listen for a beat over its own voice."""
         if not self.on:
             return None
         beat = self.beat
         if beat.found_at is None:
-            return NO_BEAT if now - self._since > FIND_S else None
+            return NO_BEAT if now - self._since - beat.deaf_s > FIND_S else None
         return OVER if not beat.locked and beat.lost_at is not None and now - beat.lost_at > GONE_S else None

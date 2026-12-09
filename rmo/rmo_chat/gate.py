@@ -36,9 +36,9 @@ it. Two things keep that on the Mac:
 
   stop dancing    while RMO dances along to music (dance.py) the song's own
                   words are in the air, so only a line with RMO's name goes
-                  anywhere (the app sees to that). "Armo, stop dancing", or
-                  just "Armo, stop", ends the dance here, without Claude
-                  (`stop_dancing`).
+                  anywhere, or one that follows its name said alone (the app
+                  sees to that). "Armo, stop dancing", or just "Armo, stop",
+                  ends the dance here, without Claude (`stop_dancing`).
 
 Claude still decides whether a line that passes the gate is really for RMO
 (brain.py's [quiet]); when it isn't, the follow-up window closes at once.
@@ -152,12 +152,14 @@ def not_you(text: str) -> bool:
 
 
 def stop_dancing(text: str) -> bool:
-    """The line tells RMO, by name, to stop dancing. (The app asks only
-    while RMO is dancing along.) "Armo, don't stop dancing!" doesn't."""
-    if not has_name(text):
-        return False
-    named = _STOP_DANCING.search(text)
-    return bool(_JUST_STOP.fullmatch(text) or (named and not _NOT.search(text[: named.start()])))
+    """The line tells RMO to stop dancing. The app asks only while RMO is
+    dancing along, and only about a line that is for RMO: one with its name,
+    or one that follows its name said alone. "Armo, don't stop dancing!"
+    doesn't, and neither does talk about stopping ("why did you stop
+    dancing?"): that goes to Claude, like any other line."""
+    order = _STOP_DANCING.search(text)
+    before = text[: order.start()] if order else ""
+    return bool(_JUST_STOP.fullmatch(text) or (order and not _NOT.search(before) and not _NOT_AN_ORDER.search(before)))
 
 
 # Someone thinking aloud: "hmm", "um", "mm", "oh". A word joined by a hyphen

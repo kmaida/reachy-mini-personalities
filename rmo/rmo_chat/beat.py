@@ -18,16 +18,19 @@ UPDATE_S:
     phase    where the beats fall: the grid at that tempo that collects the
              most rise, the latest beats counting most
 
-A tempo found slower than QUICKEN_BPM is counted double. To these sums a
-tempo and its half fit about equally, and which one wins changes from look to
-look; counted double, both are the same beat, and every beat of the slower one
-is still a beat of the faster.
-
 One look is a guess. Three in a row that agree are a beat (`locked`), and from
 then on each look only nudges the tempo and the timing, so a drum fill or a
 quiet bar doesn't throw RMO off. When the looks stop agreeing (the song ended,
 or a new one began) the beat is lost (`lost_at`); the count runs on at the old
 tempo while the looks go on, for the next beat.
+
+To these sums a tempo and its half fit about equally, and which of the two a
+look comes back with changes from look to look. So looks agree across that
+(every beat of the slower one is a beat of the faster), and the beat is the
+one the third look found. Of every two beats one is usually the stronger (a
+bass drum on one and three; or the real beats of a slow song found at double
+its tempo): those get the even counts, so that a dance that moves on every
+other beat (dance.py, when the beat is fast) moves on those.
 
 `at(t)` is the beat count at a moment: a whole number on each beat, halfway
 between them at the half, running on smoothly between looks and across a
@@ -63,7 +66,7 @@ ONSET_SHIFT_S = 0.002
 BPM_MIN, BPM_MAX = 62.0, 185.0
 # Between a tempo and its half or double, the one nearer this wins.
 PRIOR_BPM, PRIOR_OCTAVES = 100.0, 0.8
-QUICKEN_BPM = 78.0  # a tempo found slower than this is counted double
+RELATIVES = (0.5, 1.0, 2.0)  # a tempo, its double and its half are one beat
 RECENT_S = 3.0  # in finding the phase, a beat this long ago counts half
 BASS_HZ = 200.0
 BASS_WEIGHT = 2.0  # how much more the bass's rises count there
@@ -158,7 +161,7 @@ def tempo(rises: np.ndarray, near: float | None = None) -> tuple[float, float]:
     steps = np.arange(lo * ENV_RATE, hi * ENV_RATE, 0.25)
     at = np.arange(n)
     repeats = sum(np.interp(k * steps, at, acf) for k in (1, 2, 3, 4)) / 4
-    pull = np.interp(steps, steps[::2], [_grids(rises, step).max() for step in steps[::2]]) / rises.mean() - 1
+    pull = np.interp(steps, steps[::2], [_grids(rises, step).max() for step in steps[::2]]) / (rises.mean() + 1e-12) - 1
     leaning = (np.maximum(repeats, 0.0) * np.maximum(pull, 0.0)
                * np.exp(-0.5 * (np.log2(60.0 * ENV_RATE / steps / PRIOR_BPM) / PRIOR_OCTAVES) ** 2))
     best = int(np.argmax(leaning))
@@ -207,6 +210,7 @@ class Beat:
         self._strangers = 0  # looks in a row that found another tempo altogether, and stronger
         self.found_at: float | None = None  # when the beat was last found
         self.lost_at: float | None = None  # when it was lost, if it is
+        self.deaf_s = 0.0  # how long, since `start`, RMO's own voice has kept it from looking
         self._level = 0.0  # how loud the sound was when the beat was found
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -256,6 +260,7 @@ class Beat:
         with self._lock:
             self.locked, self.period, self._agreed, self._guess, self._strangers = False, 0.0, 0, None, 0
             self.found_at = self.lost_at = None
+            self.deaf_s = 0.0
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, args=(self._stop,), name="rmo-beat", daemon=True)
         self._thread.start()
@@ -278,7 +283,11 @@ class Beat:
         every UPDATE_S; the tests call it themselves.)"""
         with self._lock:
             if now < self._hold_until:
-                self._agreed_at = now  # RMO talking isn't the music stopping
+                # RMO talking isn't the music stopping, and isn't time spent listening for it either.
+                self._agreed_at = now
+                self.deaf_s += UPDATE_S
+                if self.lost_at is not None:
+                    self.lost_at += UPDATE_S
                 return
             if self._end is None or self._filled < len(self._ring):  # half a window of talk can pass for a beat
                 return
@@ -287,37 +296,44 @@ class Beat:
         latest = audio[-int(LEVEL_S * RATE):]
         rises = onsets(audio)
         period, strength = tempo(rises)
-        if 60.0 / period < QUICKEN_BPM:
-            period /= 2
         if self.locked:
             # A tempo that is no relative of the one RMO has, and plainly stronger: a new song, if it stays.
             ratio = period / self.period
-            stranger = all(abs(ratio / r - 1) > NEAR for r in (0.5, 1.0, 2.0))
+            stranger = all(abs(ratio / r - 1) > NEAR for r in RELATIVES)
             period, near = tempo(rises, self.period)
             self._strangers = self._strangers + 1 if stranger and strength > max(STRONG, near + CLEARLY) else 0
             strength = 0.0 if float(np.sqrt(np.mean(latest * latest))) < GONE_LEVEL * self._level else near
         # When the last beat arrived: the end of the sound, less the half frame after the last
         # onset sample, less how far before that sample the beat fell.
-        beat = end - (len(audio) - ((len(rises) - 1) * HOP + NFFT / 2)) / RATE - ONSET_SHIFT_S - phase(rises, period)
+        last = end - (len(audio) - ((len(rises) - 1) * HOP + NFFT / 2)) / RATE - ONSET_SHIFT_S
+        beat = last - phase(rises, period)
         with self._lock:
             if self.locked:
                 self._follow(now, period, beat, strength)
             else:
-                self._seek(now, period, beat, strength, level)
+                # (And the last of the stronger beats: the grid of every other beat that collects more.)
+                self._seek(now, period, beat, last - phase(rises, 2 * period), strength, level)
 
-    def _seek(self, now: float, period: float, beat: float, strength: float, level: float) -> None:
-        """Not locked: count the looks that agree with the one before."""
-        agrees = (self._guess is not None and strength >= STRONG
-                  and abs(period / self._guess[0] - 1) < AGREE_TEMPO
-                  and abs(_wrap((beat - self._guess[1]) / period)) < AGREE_BEATS)
+    def _seek(self, now: float, period: float, beat: float, stronger: float, strength: float, level: float) -> None:
+        """Not locked: count the looks that agree with the one before, a
+        tempo and its half or double being the same beat. `stronger` is a
+        beat of the stronger half of the beats."""
+        agrees = False
+        if self._guess is not None and strength >= STRONG:
+            was, was_beat = self._guess
+            agrees = (min(abs(period / was / r - 1) for r in RELATIVES) < AGREE_TEMPO
+                      and abs(_wrap((beat - was_beat) / min(period, was))) < AGREE_BEATS)
         self._agreed = self._agreed + 1 if agrees else int(strength >= STRONG)
         self._guess = (period, beat) if strength >= STRONG else None
         if self._agreed < LOCK_LOOKS:
             return
-        # The count carries on from where it was (after a lost beat), moved to the nearest beat.
+        # The count carries on from where it was (after a lost beat), moved to the nearest beat,
+        # and by one more if that leaves the stronger beats on the odd counts.
         count = self._count(now) if self.period else 0.0
         self.period, self._t0, self._slew = period, now, 0.0
         self._b0 = count + _wrap((now - beat) / period - count)
+        if round(self._count(stronger)) % 2:
+            self._b0 += 1
         self.locked, self.found_at, self.lost_at, self._agreed_at, self._level = True, now, None, now, level
         log.info("found a beat: %.0f a minute (strength %.2f)", 60.0 / period, strength)
 
