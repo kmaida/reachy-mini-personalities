@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, not_you, only_name, same_words  # noqa: E402
+from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, not_you, only_name, same_words, thinking_sound  # noqa: E402
 
 
 class Name(unittest.TestCase):
@@ -66,6 +66,18 @@ class NotYou(unittest.TestCase):
                      "Are you talking to me?", "Armo, do you mind if I ask a question?", "And what about Italy?",
                      "Armo, were you talking to the cat?"):
             self.assertFalse(not_you(line), line)
+
+
+class ThinkingAloud(unittest.TestCase):
+    def test_sounds_that_ask_nothing(self):
+        for line in ("Hmm.", "Mmm...", "Um", "Uh, um.", "Hm, hmm!", "Erm.", "Oh.", "Ahh.", "Ooh!", "Uhm…"):
+            self.assertTrue(thinking_sound(line), line)
+
+    def test_anything_with_a_word_in_it(self):
+        # "Mm-hmm" and "uh-huh" are answers, "huh?" asks RMO to say it again, and a lone "m" is a letter.
+        for line in ("Hmm, Saturn?", "Um, Armo?", "Mm-hmm.", "Uh-huh.", "Mhm.", "Huh?", "Yes.", "No.", "Oh no.",
+                     "Thank you.", "M.", "Him.", "Ohm.", ""):
+            self.assertFalse(thinking_sound(line), line)
 
 
 class SaidTwice(unittest.TestCase):

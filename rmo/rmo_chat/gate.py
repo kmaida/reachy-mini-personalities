@@ -135,6 +135,19 @@ def not_you(text: str) -> bool:
     return bool(_NOT_YOU.search(text) or _NEVER_MIND.fullmatch(text))
 
 
+# Someone thinking aloud: "hmm", "um", "mm", "oh". A word joined by a hyphen
+# is left whole, so "mm-hmm" and "uh-huh" stay what they are: a yes or a no.
+_THINKING = re.compile(r"h+m+|m{2,}|u+[hm]+|e+r+m*|a+h+|o+h+")
+
+
+def thinking_sound(text: str) -> bool:
+    """The line is nothing but the sounds people make while they think or
+    take something in. Nobody is asking RMO anything, so it neither stops
+    what RMO is saying nor goes to Claude."""
+    words = [word.strip(".,!?…\"'") for word in text.lower().split()]
+    return bool(words) and all(_THINKING.fullmatch(word) for word in words)
+
+
 def _words(text: str) -> list[str]:
     return re.sub(r"[^\w\s]", "", _HAS_NAME.sub(" ", spoken_numbers(text).lower())).split()
 

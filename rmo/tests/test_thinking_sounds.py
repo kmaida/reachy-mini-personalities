@@ -1,0 +1,154 @@
+"""Checks for thinking sounds ("hmm", "um"): `.venv/bin/python -m unittest discover tests`.
+
+Said over RMO, one stops its voice like any speech, and RMO goes on from the
+sentence that was cut. Said into a silence, one goes nowhere. What counts as
+one is in test_gate.py.
+"""
+
+from __future__ import annotations
+
+import queue
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_timers import _App, _Ears, _Speaker, _Voice, clip  # noqa: E402
+
+from rmo_chat.app import HOLD_S, RMOChat  # noqa: E402
+from rmo_chat.brain import Brain  # noqa: E402
+from rmo_chat.gate import Gate  # noqa: E402
+from rmo_chat.listen import Listener, Turn  # noqa: E402
+from rmo_chat.memory import Notes  # noqa: E402
+
+
+class _TalkedOver(_Speaker):
+    """A speaker that someone talks over at the times in `over` (seconds
+    after RMO started): like the real one it goes silent at once, drops what
+    was queued, and plays nothing more until the app resumes it."""
+
+    def __init__(self, clock, over):
+        self.over: list[float] = []
+        super().__init__(clock)
+        self.over = [self.t0 + at for at in over]
+
+    @property
+    def stopped(self) -> bool:
+        if self.over and self.clock() >= self.over[0]:
+            self._stopped, self.stopped_at, self.until = True, self.over.pop(0), 0.0
+        return self._stopped
+
+    @stopped.setter
+    def stopped(self, value: bool) -> None:
+        self._stopped = value
+
+    @property
+    def speaking(self) -> bool:
+        return not self.stopped and self.clock() < self.until
+
+    def play(self, audio, sample_rate, hold=False):
+        return None if self.stopped else super().play(audio, sample_rate, hold)
+
+
+def _say_slowly(voice, text, chosen=None, quiet_in=lambda: 0.0):
+    """Like `_Voice.say`, but every sentence takes 0.7 seconds to make."""
+    voice.waited_on.append((text, quiet_in() <= 0))
+    voice.clock.sleep(0.7)
+    yield clip(text)
+
+
+class SpokenOver(_App):
+    """RMO is asked at 5 seconds and answers in three sentences of two
+    seconds each, from 6.7 seconds on. Someone makes a sound over it."""
+
+    ASKED = (5, "Armo, count for me.")
+    ONE, TWO, THREE = "Here is one potato.", "Here are two potatoes.", "Here are three potatoes."
+    COUNT = "Here is one potato. Here are two potatoes. Here are three potatoes."
+
+    def rmo(self, lines: list[tuple], replies: list[str], over: tuple[float, ...] = ()) -> list[str]:
+        """What went on RMO's speaker, in order, the greeting left out."""
+        self.claude.replies += replies
+        self.claude.sent.clear()
+        speaker = _TalkedOver(self.clock, over)
+        ears, self.voice = _Ears(self.clock, 40), _Voice(self.clock, speaker)
+        for line in lines:
+            ears.says(*line)
+        self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), self.timers)
+        RMOChat.__new__(RMOChat)._converse(self.robot, speaker, self.motion, self.voice, ears, self.brain, Gate(),
+                                           self.timers, mock.MagicMock(), threading.Event())
+        self.assertEqual(self.claude.replies, [])  # every reply the test wrote was asked for
+        return [text for _, text in speaker.played][1:]
+
+    def test_a_thinking_sound_and_rmo_goes_on_from_the_cut_sentence(self):
+        for sound in ("Hmm.", ""):  # or a sound speech-to-text made no words of
+            with self.subTest(sound=sound):
+                said = self.rmo([self.ASKED, (9.2, sound, 1.3, True)], [self.COUNT], over=(9.5,))
+                self.assertEqual(said, [self.ONE, self.TWO, self.THREE, self.TWO, self.THREE])
+                self.assertEqual(len(self.claude.sent), 1)  # the sound went nowhere
+                self.assertEqual(self.brain.history[-1]["content"], self.COUNT)  # and the whole answer was heard
+
+    def test_words_stop_it_and_are_answered(self):
+        said = self.rmo([self.ASKED, (9.2, "Wait, how many?", 1.3, True)], [self.COUNT, "Three!"], over=(9.5,))
+        self.assertEqual(said, [self.ONE, self.TWO, self.THREE, "Three!"])
+        self.assertNotIn("three potatoes", self.brain.history[-3]["content"])  # the answer as far as it was heard
+
+    def test_someone_still_talking_meant_to_interrupt(self):
+        with self.assertLogs("rmo", "INFO") as logs:
+            said = self.rmo([self.ASKED, (9.2, "Hmm.", HOLD_S + 2, True)], [self.COUNT], over=(9.5,))
+        self.assertEqual(said, [self.ONE, self.TWO, self.THREE])
+        self.assertEqual(sum("leaving the rest unsaid" in line for line in logs.output), 1)
+
+    def test_a_sentence_the_voice_was_still_making_is_made_again(self):
+        # The second sentence is being made, from 6.7 to 7.4 seconds, while the first plays.
+        with mock.patch.object(_Voice, "say", _say_slowly):
+            said = self.rmo([self.ASKED, (6.7, "Um.", 1.3, True)], [self.COUNT], over=(7.0,))
+        self.assertEqual(said, [self.ONE, self.ONE, self.TWO, self.THREE])
+        self.assertEqual([text for text, _ in self.voice.waited_on].count(self.TWO), 2)
+
+    def test_words_over_what_rmo_says_again_stop_it(self):
+        said = self.rmo([self.ASKED, (9.2, "Hmm.", 1.3, True), (11.2, "Wait, stop.", 1.3, True)], [self.COUNT, "Okay!"],
+                        over=(9.5, 11.5))
+        self.assertEqual(said, [self.ONE, self.TWO, self.THREE, self.TWO, self.THREE, "Okay!"])
+        # What was heard: the first sentence once, and the start of the second.
+        self.assertRegex(self.brain.history[-3]["content"], r"^Here is one potato\. Here( are)?$")
+
+    def test_a_line_that_was_waiting_keeps_its_turn(self):
+        # Asked while RMO was making its first sentence, and finished before the "hmm" began.
+        said = self.rmo([self.ASKED, (6.1, "Armo, and backwards?", 0.4), (9.2, "Hmm.", 1.3, True)],
+                        [self.COUNT, "Three, two, one!"], over=(9.5,))
+        self.assertEqual(said[-3:], [self.TWO, self.THREE, "Three, two, one!"])
+
+    def test_into_a_silence_it_goes_nowhere_and_the_answer_after_it_is_heard(self):
+        said = self.rmo([(5, "Armo, ask me one."), (10, "Hmm."), (13, "Four.")], ["What is two plus two?", "Yes!"])
+        self.assertEqual(said, ["What is two plus two?", "Yes!"])
+        self.assertEqual(len(self.claude.sent), 2)
+
+
+class Waiting(unittest.TestCase):
+    """The real listener's part."""
+
+    def setUp(self):
+        self.ears = Listener.__new__(Listener)  # without loading the voice detector
+        self.ears._turns, self.ears.hearing, self.ears.dead = queue.Queue(), False, False
+
+    def test_a_wait_with_an_end_gives_up_then(self):
+        self.assertIsNone(self.ears.next_turn(threading.Event(), until=time.monotonic() + 0.05))
+
+    def test_a_listener_that_died_ends_the_next_wait_too(self):
+        self.ears.dead = True  # and an earlier wait took its notice from the queue
+        self.assertIsNone(self.ears.next_turn(threading.Event()))
+
+    def test_a_turn_is_written_down_once(self):
+        self.ears.transcribe = mock.Mock(return_value="Hmm.")
+        turn = Turn(audio=None, speech_end=0.0, voiced_s=0.4, interrupted=True)
+        self.assertEqual((self.ears.words(turn), self.ears.words(turn)), ("Hmm.", "Hmm."))
+        self.ears.transcribe.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

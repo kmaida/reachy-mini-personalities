@@ -20,7 +20,8 @@ robot's mic chip cancels RMO's own voice well enough that Silero never took it
 for speech (measured 2026-12-06: longest run of voiced frames 64 ms, and none
 for a knock, a clap or a cough), so BARGE_IN_S of speech in a row means a
 person. Then the listener clears the speaker at once and goes on recording:
-what the person says is the next turn.
+what the person says is the next turn, and the app decides by its words
+whether RMO was interrupted or goes on (a thinking sound: see app.py).
 """
 
 from __future__ import annotations
@@ -94,6 +95,7 @@ class Turn:
     voiced_s: float
     interrupted: bool  # it cut RMO off
     draft: Draft | None = None  # the turn as it was EARLY_S into the closing quiet, if only quiet followed
+    text: str | None = None  # its words, once written down (`Listener.words`)
 
     @property
     def started(self) -> float:
@@ -154,16 +156,23 @@ class Listener:
     # A draft this thread wrote down while waiting: (the draft, its words, how long it took).
     _ahead: tuple[Draft, str, float] | None = None
 
-    def next_turn(self, stop: threading.Event, or_when: Callable[[], bool] | None = None) -> Turn | None:
+    def next_turn(self, stop: threading.Event, or_when: Callable[[], bool] | None = None,
+                  until: float | None = None) -> Turn | None:
         """Block until someone has said something and stopped. None if `stop`
         was set first, or the listener thread died (`dead`), or `or_when()`
         turned true in a moment when nobody was speaking: the app has
-        something to say by itself (a timer). A draft that arrives meanwhile
-        is written down here, on the caller's thread, for `words`."""
+        something to say by itself (a timer). None too once it is `until`
+        (time.monotonic()) and no turn has ended: the app, stopped by
+        someone's voice, waits only so long to learn what they said. A draft
+        that arrives meanwhile is written down here, on the caller's thread,
+        for `words`."""
         while not stop.is_set():
             try:
-                item = self._turns.get(timeout=0.2)
+                item = self._turns.get(timeout=0.2 if until is None else min(0.2, max(0.0, until - time.monotonic())))
             except queue.Empty:
+                # `dead`: the listener's own notice of that may have been taken by an earlier wait.
+                if self.dead or (until is not None and time.monotonic() >= until):
+                    break
                 if or_when is not None and not self.busy and or_when():
                     break
                 continue
@@ -181,12 +190,15 @@ class Listener:
 
     def words(self, turn: Turn) -> str:
         """What was said in a turn: already written down if its draft held to
-        the end, otherwise written down now."""
+        the end, otherwise written down now, once."""
         ahead, self._ahead = self._ahead, None
-        if ahead is not None and turn.draft is ahead[0]:
-            log.info("speech-to-text was done during the quiet wait (%.2fs)", ahead[2])
-            return ahead[1]
-        return self.transcribe(turn.audio)
+        if turn.text is None:
+            if ahead is not None and turn.draft is ahead[0]:
+                log.info("speech-to-text was done during the quiet wait (%.2fs)", ahead[2])
+                turn.text = ahead[1]
+            else:
+                turn.text = self.transcribe(turn.audio)
+        return turn.text
 
     @property
     def busy(self) -> bool:

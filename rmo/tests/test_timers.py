@@ -445,11 +445,13 @@ class _Ears:
     def busy(self) -> bool:
         return any(line[0] <= self.clock() for line in self.lines)
 
-    def next_turn(self, stop, or_when=None):
+    def next_turn(self, stop, or_when=None, until=None):
         while self.clock() < self.until:
             if self.lines and self.lines[0][1] <= self.clock():
                 start, end, text, over_rmo = self.lines.pop(0)
                 return SimpleNamespace(audio=text, speech_end=end, voiced_s=end - start, interrupted=over_rmo, started=start)
+            if until is not None and self.clock() >= until:
+                return None
             if or_when is not None and not self.busy and or_when():
                 return None
             self.clock.sleep(0.2)
