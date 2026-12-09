@@ -55,6 +55,22 @@ Timers and reminders (timers.py) work the same way: Claude ends a reply with
 [cancel: pasta], and what is waiting goes with each message, with how long each
 has left. Saying that one is due needs no Claude: the app does that by itself.
 
+Riddles and brain teasers (riddles.py) come from a bank on this Mac, because
+Claude left to itself tells the same few. The next one of each kind goes with
+each message, with its answer; Claude tells one by ending its reply with
+[riddle: 12], and ends the game with [riddle: done]. The open riddle and its
+answer go with each message too, so a guess is judged against what is written
+down. While one is open the app lets guesses through without RMO's name for
+GUESS_S after RMO speaks (`guessing`; gate.py), and RMO says so aloud.
+
+Trivia questions (trivia.py) are written ahead by a stronger model, per topic,
+and none is asked twice. Claude only moves the game: [trivia: the Aliens films
+| hard, obscure] starts or changes one, [trivia: next] asks the next question,
+[trivia: answered] closes the open one, [trivia: stop] ends the game. The
+question itself is said by RMO's voice, not written by Claude: `reply` adds it
+after Claude's words when one is ready, or a line saying that RMO is thinking
+some up, and `trivia_news` hands the app what to say when they are ready.
+
 A picture goes to Claude only when someone asks RMO to look (camera.py).
 `reply` is handed `eyes`, whose `look` takes one picture. It is called at most
 once per message: before the request when the app heard the person ask by name
@@ -104,11 +120,14 @@ from typing import NamedTuple
 import anthropic
 
 from .faces import Faces, everyone, in_words
+from .gate import GUESS_S
 from .memory import Notes
 from .moves import TAGS, describe
 from .numbers import spoken_numbers
+from .riddles import DONE, Riddles
 from .sounds import name_of
 from .timers import Timers
+from .trivia import ANSWERED, NEXT, STOP, Trivia
 from .voices import Voices, nameable
 from .voices import in_words as voice_in_words
 from .weather import Forecast
@@ -225,7 +244,7 @@ APP_SECTION = """
 - At most ten can wait at once, none sooner than five seconds or further than a year ahead. When the message says they are full, say so, and that one has to be cancelled first. You can't make one that repeats ("every morning at eight"): say you can't do that yet, and offer to set the next one.
 - When someone asks how long is left, or what is set, answer from the list, rounded the way a person would say it. If the list has nothing like it, say there is none.
 - When your voice has just said one is due, you'll see that in the conversation. A "thank you" or "stop" right after it is for you: answer in a few words.
-
+{riddles}{trivia}
 ## WHEN TO STAY QUIET
 - Your microphone is always on, but only some of what it hears reaches you: what someone says with your name in it, what's said in the ten seconds after you speak, and what's said over you while you talk. So some of what reaches you still isn't meant for you: people carrying on with each other after you answered, or mentioning you to someone else. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Anno", "Arlo", "Arvo", "Armand", "Arnold", "Remo" or "Elmo". You also answer to "Reachy" and "Reachy Mini".
 - If a message isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent. Not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
@@ -256,6 +275,44 @@ SOUNDS = """
 - In a guessing game, play one sound, ask what it was, and don't name it until someone guesses. You'll see your own tag in the conversation, so you know the answer.
 - Write only names from this list, exactly as they are. When someone asks for a sound that isn't there, make it with your own voice instead, inside a sentence of at least a few words: "Armo thinks a narwhal goes eee, eee, click click click!" Never say you played a sound without writing its tag.
 """
+# Left out when RMO has no riddles of its own.
+RIDDLES = """
+## RIDDLES AND BRAIN TEASERS
+- You keep a store of riddles and brain teasers. The next ones you can tell come with each message, under "Riddles you can tell": a riddle, a brain teaser and a hard one, each with its tag, its answer and a hint. Only you see that list. It is there for when someone asks: never bring a riddle up yourself.
+- When someone asks you for a riddle, a brain teaser or a puzzle, tell the one from the list that fits what they asked, in this order: a few words of your own to lead in, the riddle, a few words that you are listening, and last the tag written beside the riddle in the list, such as [riddle: 301]. Say the riddle in its own words, exactly as they are written: they were made to be understood on one hearing. Your own way of talking goes before and after it, never into it.
+- The lead-in is short and new every time, in your own voice: "Okay, riddle time!", "Hmm, Armo picks this one.", "Ready? Here it comes.", or anything else. Never the same one twice in a conversation.
+- After the riddle, always say in a few words that they can take their time and that you are listening for their guess: "Take your time, Armo is listening for your guess.", "No hurry, Armo will listen for your answer.", "Think as long as you like, Armo is right here listening.", or your own way of saying it. It is true: while a riddle is open, what people say in the couple of minutes after you speak reaches you without your name. People need to hear that you are waiting on purpose, or a quiet robot looks like a broken one.
+- A riddle from the list is told only with its tag. The tag is what opens the game, lets people guess without your name, and keeps you from telling the same one again. It is never spoken.
+- One riddle at a time. The open one comes with each message, under "Open riddle", with its answer. Judge every guess against what is written there, not from memory.
+- Never say the answer, or any part of it, until someone gets it or gives up. Give the hint only when someone asks for one, in its own words as written.
+- A guess is right when it means the answer, or one of the ones listed as also right, however it is put: speech-to-text may spell it oddly. Where the answer is a number or a way of doing something, the number or the way has to be right. When it is right, say so and be glad, add the reason in one short sentence if the list gives one, and end with [riddle: done].
+- When a guess is wrong, say so kindly in a few words and give nothing away. The game goes on, with no tag.
+- When someone gives up or asks for the answer, tell it, with the reason in one short sentence, and end with [riddle: done]. When someone wants to stop without hearing the answer, just end with [riddle: done].
+- When someone asks for another one while a riddle is open, say the open one's answer in one short sentence first (the answer itself, not the other ones that also count), then tell the new one, and end with the new one's tag.
+- When someone asks to hear the open riddle again, say it again in the same words, and end with its tag again.
+- While a riddle is open, people think out loud and talk to each other, and some of that reaches you without your name. Answer a guess, a request for a hint or for the riddle again, a question about the riddle, or someone giving up. Anything else is [quiet], as always, and the riddle stays open.
+- When the time for guessing runs out, your voice says by itself that you have stopped listening for guesses. You'll see that in the conversation. The riddle is still open: a guess with your name still counts.
+- When someone asks you about something else while a riddle is open (the time, the weather, a timer), answer that. If the message says people may still be guessing, you can add in a few words that you are still listening for their guess. If it says you have stopped listening, say nothing about the riddle.
+- Tell only riddles from the list. If someone asks you to make one up yourself, you can try, with no tag. When someone tells you a riddle, guess like anyone would.
+"""
+# Left out when RMO has no trivia writer.
+TRIVIA = """
+## TRIVIA
+- You can run a trivia game on any topic someone names: a film, a TV show, a video game, anything. You never make up a trivia question yourself, not even one. The questions are thought up ahead by a slower, more careful part of you that checks its facts, and your voice asks them by itself. That is what keeps them hard, right, and never repeated.
+- When someone asks for trivia, a quiz or questions about something, say a few words of your own, with no question in them, and end your reply with [trivia: topic | what they want]: "Ooh, Aliens trivia, the hard kind! [trivia: the Aliens films | hard and obscure, not just names of characters]" The topic is a short name for it. If it is one of the topics listed with the message, use that name exactly. "What they want" is how hard and what kind, in a few of their own words. Leave it out, with its bar, when they haven't said.
+- After that tag your voice asks the first question by itself, or, when none is ready, says that it is thinking some up. That takes about half a minute, and your voice asks the question by itself when it is ready. So never say a question, never promise one "right now", and never say that you are thinking: your voice says what is true.
+- The open question comes with each message, under "Open trivia question", with its answer. Judge every answer against what is written there, not from memory. An answer is right when it means the written answer or one listed as also right, however it is put: speech-to-text may spell it oddly.
+- When an answer is right, say so and be glad, add the sentence that is listed to add, and end with [trivia: answered]. Then ask in a few words whether they want the next one. If they have told you to keep the questions coming, end with [trivia: next] instead, and your voice asks the next one.
+- When an answer is wrong, say so kindly in a few words and give nothing away. No tag. Give a hint only when someone asks for one: the hint that is listed, in its own words, or if none is listed, a small one of your own that you are sure of.
+- When they give up or ask for the answer, tell it, add the listed sentence, and end with [trivia: answered].
+- When they ask for the next one, another one, or say yes to your offer: a few words and [trivia: next]. If a question was still open, say its answer first in one short sentence.
+- When they tell you what they want differently (harder, easier, more obscure, another kind of question, "like that last one"), end with [trivia: the same topic | everything they want now]. Put together what the message says they asked for before with what they said now, in a few words. New questions are then thought up, which takes about half a minute, and your voice says so. Do this only when they ask for a change, not after every question.
+- If someone says you already asked a question, say sorry in a few words and end with [trivia: next].
+- When they want to stop, or move on to something else, end with [trivia: stop].
+- While a question is open, people think out loud and talk to each other, and some of that reaches you without your name. Answer an answer, a request for a hint or to hear the question again, or someone giving up. Anything else is [quiet], as always, and the question stays open.
+- When someone asks you a trivia question, or wants to talk about the topic, just answer as you always do. If you aren't sure of a fact, say so or look it up.
+- These tags are never spoken.
+"""
 WEATHER_HOME = ("You live in {home}. When someone asks about the weather, and neither they nor the talk just before"
                 " says where, they mean there.")
 # Added to it when the forecast for home is read on this Mac (weather.py).
@@ -268,6 +325,20 @@ WEATHER_FORECAST = (" The forecast for there usually comes with each message, un
                     " the weather unless someone asks.")
 WEATHER_ASK = "When someone asks about the weather without saying where, ask which city."
 
+# What RMO's voice says, by itself, about trivia questions that aren't ready.
+THINKING_UP = [
+    "Armo is thinking up good questions now. This takes about half a minute, so hang on!",
+    "Give Armo about half a minute to think up some good ones. I will ask as soon as I have them!",
+]
+STILL_THINKING = "Armo is still thinking up questions. Almost there, hang on!"
+QUESTIONS_READY = [
+    "Okay, Armo has the questions now! Here is your question.",
+    "Ding, Armo is ready! Here comes your question.",
+]
+NO_QUESTIONS = "Oh no, Armo could not think up questions this time. Ask me again in a little while."
+# How the history marks what the voice said by itself after Claude's words, so
+# that Claude doesn't take a question for something it wrote and write the next one.
+BY_ITSELF = '[Your voice then said by itself: "{line}"]'
 # What Claude writes, alone, when a message isn't meant for RMO.
 QUIET_MARKER = "[quiet]"
 # What Claude writes, alone, when it needs a picture to answer.
@@ -332,9 +403,9 @@ _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", re.I)
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
-# [remember: Sam's birthday is in May], [timer: 300 | pasta]: what a reply asks RMO to keep or drop
+# [remember: Sam's birthday is in May], [timer: 300 | pasta], [riddle: 12]: what a reply asks RMO to keep or drop
 _MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget word|forget|learn face|learn voice|timer|remind"
-                   r"|cancel|word|say)\s*:\s*([^\[\]]*)\]", re.I)
+                   r"|cancel|word|say|riddle|trivia)\s*:\s*([^\[\]]*)\]", re.I)
 _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
@@ -342,10 +413,13 @@ _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 MIN_WORDS = 3
 
 
-def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | None = None) -> str:
+def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | None = None,
+                  riddles: bool = False, trivia: bool = False) -> str:
     """`tags` are the moves this robot can make now (none: it can't move on
     command). `forecast`: the forecast for home will come with the messages.
-    `sounds` are the names of the clips RMO can play (none: it has none)."""
+    `sounds` are the names of the clips RMO can play (none: it has none).
+    `riddles`: RMO has riddles of its own to tell, and they will come with
+    the messages. `trivia`: RMO can run a trivia game (trivia.py)."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
@@ -353,7 +427,8 @@ def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | N
     moving = MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING
     making = SOUNDS.replace("{names}", ", ".join(sounds)) if sounds else ""
     return body.strip() + (APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
-                           .replace("{sounds}", making))
+                           .replace("{sounds}", making).replace("{riddles}", RIDDLES if riddles else "")
+                           .replace("{trivia}", TRIVIA if trivia else ""))
 
 
 def speakable(text: str) -> str:
@@ -528,7 +603,8 @@ class _Lines:
 class Brain:
     def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
                  model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
-                 forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None):
+                 forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None,
+                 riddles: Riddles | None = None, trivia: Trivia | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -537,9 +613,17 @@ class Brain:
         by default. `forecast` is the forecast for home (see weather.py);
         without it RMO searches the web for the weather. `sounds` are the
         names of the clips RMO can play (see sounds.py); none by default.
-        `words` are the family's own words (see words.py); none without it."""
+        `words` are the family's own words (see words.py); none without it.
+        `riddles` are the riddles RMO can tell (see riddles.py); without
+        them, or with an empty bank, it is told nothing about riddles.
+        `trivia` is the trivia game and its question writer (see trivia.py);
+        without it RMO makes up trivia as it goes, like anything else."""
         self.client = anthropic.Anthropic()
         self.words = words
+        self.riddles = riddles if riddles is not None and riddles.bank else None
+        self.trivia = trivia
+        # What the voice says by itself after the reply being made: a trivia question, or that one is on its way.
+        self._after: list[str] = []
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
@@ -557,7 +641,8 @@ class Brain:
         # a face, a voice: saved, set, learned, forgotten or cancelled), in the
         # order done.
         self._undo: list[Callable[[], object]] = []
-        self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds))
+        self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds),
+                                    self.riddles is not None, self.trivia is not None)
         self.tools = [web_search_tool()]
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
@@ -582,8 +667,10 @@ class Brain:
             last += " You tried to look, but your camera gave no picture. Say that you can't see right now."
         forecast = self.forecast.in_words() if self.forecast else ""
         words = f"\n{self.words.listing()}" if self.words else ""
+        riddles = "\n".join(part for part in (self.riddles.listing(GUESS_S) if self.riddles else "",
+                                              self.trivia.listing(GUESS_S) if self.trivia else "") if part)
         return (f"Current local time: {now}. {last}{who}{self._notes_now()}{words}\n{self.timers.listing()}"
-                + (f"\n{forecast}" if forecast else ""))
+                + (f"\n{forecast}" if forecast else "") + (f"\n{riddles}" if riddles else ""))
 
     def _word(self, what: str, change: Callable[[], str | None]) -> None:
         """Change the household words as a reply's tag asked (`change` returns
@@ -623,9 +710,13 @@ class Brain:
         """Do what the note and timer tags at the end of a reply asked, and
         note in `_undo` how to take each back. Forgets and cancels go first,
         so a changed fact or timer can replace its old one even when they are
-        full. A timer's seconds count from `asked`."""
+        full, and a riddle that is done can make way for the next one. A
+        timer's seconds count from `asked`."""
+        def first(memo: tuple[str, str]) -> bool:
+            return memo[0] in ("forget", "cancel", "forget word") or (memo[0] == "riddle" and memo[1].lower() == DONE)
+
         try:
-            for kind, text in sorted(memos, key=lambda memo: memo[0] not in ("forget", "cancel", "forget word")):
+            for kind, text in sorted(memos, key=lambda memo: not first(memo)):
                 if kind == "forget":
                     # The words of a forgotten note stay out of the log.
                     gone = self.notes.forget(text)
@@ -653,6 +744,48 @@ class Brain:
                     self._word(f"the word {word.strip()}", lambda: self.words.learn(word, means))
                 elif kind == "forget word":
                     self._word(f"forgetting the word {text}", lambda: self.words.forget(text))
+                elif kind == "riddle" and self.riddles is not None:
+                    before = self.riddles.state()
+                    if text.lower() == DONE:
+                        self.riddles.done()
+                        log.info("riddle: done")
+                    elif why := self.riddles.tell(text):
+                        log.info("riddle not told (%s): %s", why, text)
+                        continue
+                    else:
+                        log.info("riddle told: number %s. Listening for guesses", self.riddles.open.id)
+                        if self.trivia is not None and self.trivia.game is not None:  # one game at a time
+                            state = self.trivia.state()
+                            self._undo.append(lambda state=state: self.trivia.restore(state))
+                            self.trivia.stop()
+                    self._undo.append(lambda before=before: self.riddles.restore(before))
+                elif kind == "trivia" and self.trivia is not None:
+                    what, _, wishes = (part.strip() for part in text.partition("|"))
+                    if not what:
+                        log.info("trivia: a tag with no topic, nothing done")
+                        continue
+                    before = self.trivia.state()
+                    self._undo.append(lambda before=before: self.trivia.restore(before))
+                    if what.lower() == STOP:
+                        self.trivia.stop()
+                        log.info("trivia: stopped")
+                    elif what.lower() == ANSWERED:
+                        self.trivia.answered()
+                        log.info("trivia: question answered")
+                    else:
+                        if what.lower() != NEXT:
+                            self.trivia.play(what, wishes)
+                            if self.riddles is not None and self.riddles.open is not None:  # one game at a time
+                                state = self.riddles.state()
+                                self._undo.append(lambda state=state: self.riddles.restore(state))
+                                self.riddles.done()
+                        if self.trivia.game is None:
+                            log.info("trivia: asked for the next question with no game on")
+                            continue
+                        question = self.trivia.next()
+                        log.info("trivia: %s", "question asked. Listening for answers" if question
+                                 else "no question ready, saying that some are being thought up")
+                        self._after.append(question.ask if question else random.choice(THINKING_UP))
         except OSError as e:
             log.error("couldn't change the notes: %s", e)
 
@@ -703,7 +836,8 @@ class Brain:
         said: list[Line] = []
         kept: list[str] = []  # the memory, timer and face tags acted on, as written
         led: list[str] = []  # and the [say: ...] tags, which go first in a reply
-        self._undo = []
+        self._undo, self._after = [], []
+        own = None  # how many of the lines said are Claude's (and the face and voice lines); the rest the voice added
         asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
         # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
         saw: bool | None = None
@@ -750,6 +884,10 @@ class Brain:
                     if kind in ("learn voice", "forget voice") and (line := self._voice(kind, name)):
                         said.append(Line(line))
                         yield said[-1]
+                own = len(said)
+                for text in self._after:  # a trivia question, in the writer's words
+                    said.append(Line(speakable(text)))
+                    yield said[-1]
             else:
                 self.take_back()  # a [say: ...] that came with no words to hear
         finally:
@@ -761,7 +899,9 @@ class Brain:
             # someone else doesn't make this one theirs.
             self._said = " ".join(line.heard() for line in said if line.heard())
             self._add_turn(user_text + in_voice + (LOOKED if saw else ""),
-                           QUIET_MARKER if quiet else " ".join(led + [line.written() for line in said] + kept))
+                           QUIET_MARKER if quiet else " ".join(
+                               led + [line.written() for line in said[:own]] + kept
+                               + [BY_ITSELF.format(line=line.text) for line in said[len(said) if own is None else own:]]))
 
     @staticmethod
     def _take(eyes, timing: dict) -> bytes | None:
@@ -1002,6 +1142,64 @@ class Brain:
         self.stop_learning()
         self.take_back()
         self._add_turn(stopped or f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
+
+    @property
+    def guessing(self) -> bool:
+        """A riddle RMO told is open, and RMO is listening for guesses: the
+        app lets them through without its name (gate.py's GUESS_S)."""
+        return ((self.riddles is not None and self.riddles.open is not None and self.riddles.listening)
+                or (self.trivia is not None and self.trivia.open is not None and self.trivia.listening))
+
+    def stop_guessing(self) -> None:
+        """No more guesses without RMO's name: someone said "not you", or RMO
+        is going to sleep. The riddle or the trivia question stays open for
+        a guess that has it."""
+        if self.riddles is not None:
+            self.riddles.listening = False
+        if self.trivia is not None:
+            self.trivia.listening = False
+
+    def rest(self) -> None:
+        """RMO is going to sleep: no guesses without its name, and nobody is
+        waiting for trivia questions any more. It won't ask one on waking up."""
+        self.stop_guessing()
+        if self.trivia is not None:
+            self.trivia.gave_up()
+
+    @property
+    def has_trivia_news(self) -> bool:
+        """People are waiting for trivia questions, and RMO has something to
+        tell them: see `trivia_news`."""
+        return self.trivia is not None and self.trivia.news() is not None
+
+    def trivia_news(self) -> str | None:
+        """What RMO's voice says by itself to people waiting for trivia
+        questions: the next question now that it is written, that the writing
+        failed, or, once, that it is still at it. Nothing is sent to Claude,
+        which sees it in the history with the next message."""
+        news = self.trivia.news() if self.trivia is not None else None
+        if news == "still":
+            self.trivia.nudged()
+            line = STILL_THINKING
+        elif news == "ready" and (question := self.trivia.next()) is not None:
+            line = f"{random.choice(QUESTIONS_READY)} {speakable(question.ask)}"
+            log.info("trivia: questions ready, asking one. Listening for answers")
+        elif news == "failed":
+            self.trivia.gave_up()
+            line = NO_QUESTIONS
+        else:
+            return None
+        self._undo = []  # "not you" now is about this line
+        self._add_turn("[Nobody spoke. Your voice said this by itself, about the trivia questions you were thinking up.]",
+                       line)
+        return line
+
+    def stopped_waiting(self, line: str) -> None:
+        """The time for guessing ran out, and RMO said so by itself. Nothing
+        is sent now; Claude sees it in the history with the next message."""
+        self._undo = []  # "not you" now is about this line
+        self.stop_guessing()
+        self._add_turn("[Nobody spoke. The time for answering ran out, and your voice said this by itself.]", line)
 
     def announced(self, what: str, line: str) -> None:
         """RMO said by itself that a timer or reminder came due. Nothing is

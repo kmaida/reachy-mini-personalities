@@ -24,6 +24,17 @@
             Claude with each message, and are read by the voice from a
             spelling by sound where they have one. [word: ...] and [say: ...]
             in a reply teach RMO one, or how to say one
+    riddles a reply that ends with [riddle: 12] tells one from RMO's bank
+            (riddles.py). Until it is solved, a guess needs no name for two
+            minutes after RMO speaks, not ten seconds (gate.py). RMO says so
+            when it tells the riddle, and says by itself when that time has
+            run out, so that a robot waiting for a guess isn't taken for one
+            that has stopped working
+    trivia  questions on a topic someone names are written ahead by a
+            stronger model, on a thread of its own, and none is asked twice
+            (trivia.py). RMO says that it is thinking some up, asks the first
+            one by itself when they are ready, and listens for answers as for
+            a riddle
     timers  a reply that ends with [timer: ...] or [remind: ...] sets one
             (timers.py). When it comes due RMO says so by itself, in the next
             moment nobody is speaking, napping or not, and once more half a
@@ -87,9 +98,11 @@ from .listen import Listener
 from .memory import Notes
 from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import Moves
+from .riddles import Riddles
 from .robot_audio import RobotAudio
 from .sounds import load as load_sounds
 from .timers import Timers
+from .trivia import Trivia
 from .voices import Voices
 from .weather import LAT, LON, Forecast
 from .words import Words
@@ -110,6 +123,12 @@ NAP_LINES = [
 WAKE_LINES = [
     "Beep boop, Armo is awake again! What did I miss?",
     "Good morning, good morning! Armo had a very nice nap.",
+]
+# Said when the time for guessing a riddle runs out (gate.py's GUESS_S), so
+# that people know RMO is still there, and that a guess needs its name now.
+DONE_WAITING = [
+    "Okay, Armo stops listening for answers now. Say Armo first when you have one!",
+    "Armo is done waiting for now. The question is still open, so say Armo with your answer!",
 ]
 # A due timer's line is made this long before its time, so it's said on time:
 # the voice takes 1.3 to 2.5 seconds to make one.
@@ -151,13 +170,15 @@ class RMOChat(ReachyMiniApp):
         except Exception as e:  # the same for the voice model
             log.warning("can't load the voice model (%s): RMO will know nobody by voice", e)
             voices = None
+        riddles = Riddles()
+        trivia = Trivia()
         brain = Brain(notes, timers, faces, voices, tags=moves.tags, forecast=forecast, sounds=list(sounds),
-                      words=words)
+                      words=words, riddles=riddles, trivia=trivia)
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d words, %d timers and"
-                 " reminders, %d faces, %d voices)",
+                 " reminders, %d faces, %d voices, %d riddles with %d told, %d trivia topics)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(sounds),
                  len(notes.load()), len(words.load()), len(timers.items), len(faces.names()) if faces else 0,
-                 len(voices.names()) if voices else 0)
+                 len(voices.names()) if voices else 0, len(riddles.bank), len(riddles.told()), len(trivia.topics))
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
@@ -192,14 +213,30 @@ class RMOChat(ReachyMiniApp):
             if not napping:
                 motion.set(LISTENING)
                 log.info("listening")
-            # Waits for someone to speak, or for a timer to come due in a
-            # moment when nobody is speaking.
-            turn = listener.next_turn(stop_event, or_when=lambda: bool(timers.due(PREPARE_S)))
+            # Waits for someone to speak, or, in a moment when nobody is
+            # speaking, for a timer to come due, the time for guessing a
+            # riddle to run out, or trivia questions to be ready.
+            turn = listener.next_turn(stop_event, or_when=lambda: bool(timers.due(PREPARE_S))
+                                      or gate.waited_out(time.monotonic()) or (not napping and brain.has_trivia_news))
             if turn is None:
                 if stop_event.is_set() or listener.dead:
                     break
-                self._announce(mic, motion, voice, listener, brain, gate, timers, napping, stop_event,
-                               beeps.get(DUE_SOUND))
+                if timers.due(PREPARE_S):
+                    self._announce(mic, motion, voice, listener, brain, gate, timers, napping, stop_event,
+                                   beeps.get(DUE_SOUND))
+                elif gate.waited_out(time.monotonic()):
+                    line = random.choice(DONE_WAITING)
+                    log.info("nobody guessed for %.0fs: no longer listening for guesses. Saying: %s",
+                             gate.guess_s, line)
+                    self._say(mic, motion, voice, line)
+                    brain.stopped_waiting(line)
+                    brain.spoke_at = time.monotonic()
+                    gate.spoke(brain.spoke_at)  # "it's a towel!" right after still needs no name
+                elif not napping and (line := brain.trivia_news()) is not None:
+                    log.info("trivia, by itself: %s", line)
+                    self._say(mic, motion, voice, line)
+                    brain.spoke_at = time.monotonic()
+                    gate.spoke(brain.spoke_at, brain.guessing)  # with a question asked, answers need no name
                 continue
             heard_at = time.monotonic()
             text = listener.words(turn)  # often written down already, during the quiet that ended the turn
@@ -231,6 +268,8 @@ class RMOChat(ReachyMiniApp):
                 self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy", after=beeps.get(NAP_SOUND))
                 eyes.camera.close()  # a napping RMO reads no camera
                 brain.stop_learning()  # and is done listening for a voice to learn
+                brain.rest()  # or for a guess at its riddle, and nobody is waiting for trivia questions
+                gate.close()
                 nap(reachy_mini, motion)
                 napping = True
                 listener.head_start = False  # asleep, nothing waits for a line's words: no early speech-to-text
@@ -242,13 +281,14 @@ class RMOChat(ReachyMiniApp):
             if only_name(text):  # "Armo?" and a pause: listen for what comes next
                 log.info("heard RMO's name alone: listening for a follow-up")
                 motion.perk()
-                gate.spoke(time.monotonic())
+                gate.called(time.monotonic())
                 continue
             if not_you(text):  # RMO answered something that wasn't for it
                 log.info("told that wasn't for RMO: quiet until its name")
                 motion.cancel()
                 motion.play("oops")
                 brain.told_not_you(text)
+                brain.stop_guessing()  # and no guesses without the name either
                 gate.close()
                 continue
             # Asked again while RMO was still working on its answer: the same
@@ -264,7 +304,7 @@ class RMOChat(ReachyMiniApp):
                 log.info("heard %.1fs of speech for a voice to learn: its words not sent", turn.voiced_s)
                 self._say(mic, motion, voice, line)
                 brain.spoke_at = time.monotonic()
-                gate.spoke(brain.spoke_at)
+                gate.spoke(brain.spoke_at, brain.guessing)
                 continue
             log.info("heard (%s): %s", why, text)
             motion.set(THINKING)
@@ -272,10 +312,11 @@ class RMOChat(ReachyMiniApp):
                                   sounds=sounds)
             if began is not None:
                 answered = (text, began)
-                gate.spoke(time.monotonic())
+                # With a riddle open, guesses may come for longer than follow-ups.
+                gate.spoke(time.monotonic(), brain.guessing)
                 self._settled(timers)  # RMO answered someone: they are there, and heard
             else:
-                gate.close()  # not for RMO: the next line needs the name again
+                gate.quiet()  # not for RMO: the next line needs the name again, unless it's a guess at a riddle
 
     _made: tuple[str, np.ndarray] | None = None  # a due line, voiced and waiting for its moment
 
@@ -314,7 +355,7 @@ class RMOChat(ReachyMiniApp):
         brain.announced(item.name, line)
         brain.spoke_at = time.monotonic()
         if not napping:
-            gate.spoke(brain.spoke_at)  # "thanks!" needs no name
+            gate.spoke(brain.spoke_at, brain.guessing)  # "thanks!" needs no name
 
     @staticmethod
     def _settled(timers) -> None:

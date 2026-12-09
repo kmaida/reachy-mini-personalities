@@ -22,6 +22,13 @@ it. Two things keep that on the Mac:
                   some other way reaches Claude without a picture, and Claude
                   can ask for one (brain.py's [look]).
 
+  guessing        while a riddle RMO told is open, a line with no name goes
+                  to Claude if it starts within GUESS_S after RMO last spoke,
+                  not FOLLOW_UP_S: people need time to think, and a guess
+                  shouldn't need the name. Table talk in that time is sent
+                  too, and Claude stays quiet for it. When the time runs out
+                  RMO says so aloud (app.py), and guesses need the name again.
+
   said twice      someone who asks again while RMO is still working on its
                   answer gets one answer: the second line, the same word for
                   word and finished before RMO began to speak, goes nowhere
@@ -44,6 +51,9 @@ from .numbers import spoken_numbers
 # 20 was tried first (2026-12-06): long enough that the table had moved on and RMO
 # answered lines that weren't for it. A later follow-up just needs the name.
 FOLLOW_UP_S = 10.0
+# How long after RMO speaks a guess at its open riddle needs no name. Long
+# enough to think one through; RMO says aloud when it is over.
+GUESS_S = 120.0
 
 NAMES = ["armo", "arno", "anno", "arlo", "arvo", "amo", "ammo", "ormo", "armour", "armor", "armand", "arnold",
          "harlow", "remo", "elmo", "reachy mini", "reachy"]
@@ -149,26 +159,48 @@ def asks_to_look(text: str) -> bool:
 class Gate:
     """Whether a line may go to Claude. Times are time.monotonic()."""
 
-    def __init__(self, follow_up_s: float = FOLLOW_UP_S):
+    def __init__(self, follow_up_s: float = FOLLOW_UP_S, guess_s: float = GUESS_S):
         self.follow_up_s = follow_up_s
+        self.guess_s = guess_s
         self._open_until = 0.0
+        self._guess_until = 0.0  # 0: nobody is being waited on for a guess
 
-    def spoke(self, now: float) -> None:
-        """RMO finished speaking (or was called by name): follow-ups may come."""
+    def spoke(self, now: float, guessing: bool = False) -> None:
+        """RMO finished speaking: follow-ups may come.
+        With `guessing` (a riddle is open, and RMO is listening for guesses)
+        so may guesses, for longer."""
+        self._open_until = now + self.follow_up_s
+        self._guess_until = now + self.guess_s if guessing else 0.0
+
+    def called(self, now: float) -> None:
+        """Someone said just RMO's name: follow-ups may come. The time for
+        guessing isn't started again, because RMO said nothing."""
         self._open_until = now + self.follow_up_s
 
-    def close(self) -> None:
-        """Claude judged the last line wasn't for RMO: no more follow-ups."""
+    def quiet(self) -> None:
+        """Claude judged the last line wasn't for RMO: no more follow-ups.
+        People thinking aloud over a riddle can still guess."""
         self._open_until = 0.0
+
+    def close(self) -> None:
+        """Nothing more without the name: someone said "not you", or RMO is
+        going to sleep."""
+        self._open_until = self._guess_until = 0.0
+
+    def waited_out(self, now: float) -> bool:
+        """The time for guessing has run out, and RMO hasn't said so yet."""
+        return 0.0 < self._guess_until <= now
 
     def passes(self, text: str, started: float, interrupted: bool = False) -> str | None:
         """Why the line may go to Claude ("name", "spoken over RMO",
-        "follow-up"), or None if it stays here. `started` is when the person
-        began speaking."""
+        "follow-up", "guess"), or None if it stays here. `started` is when the
+        person began speaking."""
         if has_name(text):
             return "name"
         if interrupted:
             return "spoken over RMO"
         if started < self._open_until:
             return "follow-up"
+        if started < self._guess_until:
+            return "guess"
         return None
