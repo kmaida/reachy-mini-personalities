@@ -15,12 +15,28 @@ logged: the gate still sees only finished turns. A draft the app gets to late
 and no drafts are made during a nap (`head_start`), where nothing is waiting
 for the words.
 
+A line that sounds unfinished gets longer to go on. People stop to think in the
+middle of a sentence, for longer than END_SILENCE_S. So when a draft's words
+end the way Whisper ends a sentence that was cut short ("..." or no closing
+mark: `unfinished`), the turn ends only after UNFINISHED_SILENCE_S of quiet,
+and what the person says in that time is the same line. A draft that is still
+being written down at END_SILENCE_S is waited for, which costs nothing: the
+turn's words would be waited for anyway. With no draft (the app was talking, a
+nap) a turn ends as it always did.
+
 RMO's name is listened for as a line begins. OPENING_S into a turn that is
 still being said, the listener hands over what it has (an opening), and the
 app's thread writes it down, as it does a draft. If RMO's name is in it,
 `on_name` is told, and the app has RMO look up and turn to the speaker while
-they are still talking. That is all an opening does: its words go nowhere and
-are never logged, and the gate still decides by the finished turn.
+they are still talking. An opening's words go nowhere and are never logged,
+and the gate still decides by the finished turn, with one exception: a turn
+written down without the name, though its opening had it, is sent if the name
+is in the opening again when that is written down without the hint
+(`name_began`). RMO looked up at that line; it shouldn't then drop it.
+
+The name alone, and then a pause, is someone about to ask. As soon as a draft
+is nothing but the name, `on_name` is told, and the line is kept open like any
+unfinished one, so that what they ask is the same line.
 
 While RMO is talking, the same thread listens for someone talking over it. The
 robot's mic chip cancels RMO's own voice well enough that Silero never took it
@@ -46,7 +62,7 @@ import numpy as np
 
 from audio import resample
 
-from .gate import has_name
+from .gate import has_name, only_name, thinking_sound
 from .robot_audio import RobotAudio
 from .words import Words
 
@@ -67,6 +83,11 @@ QUIET_PROB = 0.35  # a frame below this counts toward the end-of-turn silence
 START_FRAMES = 3  # ~0.1 s of voiced frames in a row starts a turn
 BARGE_IN_S = 0.32  # voiced this long in a row, while RMO talks, interrupts it
 END_SILENCE_S = 0.7  # quiet this long ends the turn
+# Unless its words so far sound unfinished: then this long. In the logs of
+# 2026-12-06 to 09 the pause inside a line cut in two ("Armo, give us a trivia
+# question about-", "The Aliens franchise.") was mostly 1.0 to 2.3 s, as far as
+# log times tell, and about 60 of 1,120 lines that reached Claude ended that way.
+UNFINISHED_SILENCE_S = 2.0
 EARLY_S = 0.3  # quiet this long in a row, and speech-to-text starts on what there is so far
 # A draft the app takes up later than this after it was made isn't written
 # down: the turn may end before that is done, and would wait for it.
@@ -102,6 +123,10 @@ class Draft:
 
     audio: np.ndarray
     at: float  # time.monotonic() when it was made
+    started: float  # roughly when the person began speaking (time.monotonic()): the same as its turn's
+    writing: bool = False  # the app has taken it up, and its words are on their way
+    text: str | None = None  # its words, once written down
+    took: float = 0.0  # how long writing it down took
 
 
 @dataclass
@@ -110,11 +135,7 @@ class Opening:
 
     audio: np.ndarray
     at: float  # time.monotonic() when it was made
-
-    @property
-    def started(self) -> float:
-        """Roughly when the person began speaking (time.monotonic())."""
-        return self.at - self.audio.size / RATE
+    started: float  # roughly when the person began speaking (time.monotonic()): the same as its turn's
 
 
 @dataclass
@@ -123,13 +144,10 @@ class Turn:
     speech_end: float  # time.monotonic() of the last voiced frame
     voiced_s: float
     interrupted: bool  # it cut RMO off
+    started: float  # roughly when the person began speaking (time.monotonic())
     draft: Draft | None = None  # the turn as it was EARLY_S into the closing quiet, if only quiet followed
     text: str | None = None  # its words, once written down (`Listener.words`)
-
-    @property
-    def started(self) -> float:
-        """Roughly when the person began speaking (time.monotonic())."""
-        return self.speech_end + END_SILENCE_S - self.audio.size / RATE
+    name_in: np.ndarray | None = None  # its opening, or its draft, if RMO's name was heard in that as it began
 
 
 def hint(words: str) -> str:
@@ -154,6 +172,33 @@ def looks_like_hint(text: str, told: str) -> bool:
     "Armo, Reachy"."""
     words = set(re.findall(r"[a-z]+", text.lower()))
     return bool(words) and (words <= set(re.findall(r"[a-z]+", told.lower())) or bool(_HINT_START.search(text)))
+
+
+_CLOSED = re.compile(r"[.?!][\"')\]]*$")  # a full stop, question mark or exclamation mark, and any closing quote
+
+
+def unfinished(text: str) -> bool:
+    """The line sounds as if more is coming: Whisper ended it with "..." or
+    with no closing mark at all, as it does a sentence that was cut short.
+    (It closes nearly every finished line: of 420 lines of four words or
+    fewer in the logs of 2026-12-06 to 09, 18 had no mark.) Or it is RMO's
+    name and nothing else, whatever mark it has: someone calling RMO, about
+    to say why. Not a thinking sound, which is nobody's sentence: "Mmm..." is
+    over when it is over."""
+    text = text.strip()
+    if not text or thinking_sound(text):
+        return False
+    return text.endswith(("...", "…")) or not _CLOSED.search(text) or only_name(text)
+
+
+def quiet_to_end(taken: Draft | None) -> float:
+    """How much quiet ends a turn, given the draft of it the app took up in
+    this quiet (None: it took up none). Longer when the draft's words sound
+    unfinished, and while they are still being written down: then the turn
+    waits to learn which."""
+    if taken is None:
+        return END_SILENCE_S
+    return UNFINISHED_SILENCE_S if taken.text is None or unfinished(taken.text) else END_SILENCE_S
 
 
 class Listener:
@@ -187,8 +232,8 @@ class Listener:
     # `wants_name` says no: RMO is ready for a line without its name anyway.
     on_name: Callable[[float], None] | None = None
     wants_name: Callable[[], bool] | None = None
-    # A draft this thread wrote down while waiting: (the draft, its words, how long it took).
-    _ahead: tuple[Draft, str, float] | None = None
+    # The last opening or draft RMO's name was heard in: when its line began, and its audio.
+    _name_in: tuple[float, np.ndarray] | None = None
 
     def next_turn(self, stop: threading.Event, or_when: Callable[[], bool] | None = None,
                   until: float | None = None) -> Turn | None:
@@ -198,8 +243,9 @@ class Listener:
         something to say by itself (a timer). None too once it is `until`
         (time.monotonic()) and no turn has ended: the app, stopped by
         someone's voice, waits only so long to learn what they said. A draft
-        that arrives meanwhile is written down here, on the caller's thread,
-        for `words`."""
+        that arrives meanwhile is written down here, on the caller's thread:
+        for `words`, and for the listener, which gives a line that sounds
+        unfinished longer to go on (`quiet_to_end`)."""
         while not stop.is_set():
             try:
                 item = self._turns.get(timeout=0.2 if until is None else min(0.2, max(0.0, until - time.monotonic())))
@@ -213,6 +259,8 @@ class Listener:
             if item is None:
                 break  # the listener stopped
             if not isinstance(item, (Draft, Opening)):
+                if self._name_in is not None and self._name_in[0] == item.started:
+                    item.name_in = self._name_in[1]
                 return item
             # Written down only if it is still the turn as it stands (nothing
             # newer is waiting) and there is time to do it before the turn ends.
@@ -220,21 +268,39 @@ class Listener:
             if not self._turns.empty() or t0 - item.at > DRAFT_FRESH_S:
                 continue
             if isinstance(item, Draft):
-                self._ahead = (item, self.transcribe(item.audio), time.monotonic() - t0)
+                item.writing = True
+                item.text = self.transcribe(item.audio)
+                item.took = time.monotonic() - t0
+                if self.on_name is None or not only_name(item.text):
+                    continue
+                log.info("RMO's name alone so far: looked up, and the line is kept open for the rest")
             elif self.on_name is not None and has_name(self.transcribe(item.audio)):
                 log.info("heard RMO's name as a line began (%.2fs to check)", time.monotonic() - t0)
-                self.on_name(item.started)
-        self._ahead = None  # no turn is coming for whatever was written down: its words aren't kept
+            else:
+                continue
+            self._name_in = (item.started, item.audio)
+            self.on_name(item.started)
         return None
+
+    def name_began(self, turn: Turn) -> bool:
+        """RMO's name was heard as the turn began, and is heard there again
+        without the hint. (Whisper writes the hint's words into speech it
+        can't make out, and an opening is short.) For a turn whose words as a
+        whole came out without the name."""
+        if turn.name_in is None:
+            return False
+        said = has_name(self._write_down(turn.name_in, None))
+        log.info("RMO's name was heard as a line began, but isn't in the line's words: without the hint it %s there",
+                 "is still" if said else "isn't")
+        return said
 
     def words(self, turn: Turn) -> str:
         """What was said in a turn: already written down if its draft held to
         the end, otherwise written down now, once."""
-        ahead, self._ahead = self._ahead, None
         if turn.text is None:
-            if ahead is not None and turn.draft is ahead[0]:
-                log.info("speech-to-text was done during the quiet wait (%.2fs)", ahead[2])
-                turn.text = ahead[1]
+            if turn.draft is not None and turn.draft.text is not None:
+                log.info("speech-to-text was done during the quiet wait (%.2fs)", turn.draft.took)
+                turn.text = turn.draft.text
             else:
                 turn.text = self.transcribe(turn.audio)
         return turn.text
@@ -261,7 +327,11 @@ class Listener:
         voiced = quiet = 0
         calm = 0  # quiet frames in a row
         draft: Draft | None = None
-        last_voiced = 0.0
+        # The last draft the app took up in this quiet: its words say how long the quiet may go on. It outlives
+        # `draft`, because speech often starts up again with a frame that is neither speech nor quiet. That
+        # ends the draft (its words are no longer the turn's) but not the wait.
+        taken: Draft | None = None
+        last_voiced = began = 0.0
         while not stop.is_set():
             chunk = mic.read()
             if chunk is None:
@@ -288,14 +358,18 @@ class Listener:
                     pre.append(frame)
                     if run >= START_FRAMES and not talking:
                         started, voiced, quiet, last_voiced = True, run, 0, now
-                        calm, draft, opened = 0, None, False
+                        calm, draft, taken, opened = 0, None, None, False
                         self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
+                        began = now - len(frames) * FRAME_S
                     continue
                 frames.append(frame)
                 if p >= SPEECH_PROB:
+                    if quiet * FRAME_S >= END_SILENCE_S:  # numbers only: UNFINISHED_SILENCE_S is judged by these
+                        log.info("a line went on after %.1fs of quiet: kept as one line", quiet * FRAME_S)
                     voiced += 1
                     quiet = 0
+                    taken = None
                     last_voiced = now
                 elif p < QUIET_PROB:
                     quiet += 1
@@ -308,16 +382,20 @@ class Listener:
                         and self.head_start and self.on_name is not None):
                     opened = True
                     if self.wants_name is None or self.wants_name():
-                        self._turns.put(Opening(np.concatenate(frames), now))
+                        self._turns.put(Opening(np.concatenate(frames), now, began))
                 if calm == 0:
                     draft = None
                 elif self.head_start and calm == EARLY_FRAMES and voiced * FRAME_S >= MIN_SPEECH_S:
-                    draft = Draft(np.concatenate(frames), now)
+                    draft = Draft(np.concatenate(frames), now, began)
                     self._turns.put(draft)
-                if quiet * FRAME_S >= END_SILENCE_S or len(frames) * FRAME_S >= MAX_TURN_S:
+                if draft is not None and draft.writing:
+                    taken = draft
+                if quiet * FRAME_S >= quiet_to_end(taken) or len(frames) * FRAME_S >= MAX_TURN_S:
+                    if quiet * FRAME_S >= UNFINISHED_SILENCE_S and taken is not None and unfinished(taken.text or ""):
+                        log.info("a line sounded unfinished: waited %.1fs for more, and none came", quiet * FRAME_S)
                     if voiced * FRAME_S >= MIN_SPEECH_S:
                         self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
-                                             draft))
+                                             began, draft))
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
                     self.vad.reset_states()

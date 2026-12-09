@@ -1,6 +1,7 @@
 """RMO's conversation app: listen, think, speak, in RMO's own voice.
 
     listen  Silero VAD finds the end of the turn; Whisper turns it into text
+            (a line that sounds unfinished gets longer to go on: listen.py)
     gate    on this Mac: a line with no name, outside the follow-up window,
             stops here; "Armo, go to sleep" starts a nap (gate.py). So does a
             line said twice while RMO was working on its answer: one answer
@@ -303,6 +304,9 @@ class RMOChat(ReachyMiniApp):
                 log.info("heard a thinking sound (%.1fs of speech): not sent", turn.voiced_s)
                 continue
             why = gate.passes(text, turn.started, turn.interrupted)
+            # RMO looked up at its name as this line began, but the whole line was written down without it.
+            if why is None and listener.name_began(turn):
+                why = "name"
             if why is None:
                 log.info("heard %d words without RMO's name: not sent", len(text.split()))
                 continue

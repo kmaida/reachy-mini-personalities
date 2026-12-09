@@ -429,6 +429,7 @@ class _Ears:
         self.until = self.t0 + until
         self.lines: list[tuple[float, float, str, bool]] = []  # start, end, words, and whether it cut RMO off
         self.head_starts = [True]  # what the app set `head_start` to, in order
+        self.began_with_name: set[str] = set()  # lines RMO's name was heard at the start of, whatever their words
 
     def says(self, at: float, text: str, lasts: float = 1.0, over_rmo: bool = False) -> None:
         self.lines.append((self.t0 + at, self.t0 + at + lasts, text, over_rmo))
@@ -461,6 +462,9 @@ class _Ears:
     def words(self, turn) -> str:
         return turn.audio
 
+    def name_began(self, turn) -> bool:
+        return turn.audio in self.began_with_name
+
 
 class _App(_Case):
     """The app's own loop, from the greeting on, with stand-ins for the robot,
@@ -479,7 +483,7 @@ class _App(_Case):
         self.robot, self.motion = mock.MagicMock(), mock.MagicMock()
 
     def run_app(self, until: float, lines: list[tuple], replies: list[str], timers: Timers | None = None,
-                spoken_over_while_making: int = 0):
+                spoken_over_while_making: int = 0, began_with_name: tuple[str, ...] = ()):
         """Run RMO for `until` seconds while people say `lines` (when, what,
         and perhaps for how long) and Claude answers with `replies`. Returns
         what RMO said aloud and when, the greeting left out."""
@@ -487,6 +491,7 @@ class _App(_Case):
         self.claude.replies += replies
         speaker = _Speaker(self.clock)
         self.ears, self.voice = _Ears(self.clock, until), _Voice(self.clock, speaker)
+        self.ears.began_with_name.update(began_with_name)
         for line in lines:
             self.ears.says(*line)
         brain = Brain(Notes(Path(self.dir.name) / "notes.md"), timers)
@@ -544,6 +549,12 @@ class InTheApp(_App):
                             ["Okay, twenty seconds! [timer: 20 | egg]", "[quiet]"])
         self.assertEqual([text for _, text in said][1:], ["Ding ding ding, the egg timer is done!",
                                                           "Armo says it one more time, the egg timer is done!"])
+
+    def test_a_line_rmo_heard_its_name_at_the_start_of_is_sent_whatever_its_words(self):
+        line = "Our mow, what time is it?"  # how the whole line was written down
+        self.assertEqual(self.run_app(60, [(30, line)], []), [])  # no name, and RMO spoke long ago: it stays here
+        said = self.run_app(60, [(30, line)], ["Half past two!"], began_with_name=(line,))
+        self.assertEqual([text for _, text in said], ["Half past two!"])
 
     def test_waits_for_a_person_to_finish(self):
         # Someone at the table talks from 24 to 33 seconds; the timer is due at 26.
@@ -683,11 +694,14 @@ class _Listening(unittest.TestCase):
         self.ears._turns, self.ears.hearing, self.ears.dead = queue.Queue(), False, False
         self.stop = threading.Event()
 
-    def listen_to(self, frames: list[float], rmo_talking: bool = False, hold: bool = False) -> tuple[int, list]:
+    def listen_to(self, frames: list[float], rmo_talking: bool = False, hold: bool = False,
+                  on_draft=None) -> tuple[int, list]:
         """Run the listener over what the voice detector made of each frame
         (how sure it is of speech). How many times RMO was stopped, and what
-        the listener handed over, in order."""
+        the listener handed over, in order. `on_draft` stands in for the
+        app's thread: it is given each draft as soon as it is made."""
         frames = list(frames)
+        seen: list[Draft] = []
         mic = RobotAudio.__new__(RobotAudio)  # the real one's stop(), with no robot behind it
         mic.in_rate, mic.hold, mic.stopped, mic.stops = listen_mod.RATE, hold, False, 0
         mic._lock, mic._until = threading.Lock(), float("inf") if rmo_talking else 0.0
@@ -695,6 +709,10 @@ class _Listening(unittest.TestCase):
         mic.mini.media.audio.clear_player.side_effect = lambda: setattr(mic, "stops", mic.stops + 1)
 
         def read():
+            for item in list(self.ears._turns.queue):
+                if on_draft is not None and isinstance(item, Draft) and item not in seen:
+                    seen.append(item)
+                    on_draft(item)
             if not frames:
                 self.stop.set()
                 return None
@@ -831,14 +849,32 @@ class HeadStart(_Listening):
         self.assertEqual(named, [opening.started])
         self.assertIs(got, turn)  # and the line itself comes as it always did
         self.assertEqual(words, "Armo, what is the time?")
+        # Should the line's words come out without the name, it is listened for in the opening once more,
+        # without the hint.
+        self.assertIs(turn.name_in, opening.audio)
+        for without_hint, began in (("Arno, what is", True), ("I know what is", False)):
+            self.ears._write_down = mock.Mock(return_value=without_hint)
+            self.assertEqual(self.ears.name_began(turn), began)
+            self.ears._write_down.assert_called_once_with(opening.audio, None)
+
+    def test_a_draft_that_is_only_the_name_tells_rmo_too(self):
+        named = []
+        self.ears.on_name = named.append
+        _, handed = self.listen_to(self.SPEECH + self.QUIET)
+        draft, turn = handed
+        self.ears.transcribe = lambda audio: "Armo?"
+        self.app_hears(handed)
+        self.assertEqual(named, [draft.started])  # at the draft: the line may yet go on
+        self.assertIs(turn.name_in, draft.audio)
 
     def test_no_opening_without_the_name_in_it_or_for_a_line_already_over(self):
         named = []
         self.ears.on_name = named.append
         _, handed = self.listen_to(self.SPEECH * 2 + self.QUIET)
         self.ears.transcribe = lambda audio: "pass the salt please"
-        self.app_hears(handed)
+        turn, _ = self.app_hears(handed)
         self.assertEqual(named, [])
+        self.assertFalse(self.ears.name_began(turn))
         _, handed = self.listen_to(self.SPEECH + self.QUIET)  # over before its opening was due: the draft isn't held up
         self.assertEqual([type(item) for item in handed], [Draft, Turn])
         self.ears.wants_name = lambda: False  # RMO is ready for a line without its name: nothing to listen for
@@ -856,24 +892,9 @@ class HeadStart(_Listening):
         turn, words = self.app_hears(handed)
         self.assertEqual(words, f"{turn.audio.size} samples")  # written down when it ended, as a nap needs
 
-    def test_words_written_down_are_dropped_when_no_turn_comes_for_them(self):
-        _, (draft, _) = self.listen_to(self.SPEECH + self.QUIET)
-        for ending in ("the listener stopped", "the app was stopped"):
-            with self.subTest(ending):
-                self.ears._turns.put(draft)
-                if ending == "the listener stopped":
-                    threading.Timer(0.05, self.ears._turns.put, [None]).start()
-                else:
-                    threading.Timer(0.05, self.stop.set).start()
-                self.assertIsNone(self.ears.next_turn(self.stop))
-                self.assertEqual(len(self.written), 1 if ending == "the listener stopped" else 2)  # it was written down
-                self.assertIsNone(self.ears._ahead)  # and not kept
-                self.stop.clear()
-                draft.at = time.monotonic()
-
     def test_one_turns_words_are_never_used_for_another(self):
         _, (draft, _) = self.listen_to(self.SPEECH + self.QUIET)
-        other = Turn(np.zeros(7, dtype=np.float32), 0.0, 1.0, False)
+        other = Turn(np.zeros(7, dtype=np.float32), 0.0, 1.0, False, 0.0)
         _, words = self.app_hears([draft, other])  # the draft is written down, and its turn never comes
         self.assertEqual(words, "7 samples")
         self.assertEqual(self.written, [draft.audio.size, 7])
@@ -882,6 +903,64 @@ class HeadStart(_Listening):
         _, (draft, _) = self.listen_to(self.SPEECH + self.QUIET)
         self.ears._turns.put(draft)
         self.assertTrue(self.ears.busy)
+
+
+def written_as(words: str | None):
+    """The app's thread, taking up a draft: it writes it down as `words`
+    (None: it is still at it)."""
+    def take(draft: Draft) -> None:
+        draft.writing, draft.text = True, words
+    return take
+
+
+class Unfinished(_Listening):
+    """A line whose words so far sound unfinished gets UNFINISHED_SILENCE_S of
+    quiet to go on, not END_SILENCE_S."""
+
+    SPEECH = [0.9] * 30
+    PAUSE = [0.0] * 47  # a second and a half: someone thinking
+    LONG = math.ceil(listen_mod.UNFINISHED_SILENCE_S / listen_mod.FRAME_S)  # quiet frames that end such a turn
+
+    def test_what_sounds_unfinished(self):
+        for words, sounds_unfinished in [
+            ("I think...", True), ("Armo, give us a trivia question about-", True), ("through the", True),
+            ("Armo", True), ("Armo?", True), ("Hey, Armo.", True),  # the name alone: what it is called for is to come
+            ("Armo, what time is it?", False), ("Turn it off.", False), ('He said "stop."', False),
+            ("Mmm...", False), ("Hmm", False),  # a thinking sound is nobody's sentence
+            ("", False),
+        ]:
+            with self.subTest(words):
+                self.assertEqual(listen_mod.unfinished(words), sounds_unfinished)
+
+    def test_a_pause_splits_a_line_only_if_its_words_sounded_finished(self):
+        for case, on_draft, lines in [
+            ("unfinished", written_as("Armo, can you ask me..."), 1),
+            ("finished", written_as("Armo, what time is it?"), 2),
+            ("only RMO's name", written_as("Armo."), 1),
+            ("still being written down", written_as(None), 1),  # waited for: the turn would wait for its words anyway
+            ("the app was busy: no draft was taken up", None, 2),
+        ]:
+            with self.subTest(case):
+                # (Closing quiet enough to end the line either way: its second half may sound unfinished too.)
+                _, handed = self.listen_to(self.SPEECH + self.PAUSE + self.SPEECH + [0.0] * 70, on_draft=on_draft)
+                self.assertEqual(sum(isinstance(item, Turn) for item in handed), lines)
+
+    def test_when_no_more_comes_the_turn_ends_with_the_drafts_words(self):
+        t0 = time.monotonic()
+        _, (draft, turn) = self.listen_to(self.SPEECH + [0.0] * 90, on_draft=written_as("I think..."))
+        self.assertEqual(turn.audio.size - draft.audio.size, (self.LONG - listen_mod.EARLY_FRAMES) * listen_mod.FRAME)
+        self.ears.transcribe = self.fail  # written down already
+        self.assertEqual(self.ears.words(turn), "I think...")
+        # When it began is not worked out from how long it waited: a held line is no earlier to the gate.
+        self.assertAlmostEqual(turn.started, t0, delta=0.6)
+
+    def test_a_murmur_while_waiting_does_not_end_the_turn(self):
+        # Speech often starts up again with a frame that is neither speech nor quiet (a Mac voice's "Tell me",
+        # 2026-12-09). The draft no longer stands, but the line is waited for as before: whether its words
+        # sounded unfinished, or are still being written down.
+        for on_draft in (written_as("I think..."), written_as(None)):
+            _, handed = self.listen_to(self.SPEECH + [0.0] * 30 + [0.4] + self.SPEECH + [0.0] * 70, on_draft=on_draft)
+            self.assertEqual(sum(isinstance(item, Turn) for item in handed), 1)
 
 
 if __name__ == "__main__":

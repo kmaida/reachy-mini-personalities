@@ -186,7 +186,7 @@ class Waiting(unittest.TestCase):
 
     def test_a_turn_is_written_down_once(self):
         self.ears.transcribe = mock.Mock(return_value="Hmm.")
-        turn = Turn(audio=None, speech_end=0.0, voiced_s=0.4, interrupted=True)
+        turn = Turn(audio=None, speech_end=0.0, voiced_s=0.4, interrupted=True, started=0.0)
         self.assertEqual((self.ears.words(turn), self.ears.words(turn)), ("Hmm.", "Hmm."))
         self.ears.transcribe.assert_called_once()
 
