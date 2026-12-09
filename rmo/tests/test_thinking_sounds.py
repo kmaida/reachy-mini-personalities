@@ -1,8 +1,9 @@
 """Checks for thinking sounds ("hmm", "um"): `.venv/bin/python -m unittest discover tests`.
 
 Said over RMO, one stops its voice like any speech, and RMO goes on from the
-sentence that was cut. Said into a silence, one goes nowhere. What counts as
-one is in test_gate.py.
+sentence that was cut: from the last pause in it that was heard, or from its
+start. Said into a silence, one goes nowhere. What counts as one is in
+test_gate.py.
 """
 
 from __future__ import annotations
@@ -18,10 +19,12 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import numpy as np  # noqa: E402
+from rmo_tts import SAMPLE_RATE, pick_up  # noqa: E402
 from test_timers import _App, _Ears, _Speaker, _Voice, clip  # noqa: E402
 
-from rmo_chat.app import HOLD_S, RMOChat  # noqa: E402
-from rmo_chat.brain import Brain  # noqa: E402
+from rmo_chat.app import HOLD_S, RMOChat, Said, heard_before  # noqa: E402
+from rmo_chat.brain import Brain, Line  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.listen import Listener, Turn  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
@@ -127,6 +130,42 @@ class SpokenOver(_App):
         said = self.rmo([(5, "Armo, ask me one."), (10, "Hmm."), (13, "Four.")], ["What is two plus two?", "Yes!"])
         self.assertEqual(said, ["What is two plus two?", "Yes!"])
         self.assertEqual(len(self.claude.sent), 2)
+
+
+def _voice(seconds: float) -> np.ndarray:
+    return (0.3 * np.sin(2 * np.pi * 220 * np.arange(int(SAMPLE_RATE * seconds)) / SAMPLE_RATE)).astype(np.float32)
+
+
+def _quiet(seconds: float) -> np.ndarray:
+    return np.zeros(int(SAMPLE_RATE * seconds), dtype=np.float32)
+
+
+class PickedUp(unittest.TestCase):
+    """The cut sentence has sound in it here: a second of voice, a pause of
+    0.3 seconds, and a second more."""
+
+    SENTENCE = np.concatenate([_voice(1.0), _quiet(0.3), _voice(1.0)])
+
+    def test_from_the_last_pause_that_was_heard(self):
+        for heard_s, at in ((1.8, 1.26), (1.1, 1.26), (0.8, 0.0)):  # into the second half; into the pause; not that far
+            with self.subTest(heard_s=heard_s):
+                self.assertAlmostEqual(pick_up(self.SENTENCE, SAMPLE_RATE, heard_s), at, places=2)
+
+    def test_a_short_gap_inside_a_word_is_not_a_pause(self):
+        word = np.concatenate([_voice(1.0), _quiet(0.1), _voice(1.0)])
+        self.assertEqual(pick_up(word, SAMPLE_RATE, 1.8), 0.0)
+
+    def test_rmo_goes_on_from_there_and_knows_what_was_heard(self):
+        # On the speaker from 10.0 to 12.3 seconds, and stopped at 11.9 by a "hmm".
+        mic = mock.Mock(stopped_at=11.9)
+        mic.play.side_effect = lambda audio, rate: (20.0, 20.0 + audio.size / rate)
+        played = [Said(Line("One two three four five, six seven eight nine ten."), 10.0, 12.3, [self.SENTENCE])]
+        RMOChat._say_again(mic, mock.Mock(), played, _quiet(0.18), making=None)
+        (audio, _), = (call.args for call in mic.play.call_args_list)
+        self.assertAlmostEqual(audio.size / SAMPLE_RATE, 1.04, places=2)  # the second half, and nothing else
+        # Stopped again at once, by words: the first half was heard, the first time.
+        self.assertEqual(heard_before(played, 20.0), "One two three four five,")
+        self.assertEqual(heard_before(played, 21.1), "One two three four five, six seven eight nine ten.")
 
 
 class Waiting(unittest.TestCase):

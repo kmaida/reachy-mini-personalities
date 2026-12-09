@@ -115,6 +115,17 @@ SILENCE_DB = -50.0
 MIN_QUEUED_S = 0.64
 _WINDOW_S = 0.01
 
+# A pause inside a sentence: PAUSE_S of it more than PAUSE_DB under its loudest
+# 10 ms. The app picks a sentence up from one when a thinking sound cut it
+# (`pick_up`). Measured 2026-12-09 on twelve sentences of 3 to 7 seconds in
+# RMO's voice: twelve such pauses, eleven at a comma or colon and one before
+# an "and" (two of thirteen commas had none), and at each one speech-to-text
+# wrote the two sides down as the two halves of the sentence, no word split.
+# Shorter quiet stretches are no use: of 38 between 0.08 and 0.2 seconds, many
+# sat inside a word (the closed lips before a "p" or a "b").
+PAUSE_S = 0.2
+PAUSE_DB = -35.0
+
 # Runaway guard. RMO speaks about 12 characters a second; a Hangul syllable
 # (from the accent) counts as three. Allow about twice that, plus a margin.
 TOKENS_PER_S = 12.5  # Qwen3-TTS-12Hz makes 12.5 audio tokens a second
@@ -132,15 +143,40 @@ def median_pitch(audio: np.ndarray, sr: int) -> float:
     return float(np.median(f0)) if f0.size else 0.0
 
 
+def _loudness(audio: np.ndarray, sr: int) -> np.ndarray:
+    """How loud each 10 ms of `audio` is (RMS)."""
+    w = int(sr * _WINDOW_S)
+    n = audio.size // w
+    return np.sqrt(np.mean(audio[:n * w].reshape(n, w).astype(np.float64) ** 2, axis=1))
+
+
 def first_sound(audio: np.ndarray, sr: int) -> float:
     """Seconds into `audio` at which its first sound starts: the first 10 ms
     within SILENCE_DB of its loudest 10 ms. 0.0 if it starts at once."""
-    w = int(sr * _WINDOW_S)
-    n = audio.size // w
-    if n == 0:
+    rms = _loudness(audio, sr)
+    if rms.size == 0:
         return 0.0
-    rms = np.sqrt(np.mean(audio[:n * w].reshape(n, w).astype(np.float64) ** 2, axis=1))
     return float(np.argmax(rms >= rms.max() * 10 ** (SILENCE_DB / 20))) * _WINDOW_S
+
+
+def pick_up(audio: np.ndarray, sr: int, heard_s: float) -> float:
+    """Seconds into a sentence from which to go on for someone who heard its
+    first `heard_s`: LEAD_IN_S before the sound that follows the last pause
+    they had reached (PAUSE_S, PAUSE_DB). If they reached none that is its
+    first sound, the silence a sentence starts with being a pause too, or 0.0
+    when it starts at once."""
+    rms = _loudness(audio, sr)
+    if rms.size == 0:
+        return 0.0
+    at, run = 0.0, 0  # `run`: quiet windows in a row
+    for i, quiet in enumerate(rms < rms.max() * 10 ** (PAUSE_DB / 20)):
+        if quiet:
+            run += 1
+            continue
+        if run * _WINDOW_S >= PAUSE_S and (i - run) * _WINDOW_S <= heard_s:
+            at = i * _WINDOW_S - LEAD_IN_S
+        run = 0
+    return max(0.0, at)
 
 
 def as_spoken(text: str, accent: str | None, chosen: set[str] | None = None,

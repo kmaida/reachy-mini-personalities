@@ -62,7 +62,8 @@
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped` and
 waits for what the person said. If that was only a thinking sound ("hmm",
-"um") or had no words, RMO goes on from the sentence that was cut. Otherwise
+"um") or had no words, RMO goes on from the sentence that was cut (from the
+last pause in it that was heard, or from its start). Otherwise
 it drops the rest of the reply, keeps only the words that were heard as RMO's
 reply in Claude's history (the sentence it was about to say is kept beside
 them, marked as unheard), and what the person said is the next turn.
@@ -93,7 +94,7 @@ from reachy_mini.reachy_mini import (INIT_ANTENNAS_JOINT_POSITIONS, INIT_HEAD_PO
                                      SLEEP_HEAD_POSE)
 from reachy_mini.utils.interpolation import distance_between_poses
 
-from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice
+from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up
 
 from .brain import CITY, Brain, Line
 from .camera import Camera
@@ -143,6 +144,10 @@ PREPARE_S = 4.0
 # second, counting the quiet that ends a turn. Still talking after this, they
 # meant to interrupt.
 HOLD_S = 2.5
+# A sound is heard about this long after it was queued, less the moment the
+# speaker takes to go silent (robot_audio.py): what RMO had queued for the last
+# tenth of a second before it was stopped, nobody heard.
+SPEAKER_DELAY_S = 0.1
 DUE_MOVE = "excited"
 # RMO's own beeps, which the app plays by itself (the clips are in sounds/).
 DUE_SOUND, NAP_SOUND, WAKE_SOUND = "ding", "power down", "power up"
@@ -533,22 +538,38 @@ class RMOChat(ReachyMiniApp):
     @staticmethod
     def _say_again(mic, motion, played: list[Said], gap: np.ndarray, making: Line | None) -> None:
         """Go on after a thinking sound: every sentence that hadn't finished
-        playing when RMO stopped goes back on the speaker, the cut one from
-        its start. Not the one the voice was still `making` then, which the
-        caller makes again."""
+        playing when RMO stopped goes back on the speaker. The cut one is
+        picked up at the last pause in it that had been heard (`pick_up` in
+        rmo_tts.py), or said from its start if there was none; a sound is
+        played whole. Not the one the voice was still `making` then, which
+        the caller makes again, from its start."""
         if played and played[-1].line is making:
             played.pop()  # as much of it as was queued
-        again = [said for said in played if said.end > mic.stopped_at]
+        cut = mic.stopped_at
+        again = [said for said in played if said.end > cut]
         del played[len(played) - len(again):]
         mic.resume()
         motion.set(SPEAKING)
         for said in again:
+            skip = said.skip
+            if said.start < cut and not said.line.sound:
+                whole = np.concatenate(said.audio)
+                # Heard of it: what was heard before an earlier thinking sound,
+                # and what has been on the speaker since, less any wait for
+                # the voice in the middle of it and the speaker's own delay.
+                queued_s = (whole.size - skip) / SAMPLE_RATE
+                heard_s = skip / SAMPLE_RATE + (cut - said.start) - (said.end - said.start - queued_s) - SPEAKER_DELAY_S
+                skip = max(skip, int(pick_up(whole, SAMPLE_RATE, heard_s) * SAMPLE_RATE))
+                # (Under half a second in, that is the silence it starts with: the whole sentence again.)
+                log.info("the cut sentence: %s", f"picked up {skip / SAMPLE_RATE:.1f}s into it" if skip
+                         else "said again from its start")
             if played:
                 mic.play(gap, SAMPLE_RATE)
-            spans = [mic.play(chunk, SAMPLE_RATE) for chunk in said.audio]
+            spans = [mic.play(chunk, SAMPLE_RATE)
+                     for chunk in ([np.concatenate(said.audio)[skip:]] if skip else said.audio)]
             # Stopped again before it was back on the speaker: still not heard.
             start, end = (math.inf, math.inf) if None in spans else (spans[0][0], spans[-1][1])
-            played.append(said._replace(start=start, end=end))
+            played.append(said._replace(start=start, end=end, skip=skip))
 
     @staticmethod
     def _speak(mic, motion, voice, line, chosen, sounds=None) -> Said | None:
@@ -653,7 +674,8 @@ class Said(NamedTuple):
     line: Line
     start: float  # time.monotonic()
     end: float
-    audio: list[np.ndarray]  # as it was queued, to queue again if RMO is stopped by a thinking sound
+    audio: list[np.ndarray]  # as it was first queued, whole, to queue again if RMO is stopped by a thinking sound
+    skip: int = 0  # samples of `audio` not played this time: heard before a thinking sound, and RMO went on from there
 
 
 def heard_before(played: list[Said], cut: float) -> str:
@@ -661,12 +683,14 @@ def heard_before(played: list[Said], cut: float) -> str:
     the same share of the interrupted one's words as of its time. A sound
     counts, as its tag, once it has started: a second of a cow is a cow."""
     words: list[str] = []
-    for line, start, end, *_ in played:
+    for line, start, end, audio, skip in played:
         w = line.heard().split()
         if end <= cut or (line.sound and start < cut):
             words += w
-        elif start < cut:
-            words += w[: int(len(w) * (cut - start) / (end - start))]
+        elif start < cut or skip:
+            before = skip / SAMPLE_RATE  # heard before a thinking sound
+            rest = (sum(chunk.size for chunk in audio) - skip) / SAMPLE_RATE if skip else end - start
+            words += w[: int(len(w) * (before + max(0.0, cut - start)) / (before + rest))]
     return " ".join(words)
 
 

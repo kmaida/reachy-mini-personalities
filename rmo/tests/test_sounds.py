@@ -34,7 +34,7 @@ from test_timers import Clock, _Ears, _Speaker, _Voice, clip  # noqa: E402
 import make_sounds  # noqa: E402
 from rmo_chat import app as app_mod  # noqa: E402
 from rmo_chat import brain as brain_mod  # noqa: E402
-from rmo_chat.app import DUE_SOUND, NAP_LINES, NAP_SOUND, WAKE_LINES, WAKE_SOUND, RMOChat, heard_before  # noqa: E402
+from rmo_chat.app import DUE_SOUND, NAP_LINES, NAP_SOUND, WAKE_LINES, WAKE_SOUND, RMOChat, Said, heard_before  # noqa: E402
 from rmo_chat.brain import Brain, Line, _Lines, system_prompt  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
@@ -222,7 +222,8 @@ class InTheApp(unittest.TestCase):
 
 class TalkedOver(unittest.TestCase):
     def test_a_sound_that_had_started_was_heard(self):
-        played = [(Line("Listen to this one!"), 0.0, 2.0), (sound("cow"), 2.2, 4.3), (Line("What animal was that?"), 4.5, 6.5)]
+        played = [Said(Line("Listen to this one!"), 0.0, 2.0, []), Said(sound("cow"), 2.2, 4.3, []),
+                  Said(Line("What animal was that?"), 4.5, 6.5, [])]
         self.assertEqual(heard_before(played, 2.1), "Listen to this one!")
         self.assertEqual(heard_before(played, 2.6), "Listen to this one! [sound: cow]")
         self.assertEqual(heard_before(played, 5.5), "Listen to this one! [sound: cow] What animal")
