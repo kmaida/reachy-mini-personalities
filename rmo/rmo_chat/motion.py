@@ -225,6 +225,10 @@ class Motion:
         self._face = 0.0  # which way RMO is turned now, radians to its left
         self._face_target = 0.0
         self._voices: deque[float] = deque(maxlen=5)
+        # Where the chip heard speech lately: when, and which way from straight ahead of the robot's base, radians
+        # to its left. A minute's worth, for `direction`.
+        self._heard: deque[tuple[float, float]] = deque(maxlen=600)
+        self._head_yaw = 0.0  # where the daemon had the head turned when it last held a face
         self._voice_at = time.monotonic()
         self._doa_at = 0.0
         self._flick_at = time.monotonic() + random.uniform(6, 18)
@@ -335,7 +339,8 @@ class Motion:
         if seen:
             self._face_at = now
             head = np.asarray(self.mini.get_current_head_pose())
-            there = max(-FACE_MAX, min(FACE_MAX, math.atan2(head[1, 0], head[0, 0])))
+            self._head_yaw = math.atan2(head[1, 0], head[0, 0])
+            there = max(-FACE_MAX, min(FACE_MAX, self._head_yaw))
             if abs(there - self._face_target) > FACE_DEADBAND:
                 self._face_target = there
             self._voices.clear()
@@ -389,8 +394,8 @@ class Motion:
         """Note where the voice is, if the chip hears one."""
         if not self.face_voices or now < self._doa_at or now - self._state_at < DOA_SETTLE_S:
             return
-        if self._face_at is not None and now - self._face_at < FACE_FRESH_S:
-            return  # RMO is looking at a face: that is who it is turned to
+        # RMO looking at a face is turned to that face, not to the voice; the direction is still noted.
+        at_face = self._face_at is not None and now - self._face_at < FACE_FRESH_S
         self._doa_at = now + DOA_EVERY_S
         try:
             heard = self.mini.media.get_DoA()
@@ -404,12 +409,24 @@ class Motion:
         if not speech:
             return
         # The chip's angle is measured from where the head points now.
+        self._heard.append((now, (self._head_yaw if at_face else self._face) + (math.pi / 2 - angle)))
+        if at_face:
+            return
         self._voices.append(self._face + (math.pi / 2 - angle))
         self._voice_at = now
         if len(self._voices) >= 3:
             there = max(-FACE_MAX, min(FACE_MAX, float(np.median(self._voices))))
             if abs(there - self._face_target) > FACE_DEADBAND:
                 self._face_target = there
+
+    def direction(self, start: float, end: float) -> tuple[float, int] | None:
+        """Where the speech heard between `start` and `end` (time.monotonic())
+        came from: degrees to the left of straight ahead of the robot's base
+        (the middle reading), and how many readings that is from. None
+        without any. Good to 10 or 20 degrees at best (see the README), and
+        it can't tell front from back."""
+        there = [angle for at, angle in list(self._heard) if start <= at <= end]
+        return (math.degrees(float(np.median(there))), len(there)) if there else None
 
     def _turn(self, now: float) -> None:
         if now - self._voice_at > FACE_HOME_S:

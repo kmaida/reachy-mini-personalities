@@ -317,6 +317,11 @@ class Loop(unittest.TestCase):
                 motion.set(LISTENING)
                 time.sleep(1.6)
                 self.assertGreater(math.degrees(motion._face), 30)  # it went with the head, not toward the voice
+                # The voice's direction is noted all the same: 40 degrees to the right of wherever the head was
+                # (30 degrees left at first, and further as RMO turned after it).
+                there, readings = motion.direction(0.0, time.monotonic())
+                self.assertGreater(readings, 3)
+                self.assertTrue(-15 < there < math.degrees(motion._head_yaw) - 35, there)
                 self.assertEqual(mini.following, [motion_mod.FOLLOW])
                 face["in view"] = False
                 time.sleep(1.0)
@@ -363,6 +368,14 @@ class Loop(unittest.TestCase):
         after = [yaw(h) for t, h, _, _ in mini.sent if t > start + 0.9]
         self.assertLess(max(before), 4.0)  # only the talking sway
         self.assertGreater(min(after), 30.0)  # turned to its left
+
+    def test_where_a_voice_came_from_is_kept_for_the_log(self):
+        motion = Motion(FakeMini(), None)
+        motion._heard.extend([(10.0, math.radians(20)), (10.2, math.radians(30)), (10.4, math.radians(34)),
+                              (40.0, math.radians(-50))])
+        there, readings = motion.direction(9.5, 11.0)
+        self.assertEqual((round(there), readings), (30, 3))  # the middle reading of that stretch
+        self.assertIsNone(motion.direction(100.0, 101.0))
 
     def test_turns_toward_a_voice_and_holds(self):
         fast = dict(DOA_SETTLE_S=0.0, DOA_EVERY_S=0.02)

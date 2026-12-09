@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -105,6 +105,29 @@ LEAD = 0.08
 LEARN_S = 8.0
 PIECE_S = 3.0
 
+# Among the players of a game the question is a different one: which of these
+# few people said it, not whether it is someone RMO knows at all. That can be
+# told from much less speech and at a lower score, which is what a trivia
+# answer needs: on 2026-12-08 every answer in the family's game ("Mars.", "The
+# Milky Way.") had under a second of speech, and went without a name.
+#
+# Measured 2026-12-08 with seven of the Mac's voices, each learned from two
+# sentences, saying fourteen short answers, heard among every three of them as
+# players (and, for "guest", among three players the voice wasn't one of):
+#                                    right, by length of speech      wrong  guest named
+#                                    <0.6 s   0.6-1 s   1-2 s
+#   quiet, the rule above             0%       0%       100%         0%     0%
+#   quiet, among players             86%      99%       100%         0%     4%
+#   some noise, the rule above        0%       0%        65%         0%     0%
+#   some noise, among players        50%      79%        95%         0%     7%
+# A lower AMONG_MATCH (0.30) named one guest in nine; a lower AMONG_LEAD (0.10)
+# gave a wrong player once in a hundred short lines with noise. As above, the
+# Mac's voices are a stand-in, and three of ten were so alike that RMO took
+# them for one person: a family's voices may be closer than these.
+AMONG_MATCH = 0.35
+AMONG_LEAD = 0.15
+AMONG_TELL_S = 0.4  # with less speech than this nothing is read at all
+
 
 @dataclass
 class Heard:
@@ -115,10 +138,14 @@ class Heard:
     name: str | None
     score: float
     speech_s: float
+    # How well the clip matched each person RMO knows, for the log (none when nothing was read).
+    scores: dict[str, float] = field(default_factory=dict, compare=False)
+    # The players it was told apart among, when it was (see AMONG_MATCH).
+    among: tuple[str, ...] = ()
 
     @property
     def too_short(self) -> bool:
-        return self.speech_s < TELL_S
+        return self.speech_s < (AMONG_TELL_S if self.among else TELL_S)
 
 
 # -- from sound to what the model reads ---------------------------------------
@@ -232,14 +259,14 @@ def pieces(rows: np.ndarray) -> list[np.ndarray]:
     return [] if speech_s < TELL_S else np.array_split(rows, max(1, round(speech_s / PIECE_S)))
 
 
-def named(scores: dict[str, float]) -> tuple[str | None, float]:
+def named(scores: dict[str, float], match: float = MATCH, lead: float = LEAD) -> tuple[str | None, float]:
     """From how well a voice matches each person RMO knows: the best match's
     name, if it is close enough and clearly ahead of the next, and its score."""
     if not scores:
         return None, 0.0
     (name, best), *rest = sorted(scores.items(), key=lambda item: -item[1])
     ahead = best - rest[0][1] if rest else 1.0
-    return (name if best >= MATCH and ahead >= LEAD else None), best
+    return (name if best >= match and ahead >= lead else None), best
 
 
 def _signature(values) -> np.ndarray | None:
@@ -270,13 +297,23 @@ class Voices:
         """How well a signature matches each person: the best of theirs."""
         return {name: max(float(signature @ known) for known in each) for name, each in self.people.items()}
 
-    def hear(self, audio: np.ndarray) -> Heard:
-        """Whose voice the clip is in, if RMO knows it. Stores nothing."""
+    def hear(self, audio: np.ndarray, among: list[str] | None = None) -> Heard:
+        """Whose voice the clip is in, if RMO knows it. Stores nothing.
+        `among` are the players of a game, by the names RMO knows their
+        voices under: with two or more of them the clip is told apart among
+        them only, from less speech and at a lower score (see AMONG_MATCH)."""
         rows = self.reader.speech(audio)
         speech_s = len(rows) * FRAME_S
-        if speech_s < TELL_S:
-            return Heard(None, 0.0, speech_s)
-        return Heard(*named(self.score(self.reader.sign(rows))), speech_s)
+        players = tuple(name for name in dict.fromkeys(among or ()) if name in self.people)
+        players = players if len(players) >= 2 else ()
+        if speech_s < (AMONG_TELL_S if players else TELL_S):  # too short to tell: not read
+            return Heard(None, 0.0, speech_s, among=players)
+        scores = self.score(self.reader.sign(rows))
+        if players:
+            name, best = named({player: scores[player] for player in players}, AMONG_MATCH, AMONG_LEAD)
+        else:
+            name, best = named(scores)
+        return Heard(name, best, speech_s, scores, players)
 
     # -- learning and forgetting -----------------------------------------------
 
@@ -383,4 +420,7 @@ def in_words(heard: Heard | None, known: list[str]) -> str:
         return f"{voices} This message is in {heard.name}'s voice."
     if heard.too_short:
         return f"{voices} This message was too short to tell whose voice it is."
+    if heard.among:
+        return (f"{voices} This message's voice couldn't be told apart among the players ({', '.join(heard.among)}):"
+                " it may be any of them, or someone else.")
     return f"{voices} This message's voice matches nobody you know."

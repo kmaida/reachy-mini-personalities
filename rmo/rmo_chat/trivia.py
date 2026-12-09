@@ -227,6 +227,9 @@ class Trivia:
         self.listening = False  # answers without RMO's name are being let through for it
         self.waiting = False  # the players are waiting for a set to be written
         self.failed = False  # and the writer came back with nothing
+        # Who is playing, by the names RMO knows their voices under, if someone said: an answer's voice is told
+        # apart among them (voices.py). Empty: among everyone whose voice RMO knows. Not kept across a restart.
+        self.players: list[str] = []
         self._waiting_since = 0.0
         self._nudged = False  # they have been told that RMO is still thinking
         self._writing: set[tuple[str, int]] = set()  # the sets being written: topic, and which wishes
@@ -297,6 +300,22 @@ class Trivia:
             if len(topic.ready) < LOW:
                 self._write(self.game)
             return self.open
+
+    def unask(self, wait: bool = False) -> None:
+        """The open question was talked over before its end: it isn't asked
+        yet, and is first in line again. With `wait` the players are waiting
+        for it, and RMO asks it by itself in the next quiet moment."""
+        with self.lock:
+            topic = self.topics.get(self.game or "")
+            if topic is None or self.open is None:
+                return
+            if topic.asked and topic.asked[-1] == self.open:
+                topic.asked.pop()
+            topic.ready.insert(0, self.open)
+            self.open, self.listening = None, False
+            if wait:
+                self.waiting, self._waiting_since, self._nudged = True, self.clock(), True
+            self._save()
 
     def answered(self) -> None:
         """The open question was answered or given up on."""
@@ -400,7 +419,9 @@ class Trivia:
             if topic is None:
                 return "\n".join(rows + ["No trivia game is on."])
             rows.append(f"Trivia game on: {topic.name}. What the players asked for: {topic.wishes or 'nothing yet'}."
-                        f" Questions asked on it so far: {len(topic.asked)}.")
+                        f" Questions asked on it so far: {len(topic.asked)}. "
+                        + (f"The players, as you were told: {', '.join(self.players)}." if self.players
+                           else "Nobody said who is playing, so it is everyone whose voice you know."))
             if self.open is not None:
                 how = (f"People may be answering: what is said in the {guess_s / 60:g} minutes after you speak reaches"
                        " you without your name." if self.listening

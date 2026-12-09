@@ -235,6 +235,8 @@ class RMOChat(ReachyMiniApp):
                 elif not napping and (line := brain.trivia_news()) is not None:
                     log.info("trivia, by itself: %s", line)
                     self._say(mic, motion, voice, line)
+                    if mic.stopped:  # someone talked over it
+                        brain.trivia_cut_off()
                     brain.spoke_at = time.monotonic()
                     gate.spoke(brain.spoke_at, brain.guessing)  # with a question asked, answers need no name
                 continue
@@ -307,6 +309,11 @@ class RMOChat(ReachyMiniApp):
                 gate.spoke(brain.spoke_at, brain.guessing)
                 continue
             log.info("heard (%s): %s", why, text)
+            # Where its voice came from, beside whose voice it was (brain.py logs that): numbers only, to
+            # find out whether each player's seat can be told (see "Voices" in the README).
+            where = motion.direction(turn.started, turn.speech_end)
+            if isinstance(where, tuple):
+                log.info("voice came from %+.0f degrees (%d readings)", *where)
             motion.set(THINKING)
             began = self._respond(mic, motion, voice, brain, eyes, text, turn, heard_at, stt_s, named=why == "name",
                                   sounds=sounds)

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import math
 import sys
 import tempfile
 import threading
@@ -61,8 +62,9 @@ from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat import people as people_mod  # noqa: E402
 from rmo_chat import voices as voices_mod  # noqa: E402
 from rmo_chat.people import People  # noqa: E402
-from rmo_chat.voices import (FRAME_S, LEAD, LEARN_S, MATCH, MELS, PIECE_S, RATE, SHIFT, SIZE, TELL_S, VAD_FRAME,  # noqa: E402
-                             Heard, Reader, Voices, fbank, in_words, named, pieces, spoken)
+from rmo_chat.voices import (AMONG_LEAD, AMONG_MATCH, AMONG_TELL_S, FRAME_S, LEAD, LEARN_S, MATCH, MELS,  # noqa: E402
+                             PIECE_S, RATE, SHIFT, SIZE, TELL_S, VAD_FRAME, Heard, Reader, Voices, fbank, in_words,
+                             named, pieces, spoken)
 
 PEOPLE = ["Kim", "Sam", "Alex", "Robin", "Jo"]
 
@@ -336,6 +338,56 @@ class TheFile(_Case):
                 v.forget("Kim")
         self.assertEqual(v.names(), ["Kim"])  # RMO goes on knowing what the file still holds
         self.assertEqual(self.voices().names(), ["Kim"])
+
+
+class AmongPlayers(_Case):
+    """While a game is on, a line is told apart among its players only: from less speech, at a lower score."""
+
+    def setUp(self):
+        super().setUp()
+        self.v = self.voices()
+        for person in ("Kim", "Sam", "Jo"):
+            self.assertEqual(self.v.learn(person, [clip(person, 10)])[0], "ok")
+
+    def test_a_short_answer_has_a_name_among_the_players_and_none_otherwise(self):
+        answer = clip("Sam", 0.6)
+        self.assertEqual((self.v.hear(answer).name, self.v.hear(answer).too_short), (None, True))
+        heard = self.v.hear(answer, among=["Kim", "Sam"])
+        self.assertEqual((heard.name, heard.too_short, heard.among), ("Sam", False, ("Kim", "Sam")))
+        self.assertEqual(set(heard.scores), {"Kim", "Sam", "Jo"})  # everyone's score, for the log
+
+    def test_too_little_speech_is_still_not_read(self):
+        with mock.patch.object(_Reader, "sign", side_effect=AssertionError("read it")):
+            heard = self.v.hear(clip("Sam", AMONG_TELL_S - 0.1), among=["Kim", "Sam"])
+        self.assertEqual((heard.name, heard.too_short), (None, True))
+
+    def test_one_player_or_players_rmo_does_not_know_is_no_game(self):
+        for among in (["Sam"], ["Sam", "Alex"], ["Sam", "Sam"], []):
+            heard = self.v.hear(clip("Sam", 0.6), among=among)
+            self.assertEqual((heard.name, heard.among), (None, ()), among)
+
+    def test_someone_who_is_not_playing_gets_no_players_name(self):
+        heard = self.v.hear(clip("Jo", 2), among=["Kim", "Sam"])  # RMO knows Jo, and Jo isn't playing
+        self.assertEqual((heard.name, heard.too_short), (None, False))
+        self.assertEqual(in_words(heard, self.v.names()), "You know these voices: Kim, Sam, Jo. This message's voice"
+                         " couldn't be told apart among the players (Kim, Sam): it may be any of them, or someone else.")
+
+    def test_a_lower_score_is_enough_but_it_has_to_be_ahead(self):
+        kim, sam = signature("Kim"), signature("Sam")
+
+        def mix(a: float, b: float) -> np.ndarray:  # scores about `a` against Kim and `b` against Sam
+            rest = signature("Robin")
+            s = a * kim + b * sam + math.sqrt(max(0.0, 1 - a * a - b * b)) * rest
+            return s / np.linalg.norm(s)
+
+        halfway = (AMONG_MATCH + MATCH) / 2
+        v = self.voices(_Fixed({1: mix(halfway, 0.0), 2: mix(halfway, halfway - AMONG_LEAD / 2),
+                                3: mix(AMONG_MATCH - 0.1, 0.0)}))
+        v.people = {"Kim": [kim], "Sam": [sam]}
+        self.assertIsNone(v.hear(clip("Kim", 2)).name)  # not enough to be known as Kim anywhere
+        self.assertEqual(v.hear(clip("Kim", 2), among=["Kim", "Sam"]).name, "Kim")  # enough among two players
+        self.assertIsNone(v.hear(clip("Sam", 2), among=["Kim", "Sam"]).name)  # as much, but Sam is as close
+        self.assertIsNone(v.hear(clip("Alex", 2), among=["Kim", "Sam"]).name)  # too little even here
 
 
 class InWords(unittest.TestCase):

@@ -37,6 +37,7 @@ from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.riddles import Riddles  # noqa: E402
 from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat.trivia import FIRST_SET, SET, STILL_S, Question, Trivia, fresh, read_questions  # noqa: E402
+from rmo_chat.voices import Heard  # noqa: E402
 
 
 LETTERS = "abcdefghij"
@@ -324,6 +325,39 @@ class Playing(_Case):
         self.assertFalse(self.brain.has_trivia_news)  # no trivia question in the middle of the riddle
         self.assertEqual((self.trivia.game, self.brain.riddles.open.id), (None, "3"))
 
+    def test_an_offer_of_the_next_one_waits_for_the_answer(self):
+        # Seen on the robot, 2026-12-08: "Want the next one?" and the next question in one breath.
+        self.ready()
+        self.turn("Armo, give us hard Aliens trivia.", self.START)
+        said = self.turn("Answer aa!", "Yes, that is right! Fact aa. Want the next one? [trivia: next]", named=False)
+        self.assertEqual(said, "Yes, that is right! Fact aa. Want the next one?")  # and no question after it
+        self.assertEqual((self.trivia.open, len(self.trivia.topics["aliens films"].asked)), (None, 1))
+        self.assertTrue(self.brain.history[-1]["content"].endswith("[trivia: answered]"))
+        said = self.turn("Yes.", "Okay, here it comes! [trivia: next]", named=False)
+        self.assertEqual(said, "Okay, here it comes! Question ab about the Aliens films?")
+
+    def test_a_question_talked_over_before_its_end_is_not_asked_yet(self):
+        # Seen on the robot, 2026-12-08: a question nobody heard was open, and RMO gave its answer away.
+        self.ready()
+        topic = self.trivia.topics["aliens films"]
+        self.turn("Armo, give us hard Aliens trivia.", self.START)
+        self.brain.cut_short("Ooh, Aliens trivia, the hard kind! Question aa about")
+        self.assertEqual((self.trivia.open, topic.asked, self.brain.guessing), (None, [], False))
+        self.assertNotIn("Open trivia question", self.trivia.listing(120))
+        said = self.turn("Go on.", "Sorry! Here it is. [trivia: next]", named=False)
+        self.assertEqual(said, "Sorry! Here it is. Question aa about the Aliens films?")  # the same one, whole
+        self.brain.cut_short(said)  # talked over as its last word faded: it was heard
+        self.assertEqual(self.trivia.open.ask, "Question aa about the Aliens films?")
+        # The same when the voice asked it by itself.
+        self.trivia.answered()
+        self.hold = True
+        self.turn("Armo, much harder ones.", "Ooh, harder it is! [trivia: the Aliens films | much harder]")
+        self.finish_writing()
+        first = self.brain.trivia_news()
+        self.brain.trivia_cut_off()
+        self.assertEqual((self.trivia.open, len(topic.asked)), (None, 1))
+        self.assertEqual(self.brain.trivia_news().split(" Question ")[1], first.split(" Question ")[1])  # the same one again
+
     def test_harder_means_new_questions_and_a_wait(self):
         self.ready()
         self.turn("Armo, give us hard Aliens trivia.", self.START)
@@ -345,6 +379,36 @@ class Playing(_Case):
         self.assertEqual(self.trivia.open.ask, "Question aa about the Aliens films?")  # the first is still open
         self.turn("Was that the cat?", "[quiet] [trivia: next]", named=False)
         self.assertEqual(self.trivia.open.ask, "Question aa about the Aliens films?")
+
+    def test_who_answered(self):
+        """An answer is told apart among the players, and when it has no name Claude is told to ask first."""
+        ears = SimpleNamespace(asked=[], names=lambda: ["Kim", "Sam", "Jo"], heard=Heard("Sam", 0.5, 0.6))
+        ears.hear = lambda audio, among=None: ears.asked.append(among) or ears.heard
+        self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), Timers(Path(self.dir.name) / "timers.json"),
+                           trivia=self.trivia, voices=ears)
+        self.ready()
+        self.turn("Armo, hello.", "Hello, my friend!", audio="sound")
+        self.assertIsNone(ears.asked[-1])  # no question open: the ordinary rule
+        self.assertNotIn("who said", self.sent())
+        self.turn("Armo, give us hard Aliens trivia.", self.START, audio="sound")
+        self.turn("Answer aa!", "Yes, Sam, that is right! [trivia: answered]", named=False, audio="sound")
+        self.assertEqual(ears.asked[-1], ["Kim", "Sam", "Jo"])  # among everyone RMO knows, as nobody said who plays
+        self.assertIn("This message is in Sam's voice.", self.sent())
+        self.assertNotIn("ask who said it", self.sent())
+        said = self.turn("Armo, only Jo and Sam are playing, Zed too.", "Okay! [players: Jo, sam and Zed] [trivia: next]",
+                         audio="sound")
+        self.assertEqual((said, self.trivia.players), ("Okay! Question ab about the Aliens films?", ["Jo", "Sam"]))
+        ears.heard = Heard(None, 0.3, 0.6, among=("Jo", "Sam"))
+        self.turn("Answer ab!", "Ooh, who said that one?", named=False, audio="sound")
+        self.assertEqual(ears.asked[-1], ["Jo", "Sam"])
+        self.assertIn("If it is an answer to the question, ask who said it, and say nothing yet about whether it is"
+                      " right.", self.sent())
+        self.assertIn("The players, as you were told: Jo, Sam.", self.sent())
+        self.turn("Armo, only Jo is playing now.", "Okay, just Jo! [players: Jo]", audio="sound")
+        self.turn("Answer ab!", "Yes, Jo!", named=False, audio="sound")
+        self.assertIn("Jo is the only player, so an answer is Jo's.", self.sent())
+        self.turn("Armo, everyone is playing again.", "Okay! [players: everyone]", audio="sound")
+        self.assertEqual(self.trivia.players, [])
 
     def test_without_trivia_claude_is_told_nothing_about_it(self):
         self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), Timers(Path(self.dir.name) / "timers.json"))

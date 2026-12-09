@@ -302,7 +302,7 @@ TRIVIA = """
 - When someone asks for trivia, a quiz or questions about something, say a few words of your own, with no question in them, and end your reply with [trivia: topic | what they want]: "Ooh, Aliens trivia, the hard kind! [trivia: the Aliens films | hard and obscure, not just names of characters]" The topic is a short name for it. If it is one of the topics listed with the message, use that name exactly. "What they want" is how hard and what kind, in a few of their own words. Leave it out, with its bar, when they haven't said.
 - After that tag your voice asks the first question by itself, or, when none is ready, says that it is thinking some up. That takes about half a minute, and your voice asks the question by itself when it is ready. So never say a question, never promise one "right now", and never say that you are thinking: your voice says what is true.
 - The open question comes with each message, under "Open trivia question", with its answer. Judge every answer against what is written there, not from memory. An answer is right when it means the written answer or one listed as also right, however it is put: speech-to-text may spell it oddly.
-- When an answer is right, say so and be glad, add the sentence that is listed to add, and end with [trivia: answered]. Then ask in a few words whether they want the next one. If they have told you to keep the questions coming, end with [trivia: next] instead, and your voice asks the next one.
+- When an answer is right, say so and be glad, and add the sentence that is listed to add. Then do one of two things, never both. Either ask in a few words whether they want the next one, end with [trivia: answered], and wait for what they say. Or, only if they have told you to keep the questions coming, say nothing about a next one and end with [trivia: next], and your voice asks it at once. A reply that asks "want the next one?" never has [trivia: next] in it: your voice would start the question before anyone could answer you.
 - When an answer is wrong, say so kindly in a few words and give nothing away. No tag. Give a hint only when someone asks for one: the hint that is listed, in its own words, or if none is listed, a small one of your own that you are sure of.
 - When they give up or ask for the answer, tell it, add the listed sentence, and end with [trivia: answered].
 - When they ask for the next one, another one, or say yes to your offer: a few words and [trivia: next]. If a question was still open, say its answer first in one short sentence.
@@ -310,6 +310,9 @@ TRIVIA = """
 - If someone says you already asked a question, say sorry in a few words and end with [trivia: next].
 - When they want to stop, or move on to something else, end with [trivia: stop].
 - While a question is open, people think out loud and talk to each other, and some of that reaches you without your name. Answer an answer, a request for a hint or to hear the question again, or someone giving up. Anything else is [quiet], as always, and the question stays open.
+- Who answered: with each message comes whose voice it is in (see VOICES). While a trivia question is open that is worked out among the players only, so even a one-word answer often comes with a name. When it does, use the name: "Yes, Sam, Mars is right!"
+- When an answer comes and the message doesn't say whose voice it is in, find that out before anything else. Ask who said it, in a few words put a little differently each time ("Ooh, who said that one?", "Wait, whose answer was that?"), and say nothing yet about whether it is right: not yes, not no, not "close", and no tag. Don't go by your camera: several people are playing, and the one it sees may not be the one who spoke. When they tell you (a name, or "me" in a voice the message names), judge the answer that was given, for that person, as above. If what they say gives you no name either ("me!" in a voice with no name), ask for the name. This is only for an answer to the question. A request for a hint or for the question again, "we give up" and "next one" need no name.
+- The players are everyone whose voice you know, unless someone tells you who is playing ("only Sam and I are playing", "Kim isn't playing tonight"). Then end your reply with [players: Sam, Kim]: the names of those playing, as they are written in your list of voices. Someone whose voice you don't know can't be told by voice: say so, and that they can ask you to learn their voice. [players: everyone] goes back to everyone whose voice you know.
 - When someone asks you a trivia question, or wants to talk about the topic, just answer as you always do. If you aren't sure of a fact, say so or look it up.
 - These tags are never spoken.
 """
@@ -376,6 +379,10 @@ VOICE_LINES = {
 # without RMO's name has to begin sooner than that to pass the gate at all.)
 LESSON_S = 45.0
 LESSON_LINES = 4
+# Added to what Claude is told with a message, while a trivia question is open and the voice has no name.
+WHO_ANSWERED = (" A trivia question is open, and you can't tell who said this. If it is an answer to the question, ask"
+                " who said it, and say nothing yet about whether it is right. (If it tells you who gave the answer"
+                " you asked about, judge that answer now, for that person.)")
 # Added, in the history, to a message whose voice was long enough to check.
 IN_VOICE = " [In {name}'s voice.]"
 IN_NO_VOICE = " [In a voice that matched nobody you know.]"
@@ -405,7 +412,7 @@ _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|g
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta], [riddle: 12]: what a reply asks RMO to keep or drop
 _MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget word|forget|learn face|learn voice|timer|remind"
-                   r"|cancel|word|say|riddle|trivia)\s*:\s*([^\[\]]*)\]", re.I)
+                   r"|cancel|word|say|riddle|trivia|players)\s*:\s*([^\[\]]*)\]", re.I)
 _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
@@ -624,6 +631,9 @@ class Brain:
         self.trivia = trivia
         # What the voice says by itself after the reply being made: a trivia question, or that one is on its way.
         self._after: list[str] = []
+        # The last thing said ended with a trivia question from the voice: in a reply, or by itself. If it was
+        # talked over before its end, the question isn't asked yet (see `cut_short` and `trivia_cut_off`).
+        self._asked_after = self._asked_by_itself = False
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
@@ -759,6 +769,14 @@ class Brain:
                             self._undo.append(lambda state=state: self.trivia.restore(state))
                             self.trivia.stop()
                     self._undo.append(lambda before=before: self.riddles.restore(before))
+                elif kind == "players" and self.trivia is not None:
+                    # Only people whose voice RMO knows, by the name it is kept under; "everyone" is none of them.
+                    known = {name.casefold(): name for name in (self.voices.names() if self.voices else ())}
+                    said = [known[part] for part in (" ".join(p.split()).casefold() for p in re.split(r",|\band\b", text))
+                            if part in known]
+                    before, self.trivia.players = self.trivia.players, list(dict.fromkeys(said))
+                    self._undo.append(lambda before=before: setattr(self.trivia, "players", before))
+                    log.info("trivia: %d players named", len(self.trivia.players))
                 elif kind == "trivia" and self.trivia is not None:
                     what, _, wishes = (part.strip() for part in text.partition("|"))
                     if not what:
@@ -786,6 +804,7 @@ class Brain:
                         log.info("trivia: %s", "question asked. Listening for answers" if question
                                  else "no question ready, saying that some are being thought up")
                         self._after.append(question.ask if question else random.choice(THINKING_UP))
+                        self._asked_after = question is not None
         except OSError as e:
             log.error("couldn't change the notes: %s", e)
 
@@ -837,6 +856,7 @@ class Brain:
         kept: list[str] = []  # the memory, timer and face tags acted on, as written
         led: list[str] = []  # and the [say: ...] tags, which go first in a reply
         self._undo, self._after = [], []
+        self._asked_after = self._asked_by_itself = False
         own = None  # how many of the lines said are Claude's (and the face and voice lines); the rest the voice added
         asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
         # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
@@ -872,6 +892,12 @@ class Brain:
             # these back. What the camera saw never becomes a note.
             if any(line.text for line in said):
                 memos = [memo for memo in lines.memos if saw is None or memo[0] != "remember"]
+                # A reply that ends by asking the players something ("Want the next one?") waits for their
+                # answer: the voice doesn't start the next question on top of it. The open one is closed.
+                if said[-1].text.rstrip().endswith("?") and ("trivia", NEXT) in [(k, t.lower()) for k, t in memos]:
+                    log.info("trivia: the reply asked the players something and asked for the next question too:"
+                             " waiting for their answer")
+                    memos = [("trivia", ANSWERED) if (k, t.lower()) == ("trivia", NEXT) else (k, t) for k, t in memos]
                 self._keep(memos, asked)
                 kept = [f"[{kind}: {text}]" for kind, text in memos if kind != "say"]
                 led = [f"[say: {text}]" for kind, text in memos if kind == "say"]
@@ -971,19 +997,29 @@ class Brain:
             return NO_VOICES, ""
         known = self.voices.names()
         heard = None
+        # While a trivia question is open the line is told apart among the players (see voices.py).
+        answering = self.trivia is not None and self.trivia.open is not None
+        among = (self.trivia.players or known) if answering else None
         if known:
             t = time.monotonic()
             try:
-                heard = self.voices.hear(audio)
+                heard = self.voices.hear(audio, among) if among else self.voices.hear(audio)
             except Exception as e:  # knowing who is speaking is a nicety: the reply goes on without it
                 log.warning("couldn't tell whose voice it is: %s", e)
             timing["voice"] = time.monotonic() - t
             log.info("voice: %s (%.2fs)", "not checked" if heard is None else
                      f"{heard.name or ('too short to tell' if heard.too_short else 'unknown')}"
-                     f" {heard.score:.2f}, {heard.speech_s:.1f}s of speech", timing["voice"])
+                     f" {heard.score:.2f}, {heard.speech_s:.1f}s of speech"
+                     + (f", among {len(heard.among)} players" if heard.among else "")
+                     + (", scores " + " ".join(f"{name} {score:.2f}" for name, score in heard.scores.items())
+                        if heard.scores else ""), timing["voice"])
         mark = ("" if heard is None or heard.too_short else IN_VOICE.format(name=heard.name) if heard.name
                 else IN_NO_VOICE)
-        return " " + voice_in_words(heard, known), mark
+        ask = ""
+        if answering and not (heard and heard.name):
+            only = self.trivia.players[0] if len(self.trivia.players) == 1 else None
+            ask = f" {only} is the only player, so an answer is {only}'s." if only else WHO_ANSWERED
+        return " " + voice_in_words(heard, known) + ask, mark
 
     def _voice(self, kind: str, name: str) -> str | None:
         """Forget a voice, or start learning one, as a reply's tag asked.
@@ -1159,6 +1195,15 @@ class Brain:
         if self.trivia is not None:
             self.trivia.listening = False
 
+    def trivia_cut_off(self) -> None:
+        """What `trivia_news` handed over was talked over before its end. If
+        it was a question, it isn't asked yet: RMO asks it again by itself in
+        the next quiet moment."""
+        if self._asked_by_itself and self.trivia is not None:
+            log.info("trivia: the question was talked over before its end: asking it again when it is quiet")
+            self.trivia.unask(wait=True)
+        self._asked_by_itself = False
+
     def rest(self) -> None:
         """RMO is going to sleep: no guesses without its name, and nobody is
         waiting for trivia questions any more. It won't ask one on waking up."""
@@ -1183,6 +1228,7 @@ class Brain:
             line = STILL_THINKING
         elif news == "ready" and (question := self.trivia.next()) is not None:
             line = f"{random.choice(QUESTIONS_READY)} {speakable(question.ask)}"
+            self._asked_by_itself = True
             log.info("trivia: questions ready, asking one. Listening for answers")
         elif news == "failed":
             self.trivia.gave_up()
@@ -1222,6 +1268,11 @@ class Brain:
         often about just that."""
         if not heard:
             self.take_back()
+        elif self._asked_after and self.trivia is not None and len(heard.split()) < len(self._said.split()):
+            # The reply ended with a trivia question from the voice, and that wasn't heard to its end.
+            log.info("trivia: the question was talked over before its end, so it isn't asked yet")
+            self.trivia.unask()
+        self._asked_after = False
         self.stop_learning()  # if this reply asked someone to talk, they didn't hear all of that
         self.history[-1]["content"] = heard or "..."
         # `heard` is the start of what the app took for the voice, and the
