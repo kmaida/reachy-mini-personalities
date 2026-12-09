@@ -147,13 +147,15 @@ class PickedUp(unittest.TestCase):
     SENTENCE = np.concatenate([_voice(1.0), _quiet(0.3), _voice(1.0)])
 
     def test_from_the_last_pause_that_was_heard(self):
-        for heard_s, at in ((1.8, 1.26), (1.1, 1.26), (0.8, 0.0)):  # into the second half; into the pause; not that far
-            with self.subTest(heard_s=heard_s):
-                self.assertAlmostEqual(pick_up(self.SENTENCE, SAMPLE_RATE, heard_s), at, places=2)
-
-    def test_a_short_gap_inside_a_word_is_not_a_pause(self):
-        word = np.concatenate([_voice(1.0), _quiet(0.1), _voice(1.0)])
-        self.assertEqual(pick_up(word, SAMPLE_RATE, 1.8), 0.0)
+        word = np.concatenate([_voice(1.0), _quiet(0.1), _voice(1.0)])  # a gap as short as the ones inside words
+        for audio, heard_s, at in (
+            (self.SENTENCE, 1.8, 1.26),  # heard into the second half: from just before it
+            (self.SENTENCE, 1.1, 1.26),  # stopped in the pause: the same
+            (self.SENTENCE, 0.8, 0.0),  # stopped before the pause: from the start
+            (word, 1.8, 0.0),
+        ):
+            with self.subTest(heard_s=heard_s, seconds=audio.size / SAMPLE_RATE):
+                self.assertAlmostEqual(pick_up(audio, SAMPLE_RATE, heard_s), at, places=2)
 
     def test_rmo_goes_on_from_there_and_knows_what_was_heard(self):
         # On the speaker from 10.0 to 12.3 seconds, and stopped at 11.9 by a "hmm".

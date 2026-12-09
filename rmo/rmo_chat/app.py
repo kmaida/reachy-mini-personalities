@@ -553,12 +553,9 @@ class RMOChat(ReachyMiniApp):
         for said in again:
             skip = said.skip
             if said.start < cut and not said.line.sound:
+                # Heard of it: all but what was still to play, and what the speaker's delay held back.
                 whole = np.concatenate(said.audio)
-                # Heard of it: what was heard before an earlier thinking sound,
-                # and what has been on the speaker since, less any wait for
-                # the voice in the middle of it and the speaker's own delay.
-                queued_s = (whole.size - skip) / SAMPLE_RATE
-                heard_s = skip / SAMPLE_RATE + (cut - said.start) - (said.end - said.start - queued_s) - SPEAKER_DELAY_S
+                heard_s = whole.size / SAMPLE_RATE - (said.end - cut) - SPEAKER_DELAY_S
                 skip = max(skip, int(pick_up(whole, SAMPLE_RATE, heard_s) * SAMPLE_RATE))
                 # (Under half a second in, that is the silence it starts with: the whole sentence again.)
                 log.info("the cut sentence: %s", f"picked up {skip / SAMPLE_RATE:.1f}s into it" if skip
@@ -688,9 +685,9 @@ def heard_before(played: list[Said], cut: float) -> str:
         if end <= cut or (line.sound and start < cut):
             words += w
         elif start < cut or skip:
-            before = skip / SAMPLE_RATE  # heard before a thinking sound
-            rest = (sum(chunk.size for chunk in audio) - skip) / SAMPLE_RATE if skip else end - start
-            words += w[: int(len(w) * (before + max(0.0, cut - start)) / (before + rest))]
+            # With a `skip` (heard before a thinking sound) its time on the speaker isn't all of it.
+            whole_s = sum(chunk.size for chunk in audio) / SAMPLE_RATE if skip else end - start
+            words += w[: int(len(w) * (skip / SAMPLE_RATE + max(0.0, cut - start)) / whole_s)]
     return " ".join(words)
 
 
