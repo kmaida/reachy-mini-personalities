@@ -63,6 +63,14 @@
             that pass the gate are listened to for the voice only. Their words
             aren't sent to Claude or logged
 
+    dancing "Armo, dance to the music": a reply that starts with [dance along]
+            has RMO listen for the beat of music in the room (beat.py) and
+            move in time to it while it listens (dance.py), for as long as
+            the music plays. Meanwhile only a line with RMO's name goes
+            anywhere: the rest is the song. "Armo, stop dancing" ends it at
+            the gate; so does a nap. When the music stops, or no beat is
+            found, RMO says so by itself and stops
+
 The listener (listen.py) runs on its own thread the whole time. When someone
 talks over RMO it empties the speaker; this thread then sees `mic.stopped` and
 waits for what the person said. If that was only a thinking sound ("hmm",
@@ -102,12 +110,16 @@ from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up
 
 from .brain import CITY, Brain, Line
 from .camera import Camera
+from .dance import LINES as DANCE_LINES
+from .dance import STOPPED as DANCE_STOPPED
+from .dance import DanceAlong
 from .faces import Faces
-from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, thinking_sound
+from .gate import (Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
+                   thinking_sound)
 from .listen import Listener, Turn
 from .memory import Notes
 from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
-from .moves import Moves
+from .moves import ALONG, Moves
 from .riddles import Riddles
 from .robot_audio import RobotAudio
 from .sounds import load as load_sounds
@@ -191,8 +203,10 @@ class RMOChat(ReachyMiniApp):
             voices = None
         riddles = Riddles()
         trivia = Trivia()
-        brain = Brain(notes, timers, faces, voices, tags=moves.tags, forecast=forecast, sounds=list(sounds),
-                      words=words, riddles=riddles, trivia=trivia)
+        dance = DanceAlong()
+        brain = Brain(notes, timers, faces, voices, tags=moves.tags + list(ALONG), forecast=forecast,
+                      sounds=list(sounds), words=words, riddles=riddles, trivia=trivia)
+        brain.dancing = lambda: dance.on
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d words, %d timers and"
                  " reminders, %d faces, %d voices, %d riddles with %d told, %d trivia topics)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(sounds),
@@ -202,27 +216,34 @@ class RMOChat(ReachyMiniApp):
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
         mic = RobotAudio(reachy_mini).open()
-        motion = Motion(reachy_mini, moves, sees_face=daemon_sees_face, hearing=lambda: listener.hearing).start()
+        motion = Motion(reachy_mini, moves, sees_face=daemon_sees_face, hearing=lambda: listener.hearing,
+                        dance=dance).start()
         listener.on_name, listener.wants_name = motion.attend, lambda: not motion.ready
+        listener.on_sound, listener.music = dance.heard, lambda: dance.on
         eyes = Eyes(camera, motion, mic)
         camera.open()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
         try:
-            self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds)
+            self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
+                           dance)
         finally:
+            dance.stop()
             motion.stop()
             camera.close()
             mic.close()
 
     def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event,
-                  sounds: dict[str, np.ndarray] | None = None) -> None:
+                  sounds: dict[str, np.ndarray] | None = None, dance: DanceAlong | None = None) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
         the tests can drive it with stand-ins and no robot.) `eyes` is used
         in `_respond`, for a line that got this far: awake, past the gate,
         and on its way to Claude. Otherwise it is only closed for a nap and
         opened again after. `sounds` are the clips a reply can ask for, the
-        ones `brain` was told of, and the ones RMO's own beeps come from."""
+        ones `brain` was told of, and the ones RMO's own beeps come from.
+        `dance` is RMO's dancing along to music, which a reply's tag starts
+        (in `motion`): here it is ended, and while it is on only a line with
+        RMO's name gets past the gate."""
         beeps = sounds or {}
         napping = False
         answered: tuple[str, float] | None = None  # the last line RMO answered, and when its answer began
@@ -236,10 +257,12 @@ class RMOChat(ReachyMiniApp):
                 log.info("listening")
             # Waits for someone to speak, or, in a moment when nobody is
             # speaking, for a timer to come due, the time for guessing a
-            # riddle to run out, or trivia questions to be ready.
+            # riddle to run out, trivia questions to be ready, or the music
+            # RMO was dancing to to be over.
             turn = waiting.popleft() if waiting else listener.next_turn(
                 stop_event, or_when=lambda: bool(timers.due(PREPARE_S)) or gate.waited_out(time.monotonic())
-                or (not napping and brain.has_trivia_news))
+                or (not napping and brain.has_trivia_news)
+                or (dance is not None and dance.news(time.monotonic()) is not None))
             if turn is None:
                 if stop_event.is_set() or listener.dead:
                     break
@@ -261,6 +284,14 @@ class RMOChat(ReachyMiniApp):
                         brain.trivia_cut_off()
                     brain.spoke_at = time.monotonic()
                     gate.spoke(brain.spoke_at, brain.guessing)  # with a question asked, answers need no name
+                elif dance is not None and (news := dance.news(time.monotonic())) is not None:
+                    dance.stop()
+                    line = DANCE_LINES[news]
+                    log.info("dancing along is over by itself (%s). Saying: %s", news, line)
+                    self._say(mic, motion, voice, line)
+                    brain.stopped_dancing(line)
+                    brain.spoke_at = time.monotonic()
+                    gate.spoke(brain.spoke_at, brain.guessing)  # "it was on!" right after needs no name
                 continue
             heard_at = time.monotonic()
             text = listener.words(turn)  # often written down already, during the quiet that ended the turn
@@ -290,6 +321,8 @@ class RMOChat(ReachyMiniApp):
             if order == "sleep":
                 log.info("told to nap: sleeping until the wake phrase")
                 self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy", after=beeps.get(NAP_SOUND))
+                if dance is not None:
+                    dance.stop()  # nor dances in its sleep
                 eyes.camera.close()  # a napping RMO reads no camera
                 brain.stop_learning()  # and is done listening for a voice to learn
                 brain.rest()  # or for a guess at its riddle, and nobody is waiting for trivia questions
@@ -304,11 +337,25 @@ class RMOChat(ReachyMiniApp):
                 log.info("heard a thinking sound (%.1fs of speech): not sent", turn.voiced_s)
                 continue
             why = gate.passes(text, turn.started, turn.interrupted)
+            # Over music RMO is dancing to, most of what it hears is the song: only a line with its name is for it.
+            dancing = dance is not None and dance.on
+            if dancing and why != "name":
+                why = None
             # RMO looked up at its name as this line began, but the whole line was written down without it.
             if why is None and listener.name_began(turn):
                 why = "name"
             if why is None:
                 log.info("heard %d words without RMO's name: not sent", len(text.split()))
+                continue
+            if dancing and stop_dancing(text):
+                log.info("heard (%s): %s", why, text)
+                log.info("told to stop dancing along")
+                dance.stop()
+                motion.attend(turn.started)
+                self._say(mic, motion, voice, DANCE_STOPPED)
+                brain.stopped_dancing(DANCE_STOPPED, text)
+                brain.spoke_at = time.monotonic()
+                gate.spoke(brain.spoke_at, brain.guessing)
                 continue
             if only_name(text):  # "Armo?" and a pause: listen for what comes next
                 log.info("heard RMO's name alone: listening for a follow-up")

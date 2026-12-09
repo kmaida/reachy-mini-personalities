@@ -14,6 +14,10 @@ What it does, from the bottom layer up:
             looking:   level and steady, a little down toward hands and the
                        table, while the camera takes a picture
             still:     nothing is sent, so something else can move the robot
+  dancing   while RMO dances along to music (dance.py), that is how it
+            listens: in time to the beat while it has one, and with its head
+            cocked to one side, breathing, while it listens for one. Thinking
+            and speaking look as they always do, and then the dance goes on
   a move    one of the recordings in moves.py, played when a reply asks for it
             (`play`). It takes over from the state until it ends.
   the lip   the head can't nod far down when it sits low or forward: its chin
@@ -27,7 +31,8 @@ What it does, from the bottom layer up:
   faces     the daemon can follow a face with the head by itself: it watches
             the camera, and blends its own aim at the nearest face into
             whatever this loop sends. The loop switches that on and off: on in
-            every state, off during a recording (a dance is the dance) and
+            every state, off during a recording (a dance is the dance),
+            while dancing along, and
             while still (a nap: the camera isn't watched at all). While
             listening it also asks the daemon whether it has a face. If so,
             and RMO is ready, it turns the way its head went instead of
@@ -78,7 +83,8 @@ from reachy_mini.utils import create_head_pose
 from reachy_mini.utils.interpolation import linear_pose_interpolation
 from scipy.spatial.transform import Rotation
 
-from .moves import Moves
+from .dance import DanceAlong
+from .moves import DANCE_ALONG, STOP_DANCING, Moves
 
 log = logging.getLogger("rmo.motion")
 
@@ -140,6 +146,9 @@ LIP_PITCH = 28.0  # degrees of nod allowed at rest height
 LIP_PER_MM_DOWN = 0.72
 LIP_PER_MM_FORWARD = 1.2
 
+# Listening for a beat to dance to: the head cocked this far to one side, in degrees.
+FINDING_TILT = 9.0
+
 # Looking, for a picture: the head settles here first. People hold things up
 # below RMO's eye line, and what lies on the table is lower still.
 LOOK_DOWN = 8.0  # degrees of nod
@@ -165,6 +174,12 @@ def _breathing(t: float, out: float):
     head = create_head_pose(pitch=BREATH_NOD * math.sin(TAU * t / 4.6), roll=BREATH_TILT * math.sin(TAU * t / 7.3))
     a = out + BREATH_ANTENNA * math.sin(TAU * t / 5.9)
     return head, np.array([-a, a]), 0.0
+
+
+def _finding(t: float):
+    """Listening for a beat: breathing, antennas up, the head cocked to one side."""
+    head, antennas, yaw = _breathing(t, READY_OUT)
+    return create_head_pose(roll=FINDING_TILT) @ head, antennas, yaw
 
 
 def _thinking(t: float):
@@ -251,13 +266,17 @@ def step_toward(pose, want, ease: float):
 
 class Motion:
     def __init__(self, mini, moves: Moves | None = None, face_voices: bool = True, follow_faces: bool = True,
-                 sees_face: Callable[[], bool] | None = None, hearing: Callable[[], bool] | None = None):
+                 sees_face: Callable[[], bool] | None = None, hearing: Callable[[], bool] | None = None,
+                 dance: DanceAlong | None = None):
         """`sees_face` says whether the daemon has a face in view (the app
         passes `daemon_sees_face`). Without it the head still follows faces,
         but the rest of RMO goes on turning toward voices. `hearing` says
-        whether someone is in the middle of a line (the listener knows)."""
+        whether someone is in the middle of a line (the listener knows).
+        `dance` is RMO's dancing along to music (dance.py): without it the
+        tags that start and stop that do nothing."""
         self.mini = mini
         self.moves = moves
+        self.dance = dance
         self.face_voices = face_voices
         self.follow_faces = follow_faces
         self.sees_face = sees_face
@@ -300,7 +319,13 @@ class Motion:
 
     def play(self, tag: str, at: float | None = None) -> None:
         """Start the tag's move at `at` (time.monotonic(); now if left out),
-        replacing whatever move is running then."""
+        replacing whatever move is running then. The two tags for dancing
+        along start and stop that instead, at once: it is no recording, and
+        shows whenever RMO listens."""
+        if tag in (DANCE_ALONG, STOP_DANCING):
+            if self.dance is not None:
+                self.dance.start() if tag == DANCE_ALONG else self.dance.stop()
+            return
         picked = self.moves.pick(tag) if self.moves else None
         if picked is None:
             log.info("no move for [%s]", tag)
@@ -354,11 +379,11 @@ class Motion:
             tick = time.monotonic()
             try:
                 want, ease = self._want(tick)
-                # Follow a face except during a recording or while still (and
-                # while idle, if IDLE_FACES is off). Letting go hands the head
-                # back wherever the face had it, so the loop starts again from
-                # where the head really is.
-                watching = IDLE_FACES or self.state != LISTENING or self.ready
+                # Follow a face except during a recording, while dancing
+                # along or while still (and while idle, if IDLE_FACES is off).
+                # Letting go hands the head back wherever the face had it, so
+                # the loop starts again from where the head really is.
+                watching = (IDLE_FACES or self.state != LISTENING or self.ready) and not self._dancing
                 if self._follow(want is not None and self._move is None and watching) or self._with_face(tick):
                     pose = None
                 if want is None:
@@ -450,6 +475,10 @@ class Motion:
                 state = READY if self.ready else IDLE
             head, antennas, yaw = POSES[state](now)
             ease = EASE
+            if self._dancing:
+                # In time to the beat, followed as closely as a recording; or listening for one.
+                to_the_beat = self.dance.pose(now)
+                (head, antennas, yaw), ease = (_finding(now), EASE) if to_the_beat is None else (to_the_beat, MOVE_EASE)
         self._turn(now)
         return (_turned(clear_of_lip(head), self._face), antennas, yaw + self._face), ease
 
@@ -460,6 +489,11 @@ class Motion:
             if self.ready and self.hearing is not None and self.hearing():
                 self._ready_until = max(self._ready_until, now + READY_GRACE_S)
             self.ready = now < self._ready_until
+
+    @property
+    def _dancing(self) -> bool:
+        """RMO is dancing along to music, and listening: the dance shows."""
+        return self.dance is not None and self.dance.on and self.state == LISTENING
 
     @property
     def _turning(self) -> bool:

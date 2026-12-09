@@ -19,6 +19,10 @@ groovy_sway_and_roll, neck_recoil, sharp_side_tilt, simple_nod, pendulum_swing
 and chicken_peck. Their big rolls and lunges knocked the head on the body's
 front lip; in the robot's own mic they were the loudest steps by far
 (2026-12-06, see the README). The emotion dance3 is left out for one hard knock.
+
+Two tags are not recordings (ALONG): [dance along] starts RMO dancing in time
+to music in the room, and [stop dancing] ends it. Those moves are made from
+the beat as it is heard (dance.py), and go on until they are stopped.
 """
 
 from __future__ import annotations
@@ -71,12 +75,20 @@ TAGS: dict[str, tuple[str, list]] = {
     "peekaboo": ("playing peekaboo", ["side_peekaboo"]),
     "wiggle": ("a quick happy wiggle, three seconds",
                ["dance1", ("side_to_side_sway", "side_to_side_sway"), ("uh_huh_tilt", "yeah_nod")]),
-    "dance": ("a real dance, about fifteen seconds, for when someone asks you to dance or there's music",
+    "dance": ("a real dance of your own, about fifteen seconds, for when someone asks you to dance and no music is on",
               ["dance2", _LONG_DANCE_A, _LONG_DANCE_B]),
     "look left": ("turning your head to your left", [("look", 40, 0)]),
     "look right": ("turning your head to your right", [("look", -40, 0)]),
     "look up": ("looking up", [("look", 0, -22)]),
     "look down": ("looking down", [("look", 0, 18)]),
+}
+
+
+# Dancing along (dance.py): not recordings, and offered only when the app can hear the beat.
+DANCE_ALONG, STOP_DANCING = "dance along", "stop dancing"
+ALONG: dict[str, str] = {
+    DANCE_ALONG: "dancing in time to music that is playing in the room, on and on (see DANCING TO MUSIC)",
+    STOP_DANCING: "stopping that dance",
 }
 
 
@@ -204,4 +216,4 @@ class Moves:
 
 def describe(tags: list[str]) -> str:
     """The tag list as Claude reads it."""
-    return "; ".join(f"[{tag}] {TAGS[tag][0]}" for tag in tags)
+    return "; ".join(f"[{tag}] {ALONG[tag] if tag in ALONG else TAGS[tag][0]}" for tag in tags)

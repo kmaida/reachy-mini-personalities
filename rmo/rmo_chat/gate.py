@@ -34,6 +34,12 @@ it. Two things keep that on the Mac:
                   word and finished before RMO began to speak, goes nowhere
                   (`same_words`; the app keeps the time).
 
+  stop dancing    while RMO dances along to music (dance.py) the song's own
+                  words are in the air, so only a line with RMO's name goes
+                  anywhere (the app sees to that). "Armo, stop dancing", or
+                  just "Armo, stop", ends the dance here, without Claude
+                  (`stop_dancing`).
+
 Claude still decides whether a line that passes the gate is really for RMO
 (brain.py's [quiet]); when it isn't, the follow-up window closes at once.
 
@@ -108,6 +114,16 @@ _TO_RMO = re.compile(rf"^\W*(?:\w+\W+)?{_NAME}\b|\b{_NAME}\W*$", re.I)
 _NOT = re.compile(r"\b(?:don't|do not|doesn't|didn't|never|not|stop|no need)\b", re.I)
 
 
+# Ending the dance (while RMO dances along to music: dance.py). Either the
+# line names the dancing, or stopping is all it says: "Armo, stop the pasta
+# timer" is for Claude.
+_STOP_DANCING = re.compile(r"\b(?:stop|quit|no more|enough|done) (?:dancing|the dance|the dancing|moving|wiggling)\b", re.I)
+_JUST_STOP = re.compile(rf"\W*(?:(?:ok|okay|hey|and|now|please)\W+)*(?:{_NAME}\W+)?"
+                        r"(?:(?:ok|okay|now|please|you can|you may|can you|could you|will you|that's|that is|that was)\W+)*"
+                        r"(?:stop(?: it| that)?|enough|freeze|(?:hold|sit|be|stand) still)"
+                        rf"(?:\W+(?:now|please|thanks|thank you|{_NAME}))*\W*", re.I)
+
+
 def has_name(text: str) -> bool:
     return bool(_HAS_NAME.search(text))
 
@@ -133,6 +149,15 @@ def not_you(text: str) -> bool:
     acts on it only when the line has RMO's name, is a follow-up, or was spoken
     over RMO: the same lines that would otherwise go to Claude."""
     return bool(_NOT_YOU.search(text) or _NEVER_MIND.fullmatch(text))
+
+
+def stop_dancing(text: str) -> bool:
+    """The line tells RMO, by name, to stop dancing. (The app asks only
+    while RMO is dancing along.) "Armo, don't stop dancing!" doesn't."""
+    if not has_name(text):
+        return False
+    named = _STOP_DANCING.search(text)
+    return bool(_JUST_STOP.fullmatch(text) or (named and not _NOT.search(text[: named.start()])))
 
 
 # Someone thinking aloud: "hmm", "um", "mm", "oh". A word joined by a hyphen

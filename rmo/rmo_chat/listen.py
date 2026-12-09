@@ -45,6 +45,14 @@ for a knock, a clap or a cough), so BARGE_IN_S of speech in a row means a
 person. Then the listener clears the speaker at once and goes on recording:
 what the person says is the next turn, and the app decides by its words
 whether RMO was interrupted or goes on (a thinking sound: see app.py).
+
+Everything the mic hears is also handed to `on_sound`, for the beat of music
+in the room (beat.py). While RMO dances along to that music (`music`) the
+singing in it is speech to Silero, so three things change: a voice no longer
+stops RMO when it talks (the singer would, every time), a line is cut after
+MUSIC_TURN_S instead of MAX_TURN_S (a verse with no pause in it would hold
+"Armo, stop" back for half a minute), and the singing doesn't count as someone
+speaking (`busy`), which a due timer would otherwise wait out.
 """
 
 from __future__ import annotations
@@ -94,6 +102,7 @@ EARLY_S = 0.3  # quiet this long in a row, and speech-to-text starts on what the
 DRAFT_FRESH_S = 0.2
 MIN_SPEECH_S = 0.3  # less voiced audio than this is a cough or a bump: ignored
 MAX_TURN_S = 30.0
+MUSIC_TURN_S = 8.0  # while RMO dances along to music
 PRE_ROLL_S = 0.3  # audio kept from just before speech started
 # Kept from before an interruption was sure: the chip mutes a person's first
 # words while RMO is still talking, so the run that stops RMO starts late.
@@ -234,6 +243,11 @@ class Listener:
     wants_name: Callable[[], bool] | None = None
     # The last opening or draft RMO's name was heard in: when its line began, and its audio.
     _name_in: tuple[float, np.ndarray] | None = None
+    # Handed every chunk the mic hears (mono float32 at RATE), when it arrived
+    # (time.monotonic()), and whether RMO's own voice was in the air.
+    on_sound: Callable[[np.ndarray, float, bool], None] | None = None
+    # Whether RMO is dancing along to music right now (see the top of this file).
+    music: Callable[[], bool] | None = None
 
     def next_turn(self, stop: threading.Event, or_when: Callable[[], bool] | None = None,
                   until: float | None = None) -> Turn | None:
@@ -307,8 +321,13 @@ class Listener:
 
     @property
     def busy(self) -> bool:
-        """Someone is speaking, or what they said is waiting for the app."""
-        return self.hearing or not self._turns.empty()
+        """Someone is speaking, or what they said is waiting for the app.
+        (Over music RMO is dancing to, "speaking" is mostly the singer.)"""
+        return (self.hearing and not self._music) or not self._turns.empty()
+
+    @property
+    def _music(self) -> bool:
+        return self.music is not None and self.music()
 
     def _run(self, mic: RobotAudio, stop: threading.Event) -> None:
         try:
@@ -337,12 +356,17 @@ class Listener:
             if chunk is None:
                 time.sleep(0.005)
                 continue
-            pending = np.concatenate([pending, resample(chunk, mic.in_rate, RATE)])
+            sound = resample(chunk, mic.in_rate, RATE)
+            if self.on_sound is not None:
+                self.on_sound(sound, time.monotonic(), mic.echoing)
+            pending = np.concatenate([pending, sound])
+            music = self._music
+            longest = MUSIC_TURN_S if music else MAX_TURN_S
             while pending.size >= FRAME:
                 frame, pending = pending[:FRAME], pending[FRAME:]
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
-                if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing:
+                if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing and not music:
                     log.info("speech-like sound for %.2fs while RMO talked: %s", run * FRAME_S,
                              "not stopped, it was saying a timer" if mic.hold else "not enough to stop")
                 run = run + 1 if p >= SPEECH_PROB else 0
@@ -351,7 +375,7 @@ class Listener:
                 # mic.stop() leaves that line alone, it is said to the end, and
                 # nothing said over it starts a turn.
                 talking = mic.echoing
-                if talking and run >= BARGE_IN_FRAMES and mic.stop():
+                if talking and run >= BARGE_IN_FRAMES and not music and mic.stop():
                     log.info("someone spoke over RMO: stopped talking")
                     interrupted, talking = True, False
                 if not started:
@@ -390,7 +414,7 @@ class Listener:
                     self._turns.put(draft)
                 if draft is not None and draft.writing:
                     taken = draft
-                if quiet * FRAME_S >= quiet_to_end(taken) or len(frames) * FRAME_S >= MAX_TURN_S:
+                if quiet * FRAME_S >= quiet_to_end(taken) or len(frames) * FRAME_S >= longest:
                     if quiet * FRAME_S >= UNFINISHED_SILENCE_S and taken is not None and unfinished(taken.text or ""):
                         log.info("a line sounded unfinished: waited %.1fs for more, and none came", quiet * FRAME_S)
                     if voiced * FRAME_S >= MIN_SPEECH_S:

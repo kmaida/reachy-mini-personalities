@@ -32,6 +32,12 @@ A reply can also ask for a move: a tag such as [laugh] at the start of a
 sentence (the tags are in moves.py). Each line handed to the voice carries the
 tag of its sentence, and the app plays that move as the line starts.
 
+Two of those tags are not single moves: [dance along] starts RMO dancing in
+time to music in the room, and [stop dancing] ends it (dance.py). While it
+dances, each message says so (`dancing`), and when the dance ends without
+Claude (someone said "Armo, stop", or the music stopped) the line RMO's voice
+said goes into the history (`stopped_dancing`).
+
 A reply can ask for a sound the same way: [sound: cow], for a clip RMO has
 (sounds.py). The sound is a line of its own, handed over where its tag stands:
 whatever the reply said before the tag is spoken first, a finished sentence or
@@ -122,7 +128,7 @@ import anthropic
 from .faces import Faces, everyone, in_words
 from .gate import GUESS_S
 from .memory import Notes
-from .moves import TAGS, describe
+from .moves import DANCE_ALONG, TAGS, describe
 from .numbers import spoken_numbers
 from .riddles import DONE, Riddles
 from .sounds import name_of
@@ -265,6 +271,18 @@ MOVING = """
 """
 NO_MOVING = """- Right now you can't move on command either.
 """
+# Added after MOVING when RMO can dance along to music (dance.py).
+DANCING = """
+## DANCING TO MUSIC
+- You can dance in time to music that is playing in the room. When someone asks you to dance to the music, to a song or to the beat, or to dance along with them, start your reply with [dance along] and a few happy words that say you are listening for the beat: "[dance along] Ooh, music! Armo is listening for the beat." If they only say "dance" and nobody has said that music is on, that is [dance], your own short dance.
+- From that tag on you listen for the beat, which takes a few seconds once the music is playing, and then you move in time to it for as long as it plays. The beat is all you get of the music: you don't know its tune, its words, or what song it is. If someone asks, say so.
+- The dance ends when someone says "Armo, stop dancing", or a little after the music stops, and your voice says so by itself. If it finds no beat it says that too. You'll see in the conversation what your voice said, so never say yourself that you stopped, or that you can't hear a beat.
+- While you dance, the song's own words are in the air, so only what people say with your name reaches you, and nobody can talk over you. Each message then says that you are dancing. Answer it as you always do; you go on dancing afterwards. If someone asks you to stop and you are still dancing, start your reply with [stop dancing].
+- Either of these tags is your one move for that reply.
+"""
+# Added to what Claude is told with a message while RMO is dancing along.
+DANCING_NOW = (" You are dancing along to music right now: you move in time to its beat while you listen, and go on"
+               " after you answer. [stop dancing] ends it.")
 # Left out when RMO has no clips: asked for a sound, Claude then makes it in words anyway.
 SOUNDS = """
 ## MAKING SOUNDS
@@ -431,7 +449,7 @@ def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | N
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
     weather = WEATHER_HOME.format(home=home) + (WEATHER_FORECAST if forecast else "") if CITY else WEATHER_ASK
-    moving = MOVING.replace("{tags}", describe(tags)) if tags else NO_MOVING
+    moving = MOVING.replace("{tags}", describe(tags)) + (DANCING if DANCE_ALONG in tags else "") if tags else NO_MOVING
     making = SOUNDS.replace("{names}", ", ".join(sounds)) if sounds else ""
     return body.strip() + (APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
                            .replace("{sounds}", making).replace("{riddles}", RIDDLES if riddles else "")
@@ -657,6 +675,8 @@ class Brain:
         self.history: list[dict] = []
         # time.monotonic() when RMO last finished speaking; the app sets it.
         self.spoke_at: float | None = None
+        # Whether RMO is dancing along to music right now (dance.py); the app sets it.
+        self.dancing: Callable[[], bool] | None = None
 
     def _context(self, interrupting: bool, named: bool, saw: bool | None = None, who: str = "") -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
@@ -670,6 +690,8 @@ class Brain:
                      " its first words may be missing, and it may not be for you.")
         if not named:
             last += " This message came without your name."
+        if self.dancing is not None and self.dancing():
+            last += DANCING_NOW
         if saw:
             last += (" You looked: the picture with this message is what your camera sees right now."
                      " Answer from it, without writing [look].")
@@ -1246,6 +1268,16 @@ class Brain:
         self._undo = []  # "not you" now is about this line
         self.stop_guessing()
         self._add_turn("[Nobody spoke. The time for answering ran out, and your voice said this by itself.]", line)
+
+    def stopped_dancing(self, line: str, heard: str | None = None) -> None:
+        """RMO stopped dancing along to music without Claude, and its voice
+        said `line`: because of what someone said (`heard`: "Armo, stop"), or
+        by itself (the music stopped, or no beat was found). Nothing is sent
+        now; Claude sees it in the history with the next message."""
+        self._undo = []  # "not you" now is about this line
+        self._add_turn(f"{heard} [You were dancing along to music. This stopped you, and your voice said the next line"
+                       " by itself.]" if heard else
+                       "[Nobody spoke. You were dancing along to music, and your voice said this by itself.]", line)
 
     def announced(self, what: str, line: str) -> None:
         """RMO said by itself that a timer or reminder came due. Nothing is
