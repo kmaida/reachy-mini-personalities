@@ -200,6 +200,11 @@ class Gate:
         going to sleep."""
         self._open_until = self._guess_until = 0.0
 
+    @property
+    def open_until(self) -> float:
+        """Until when a line needs no name: a follow-up, or a guess."""
+        return max(self._open_until, self._guess_until)
+
     def waited_out(self, now: float) -> bool:
         """The time for guessing has run out, and RMO hasn't said so yet."""
         return 0.0 < self._guess_until <= now

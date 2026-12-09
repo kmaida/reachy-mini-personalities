@@ -4,6 +4,8 @@
   - the quiet marker still works beside them
   - every recording a tag names is on this Mac, and plays from start to end
   - the motion loop never jumps: not between states, not into or out of a move
+  - the antennas tell idle, ready and thinking apart, and only thinking trembles
+  - idle RMO turns to a voice only once it hears its name
   - no pose the loop sends nods further down than the body's front lip allows
 """
 
@@ -314,7 +316,7 @@ class Loop(unittest.TestCase):
         with mock.patch.object(motion_mod, "FACE_LOST_S", 0.5):
             motion = Motion(mini, None, sees_face=sees_face).start()
             try:
-                motion.set(LISTENING)
+                motion.listen(math.inf)  # ready: idle, only the head would follow the face
                 time.sleep(1.6)
                 self.assertGreater(math.degrees(motion._face), 30)  # it went with the head, not toward the voice
                 # The voice's direction is noted all the same: 40 degrees to the right of wherever the head was
@@ -335,6 +337,48 @@ class Loop(unittest.TestCase):
                 self.assertLessEqual(face["asked"], asked + 1)
             finally:
                 motion.stop()
+
+    def test_antennas_tell_idle_ready_and_thinking_apart_and_only_thinking_trembles(self):
+        times = np.arange(0, 6, 0.05)
+        seen = {state: np.array([motion_mod.POSES[state](float(t))[1] * [-1, 1] for t in times])  # how far out each leans
+                for state in (motion_mod.IDLE, motion_mod.READY, THINKING)}
+        idle, ready, thinking = seen[motion_mod.IDLE], seen[motion_mod.READY], seen[THINKING]
+        self.assertGreater(idle.min() - ready.max(), 0.25)  # an open V against both up: 15 degrees between them at least
+        self.assertLess(idle.max(), 1.0)  # and nowhere near hanging down
+        self.assertLess(thinking[:, 0].max(), 0.3)  # one up,
+        self.assertGreater(thinking[:, 1].min() - idle.max(), 0.5)  # the other further out than idle ever is
+        fastest = {state: float(np.abs(np.diff(out, axis=0)).max()) for state, out in seen.items()}
+        self.assertGreater(fastest[THINKING], 8 * max(fastest[motion_mod.IDLE], fastest[motion_mod.READY]))
+        # Yet neither is ever still: to the family a still robot has crashed. A sway of 0.08 from end to end,
+        # with a head that didn't really move, was taken for one.
+        for out in (idle, ready):
+            self.assertGreater(float(np.ptp(out[:, 0])), 0.15)
+        # No pose leans the antennas toward each other: past about 0.5 that way they meet (they did, 2026-12-09).
+        for state, pose in motion_mod.POSES.items():
+            for t in times:
+                first, second = pose(float(t))[1]
+                self.assertTrue(first < 0 < second, (state, first, second))
+
+    def test_ready_ends_by_itself_but_not_in_the_middle_of_a_line(self):
+        speaking = {"now": False}
+        with mock.patch.object(motion_mod.Motion, "_loop", lambda self: None):  # the loop's steps are taken by hand
+            motion = Motion(FakeMini(), None, face_voices=False, hearing=lambda: speaking["now"])
+        t0 = time.monotonic()
+        grace = motion_mod.READY_GRACE_S
+
+        def antennas_at(t: float) -> str:
+            out = -motion._want(t)[0][1][0]  # how far the first one leans out to its side
+            return "up" if out < 0.3 else "open"
+
+        motion.listen(t0 + 5)
+        self.assertEqual(antennas_at(t0 + 4.9), "up")
+        speaking["now"] = True  # a follow-up begun in time...
+        self.assertEqual(antennas_at(t0 + 8), "up")  # ...keeps RMO ready past the 5 seconds,
+        speaking["now"] = False
+        self.assertEqual(antennas_at(t0 + 8 + grace - 0.1), "up")  # and until the app has had time to take the line
+        self.assertEqual(antennas_at(t0 + 8 + grace + 0.1), "open")
+        speaking["now"] = True  # a line begun after that doesn't bring them up: it needs the name
+        self.assertEqual(antennas_at(t0 + 12), "open")
 
     def test_still_sends_nothing(self):
         mini = FakeMini()
@@ -383,14 +427,24 @@ class Loop(unittest.TestCase):
         for k, v in fast.items():
             setattr(motion_mod, k, v)
         mini = FakeMini()
-        motion = Motion(mini, None).start()
+        motion = Motion(mini, None, sees_face=lambda: True).start()  # with someone's face in view the whole time
         try:
-            motion.set(LISTENING)
             there = math.radians(40)  # a voice 40 degrees to RMO's left
-            end = time.monotonic() + 1.6
-            while time.monotonic() < end:  # the chip measures from where the head points
-                mini.media.doa = (math.pi / 2 - (there - motion._face), True)
-                time.sleep(0.01)
+
+            def talk(seconds: float) -> None:
+                end = time.monotonic() + seconds
+                while time.monotonic() < end:  # the chip measures from where the head points
+                    mini.media.doa = (math.pi / 2 - (there - motion._face), True)
+                    time.sleep(0.01)
+
+            motion.listen()  # idle: the voice is noted, and RMO stays as it is
+            began = time.monotonic()
+            talk(0.6)
+            self.assertEqual(motion._face, 0.0)
+            mini.media.doa = (math.pi / 2, False)  # the voice stops: what was noted is all there is to go by
+            motion.attend(began)  # it heard its name: up, and round to the speaker, not to the face
+            self.assertTrue(motion.ready)
+            time.sleep(1.2)
             self.assertAlmostEqual(math.degrees(motion._face), 40, delta=6)
             mini.media.doa = (math.pi / 2, False)  # no voice: stay turned
             time.sleep(0.3)
@@ -400,6 +454,41 @@ class Loop(unittest.TestCase):
             motion.stop()
             for k, v in old.items():
                 setattr(motion_mod, k, v)
+
+    def test_having_turned_to_the_voice_that_said_its_name_it_is_not_swung_about(self):
+        # On the robot (2026-12-09) RMO turned 32 degrees to a voice as it heard its name, swung on to 51 on the
+        # line's last few readings, and came back to 39 when the line ended: out and back within a second.
+        with mock.patch.object(motion_mod.Motion, "_loop", lambda self: None):  # the loop's steps are taken by hand
+            motion = Motion(FakeMini(), None, hearing=lambda: True)  # someone goes on talking: RMO stays ready
+        t0 = time.monotonic()
+        motion.listen()
+        motion._state_at = t0 - 10
+
+        def hears(degrees: float, start: float, seconds: float) -> float:
+            t = start
+            while t < start + seconds:  # the chip measures from where the head points
+                motion.mini.media.doa = (math.pi / 2 - (math.radians(degrees) - motion._face), True)
+                motion._want(t)
+                t += 1 / motion_mod.RATE_HZ
+            return t
+
+        def aim() -> float:
+            return math.degrees(motion._face_target)
+
+        t = hears(32, t0, 1.0)
+        self.assertEqual(aim(), 0.0)  # idle: noted, not turned to
+        motion.attend(t0)  # its name was in the line's opening
+        t = hears(32, t, 0.1)
+        self.assertAlmostEqual(aim(), 32, delta=1)
+        t = hears(51, t, 0.3)  # a few readings from somewhere else
+        self.assertAlmostEqual(aim(), 32, delta=1)
+        t = hears(39, t, 1.4)
+        self.assertAlmostEqual(motion.direction(t0, t)[0], 39, delta=1)
+        motion.attend(t0)  # the line ends: the whole of it came from about where RMO is turned already
+        t = hears(32, t, 0.1)
+        self.assertAlmostEqual(aim(), 32, delta=1)
+        hears(51, t + motion_mod.VOICE_FIRST_S, 1.0)  # later, a voice that really is elsewhere turns it, as before
+        self.assertAlmostEqual(aim(), 51, delta=2)
 
 
 if __name__ == "__main__":

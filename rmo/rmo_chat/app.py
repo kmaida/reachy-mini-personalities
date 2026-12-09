@@ -9,9 +9,12 @@
             speaker while the next one is made. A sentence the speaker has
             run out waiting for (the first of a reply, a long one after a
             short one) plays while it is still being made, unless it is short
-    move    the body follows along by itself (motion.py); a sentence that
-            starts with a tag such as [laugh] also gets that move (moves.py),
-            started as the sentence starts playing
+    move    the body follows along by itself (motion.py): antennas in an
+            open V while a line needs RMO's name, up while it doesn't, one up
+            and trembling while RMO thinks. Hearing its name as a line begins,
+            RMO looks up and turns to the speaker (listen.py's `on_name`). A
+            sentence that starts with a tag such as [laugh] also gets that
+            move (moves.py), started as the sentence starts playing
     sounds  [sound: cow] in a reply plays that clip (sounds.py) where the tag
             stands, queued on the speaker between the sentences around it.
             Three of RMO's own beeps play by themselves: a ding before a due
@@ -102,7 +105,7 @@ from .faces import Faces
 from .gate import Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, thinking_sound
 from .listen import Listener, Turn
 from .memory import Notes
-from .motion import LISTENING, SPEAKING, STILL, THINKING, Motion, daemon_sees_face
+from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import Moves
 from .riddles import Riddles
 from .robot_audio import RobotAudio
@@ -198,7 +201,8 @@ class RMOChat(ReachyMiniApp):
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
         mic = RobotAudio(reachy_mini).open()
-        motion = Motion(reachy_mini, moves, sees_face=daemon_sees_face).start()
+        motion = Motion(reachy_mini, moves, sees_face=daemon_sees_face, hearing=lambda: listener.hearing).start()
+        listener.on_name, listener.wants_name = motion.attend, lambda: not motion.ready
         eyes = Eyes(camera, motion, mic)
         camera.open()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
@@ -227,7 +231,7 @@ class RMOChat(ReachyMiniApp):
         gate.spoke(brain.spoke_at)
         while not stop_event.is_set():
             if not napping:
-                motion.set(LISTENING)
+                motion.listen(gate.open_until)  # antennas up for as long as a line needs no name
                 log.info("listening")
             # Waits for someone to speak, or, in a moment when nobody is
             # speaking, for a timer to come due, the time for guessing a
@@ -304,7 +308,7 @@ class RMOChat(ReachyMiniApp):
                 continue
             if only_name(text):  # "Armo?" and a pause: listen for what comes next
                 log.info("heard RMO's name alone: listening for a follow-up")
-                motion.perk()
+                motion.attend(turn.started)
                 gate.called(time.monotonic())
                 continue
             if not_you(text):  # RMO answered something that wasn't for it
@@ -336,6 +340,7 @@ class RMOChat(ReachyMiniApp):
             where = motion.direction(turn.started, turn.speech_end)
             if isinstance(where, tuple):
                 log.info("voice came from %+.0f degrees (%d readings)", *where)
+            motion.attend(turn.started)  # turned to whoever asked, if it isn't already
             motion.set(THINKING)
             began = self._respond(mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting,
                                   stop_event, named=why == "name", sounds=sounds)
@@ -516,7 +521,7 @@ class RMOChat(ReachyMiniApp):
         interrupt. A line that had ended before RMO was stopped goes with the
         lines `waiting` their turn, and so does the one that stopped RMO when
         it has words. A thinking sound goes nowhere."""
-        motion.set(LISTENING)
+        motion.listen(math.inf)  # all ears for whoever stopped it: that line needs no name
         while (turn := listener.next_turn(stop_event, until=mic.stopped_at + HOLD_S)) is not None:
             # The one that stopped RMO was still being said then. (One that
             # cut off something RMO said earlier may still be on its way here.)
@@ -712,7 +717,7 @@ def wake(mini: ReachyMini, motion: Motion) -> None:
         mini.goto_target(INIT_HEAD_POSE, antennas=INIT_ANTENNAS_JOINT_POSITIONS, duration=1.5)
     except Exception as e:
         log.warning("couldn't get up from the nap: %s", e)
-    motion.set(LISTENING)
+    motion.listen()
 
 
 def wake_up_if_sleeping(mini: ReachyMini) -> None:

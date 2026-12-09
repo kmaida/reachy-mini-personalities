@@ -15,6 +15,13 @@ logged: the gate still sees only finished turns. A draft the app gets to late
 and no drafts are made during a nap (`head_start`), where nothing is waiting
 for the words.
 
+RMO's name is listened for as a line begins. OPENING_S into a turn that is
+still being said, the listener hands over what it has (an opening), and the
+app's thread writes it down, as it does a draft. If RMO's name is in it,
+`on_name` is told, and the app has RMO look up and turn to the speaker while
+they are still talking. That is all an opening does: its words go nowhere and
+are never logged, and the gate still decides by the finished turn.
+
 While RMO is talking, the same thread listens for someone talking over it. The
 robot's mic chip cancels RMO's own voice well enough that Silero never took it
 for speech (measured 2026-12-06: longest run of voiced frames 64 ms, and none
@@ -39,6 +46,7 @@ import numpy as np
 
 from audio import resample
 
+from .gate import has_name
 from .robot_audio import RobotAudio
 from .words import Words
 
@@ -74,6 +82,14 @@ BARGE_IN_FRAMES = round(BARGE_IN_S / FRAME_S)
 NEAR_MISS_FRAMES = 4  # a run this long while RMO talks is logged, to judge BARGE_IN_S by
 PRE_ROLL_FRAMES = round(PRE_ROLL_S / FRAME_S)
 EARLY_FRAMES = round(EARLY_S / FRAME_S)
+# This much of a turn is its opening: the 0.3 s of quiet kept from before it,
+# and the first 1.3 s of speech. With 12 Mac voices saying 5 lines that start
+# with the name and 5 without it (2026-12-09, straight from file, 0.4 s of quiet
+# and 1.2 s of speech), the name was caught in 60 of 60 and wrongly in none, in
+# 0.28 s; with 0.9 s of speech it was caught in 47, and Whisper once took 5.9 s
+# over a word cut in half.
+OPENING_S = 1.6
+OPENING_FRAMES = round(OPENING_S / FRAME_S)
 
 # Whisper writes these on near-silence. Only dropped when Whisper itself also
 # thinks there was no speech.
@@ -86,6 +102,19 @@ class Draft:
 
     audio: np.ndarray
     at: float  # time.monotonic() when it was made
+
+
+@dataclass
+class Opening:
+    """The start of a turn that is still being said."""
+
+    audio: np.ndarray
+    at: float  # time.monotonic() when it was made
+
+    @property
+    def started(self) -> float:
+        """Roughly when the person began speaking (time.monotonic())."""
+        return self.at - self.audio.size / RATE
 
 
 @dataclass
@@ -136,7 +165,7 @@ class Listener:
         self._torch = torch
         self.family_words = words or Words()  # (`words` is what was said in a turn)
         self.vad = load_silero_vad()
-        self._turns: queue.Queue[Turn | Draft | None] = queue.Queue()
+        self._turns: queue.Queue[Turn | Draft | Opening | None] = queue.Queue()
         self.hearing = False  # someone is in the middle of saying something
         self.dead = False  # the listener thread stopped
 
@@ -153,6 +182,11 @@ class Listener:
     # still written down when it ends (one of them is the wake phrase), and
     # nothing is gained by starting sooner.
     head_start = True
+    # Told when a line begins with RMO's name, with when the person began
+    # (time.monotonic()). Without it no openings are made, nor while
+    # `wants_name` says no: RMO is ready for a line without its name anyway.
+    on_name: Callable[[float], None] | None = None
+    wants_name: Callable[[], bool] | None = None
     # A draft this thread wrote down while waiting: (the draft, its words, how long it took).
     _ahead: tuple[Draft, str, float] | None = None
 
@@ -178,13 +212,18 @@ class Listener:
                 continue
             if item is None:
                 break  # the listener stopped
-            if not isinstance(item, Draft):
+            if not isinstance(item, (Draft, Opening)):
                 return item
             # Written down only if it is still the turn as it stands (nothing
             # newer is waiting) and there is time to do it before the turn ends.
             t0 = time.monotonic()
-            if self._turns.empty() and t0 - item.at <= DRAFT_FRESH_S:
+            if not self._turns.empty() or t0 - item.at > DRAFT_FRESH_S:
+                continue
+            if isinstance(item, Draft):
                 self._ahead = (item, self.transcribe(item.audio), time.monotonic() - t0)
+            elif self.on_name is not None and has_name(self.transcribe(item.audio)):
+                log.info("heard RMO's name as a line began (%.2fs to check)", time.monotonic() - t0)
+                self.on_name(item.started)
         self._ahead = None  # no turn is coming for whatever was written down: its words aren't kept
         return None
 
@@ -218,7 +257,7 @@ class Listener:
         frames: list[np.ndarray] = []
         pending = np.zeros(0, dtype=np.float32)
         run = 0  # voiced frames in a row
-        started = interrupted = False
+        started = interrupted = opened = False
         voiced = quiet = 0
         calm = 0  # quiet frames in a row
         draft: Draft | None = None
@@ -249,7 +288,7 @@ class Listener:
                     pre.append(frame)
                     if run >= START_FRAMES and not talking:
                         started, voiced, quiet, last_voiced = True, run, 0, now
-                        calm, draft = 0, None
+                        calm, draft, opened = 0, None, False
                         self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
                     continue
@@ -262,6 +301,14 @@ class Listener:
                     quiet += 1
                 # A draft stands only while every frame after it is quiet.
                 calm = calm + 1 if p < QUIET_PROB else 0
+                # An opening, once per turn, and not in a pause: that may be the line's
+                # end, with a draft on its way that mustn't wait behind this. Not for a
+                # line said over RMO, which RMO is turned to already, nor during a nap.
+                if (not opened and calm == 0 and len(frames) >= OPENING_FRAMES and not interrupted
+                        and self.head_start and self.on_name is not None):
+                    opened = True
+                    if self.wants_name is None or self.wants_name():
+                        self._turns.put(Opening(np.concatenate(frames), now))
                 if calm == 0:
                     draft = None
                 elif self.head_start and calm == EARLY_FRAMES and voiced * FRAME_S >= MIN_SPEECH_S:

@@ -37,7 +37,7 @@ from rmo_chat import listen as listen_mod  # noqa: E402
 from rmo_chat.app import DUE_MOVE, RMOChat  # noqa: E402
 from rmo_chat.brain import Brain, Line, _Lines  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
-from rmo_chat.listen import Draft, Listener, Turn  # noqa: E402
+from rmo_chat.listen import Draft, Listener, Opening, Turn  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.motion import SPEAKING  # noqa: E402
 from rmo_chat.robot_audio import RobotAudio  # noqa: E402
@@ -819,6 +819,31 @@ class HeadStart(_Listening):
         _, words = self.app_hears([draft, turn])
         self.assertEqual(words, f"{turn.audio.size} samples")
         self.assertEqual(self.written, [turn.audio.size])
+
+    def test_a_long_line_hands_over_its_opening_and_rmo_is_told_if_its_name_is_in_it(self):
+        named = []
+        self.ears.on_name = named.append
+        _, handed = self.listen_to(self.SPEECH * 2 + self.QUIET)  # two seconds of speech
+        opening, draft, turn = handed
+        self.assertIsInstance(opening, Opening)  # one, made while the person was still speaking
+        self.ears.transcribe = lambda audio: "Armo, what is" if audio is opening.audio else "Armo, what is the time?"
+        got, words = self.app_hears(handed)
+        self.assertEqual(named, [opening.started])
+        self.assertIs(got, turn)  # and the line itself comes as it always did
+        self.assertEqual(words, "Armo, what is the time?")
+
+    def test_no_opening_without_the_name_in_it_or_for_a_line_already_over(self):
+        named = []
+        self.ears.on_name = named.append
+        _, handed = self.listen_to(self.SPEECH * 2 + self.QUIET)
+        self.ears.transcribe = lambda audio: "pass the salt please"
+        self.app_hears(handed)
+        self.assertEqual(named, [])
+        _, handed = self.listen_to(self.SPEECH + self.QUIET)  # over before its opening was due: the draft isn't held up
+        self.assertEqual([type(item) for item in handed], [Draft, Turn])
+        self.ears.wants_name = lambda: False  # RMO is ready for a line without its name: nothing to listen for
+        _, handed = self.listen_to(self.SPEECH * 2 + self.QUIET)
+        self.assertEqual([type(item) for item in handed], [Draft, Turn])
 
     def test_a_cough_gets_no_draft(self):
         self.assertEqual(self.listen_to([0.9] * 5 + self.QUIET), (0, []))  # under MIN_SPEECH_S

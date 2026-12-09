@@ -3,8 +3,13 @@ antennas should be, and eases the robot toward it.
 
 What it does, from the bottom layer up:
 
-  state     listening: slow breathing, an antenna flick now and then
-            thinking:  head tilted, one antenna fidgeting
+  state     listening: slow breathing, and the antennas show whether a
+                       line needs RMO's name. Idle (it does): an open V.
+                       Ready (it doesn't: a follow-up, a guess, or RMO just
+                       heard its name): both up
+            thinking:  head tilted, one antenna up and trembling, the other
+                       out to the side. Nothing else trembles, so the tremble
+                       means "working on an answer"
             speaking:  small nods and antenna sways
             looking:   level and steady, a little down toward hands and the
                        table, while the camera takes a picture
@@ -14,15 +19,19 @@ What it does, from the bottom layer up:
   the lip   the head can't nod far down when it sits low or forward: its chin
             meets the front lip of the body. Every pose is checked against the
             measured limit and nods less if it has to (`clear_of_lip`).
-  facing    while listening, RMO turns toward the voice it hears, using the mic
-            chip's direction estimate. Everything above is turned that way too.
+  facing    while ready, RMO turns toward the voice it hears, using the mic
+            chip's direction estimate. Everything above is turned that way
+            too. While idle it only notes where voices come from, and turns
+            to the one that says its name (`attend`), whoever's face the head
+            was on: for a few seconds that voice counts for more than a face.
   faces     the daemon can follow a face with the head by itself: it watches
             the camera, and blends its own aim at the nearest face into
             whatever this loop sends. The loop switches that on and off: on in
             every state, off during a recording (a dance is the dance) and
             while still (a nap: the camera isn't watched at all). While
             listening it also asks the daemon whether it has a face. If so,
-            RMO turns the way its head went instead of toward voices: on the
+            and RMO is ready, it turns the way its head went instead of
+            toward voices (idle, only the head follows the face): on the
             robot, without this, a voice heard from elsewhere turned the body
             40 degrees off and the head could no longer reach the face. And
             once the face has been gone a few seconds it has the daemon let go
@@ -35,8 +44,21 @@ frames (square waves, and the seams between steps), and played as recorded the
 head whipped around and knocked on the body. The speed and easing here are the
 gentler of the settings tried on the robot on 2026-12-06 (see the README).
 
-Antenna angles are radians, [right, left]. Head angles are degrees: a negative
-pitch looks up, a positive yaw turns to RMO's left.
+No awake state is ever perfectly still: to the family a robot that doesn't
+move at all has crashed (the owner, 2026-12-09). Slow breathing is enough.
+
+Antenna angles are radians, one per antenna. Each antenna swings sideways,
+like a clock hand seen from the front: near 0 it stands up, and it leans out
+to its own side when the first angle falls and the second grows, so [-a, a]
+is a V and [a, -a] leans them toward each other. Past about 0.5 that way they
+meet: on 2026-12-09 an "open V" written [0.6, -0.6] left both motors pressing
+at 0.515, told to go on to 0.68. The maker's own recordings show the outward
+side: its sad and sleepy ones droop to [-2.7, 3.3], and nothing in them goes
+past 1.05 the other way. (Which of the two is the left one, the SDK doesn't
+agree with itself.) Until that day the speaking and looking poses leaned the
+antennas toward each other too, by up to 23 degrees; every pose here now
+leans them out. Head angles are degrees: a negative pitch looks up, a positive
+yaw turns to RMO's left.
 """
 
 from __future__ import annotations
@@ -44,7 +66,6 @@ from __future__ import annotations
 import json
 import logging
 import math
-import random
 import threading
 import time
 import urllib.request
@@ -62,6 +83,31 @@ from .moves import Moves
 log = logging.getLogger("rmo.motion")
 
 LISTENING, THINKING, SPEAKING, LOOKING, STILL = "listening", "thinking", "speaking", "looking", "still"
+IDLE, READY = "idle", "ready"  # the two looks of listening
+
+# How far each antenna leans out to its side, in radians from where it stands at 0.
+READY_OUT = 0.15  # both up
+IDLE_OUT = 0.6  # an open V, about 35 to 40 degrees out: relaxed, well short of hanging down
+THINK_UP, THINK_OUT = 0.15, 1.3  # one up, the other out to its side
+TREMBLE, TREMBLE_S = 0.1, 0.7  # the raised one while thinking: about 6 degrees each way, 1.4 times a second
+# Breathing while listening: the head's nod and tilt in degrees each way, and
+# the antennas' sway in radians. Read off the robot on 2026-12-09: told to nod
+# 1.2 degrees and tilt 0.8, as it had been since the start, the head didn't
+# move at all (it follows about a third of a small slow change), so a 0.04
+# sway of the antennas was all a listening RMO showed, and the family took it
+# for crashed.
+BREATH_NOD, BREATH_TILT, BREATH_ANTENNA = 3.0, 2.0, 0.08
+# Someone talking to a ready RMO keeps it ready to the end of their line and
+# this long after, while the app decides what the line was.
+READY_GRACE_S = 1.0
+# What an idle RMO looks at. The head follows the nearest face; the body turns
+# toward nobody until RMO hears its name. (IDLE_FACES off: it looks at nobody.
+# IDLE_TURNS on: it turns to faces and voices as it does when ready.)
+IDLE_FACES, IDLE_TURNS = True, False
+# Having turned to the voice that said its name, RMO stays turned to it this
+# long whatever face the head is on (the one in view may not be the speaker).
+# By then the head has found the speaker's face, if there is one to find.
+VOICE_FIRST_S = 3.0
 
 RATE_HZ = 50
 EASE = 0.15  # the share of the remaining distance covered each tick: settles in about 0.3 s
@@ -114,19 +160,19 @@ DAEMON = "http://localhost:8000"
 TAU = 2 * math.pi
 
 
-def _listening(t: float, flick: float):
-    """Slow breathing. `flick` (0 to 1 and back) raises the right antenna."""
-    head = create_head_pose(pitch=1.2 * math.sin(TAU * t / 4.6), roll=0.8 * math.sin(TAU * t / 7.3))
-    sway = 0.04 * math.sin(TAU * t / 5.9)
-    return head, np.array([0.15 + sway + 0.35 * flick, -0.15 - sway]), 0.0
+def _breathing(t: float, out: float):
+    """Slow breathing, with both antennas leaning `out`."""
+    head = create_head_pose(pitch=BREATH_NOD * math.sin(TAU * t / 4.6), roll=BREATH_TILT * math.sin(TAU * t / 7.3))
+    a = out + BREATH_ANTENNA * math.sin(TAU * t / 5.9)
+    return head, np.array([-a, a]), 0.0
 
 
-def _thinking(t: float, _flick: float):
+def _thinking(t: float):
     head = create_head_pose(roll=10, pitch=-6)
-    return head, np.array([0.3 + 0.1 * math.sin(TAU * t / 0.7), -0.6]), 0.0
+    return head, np.array([-THINK_UP - TREMBLE * math.sin(TAU * t / TREMBLE_S), THINK_OUT]), 0.0
 
 
-def _speaking(t: float, _flick: float):
+def _speaking(t: float):
     # Two speeds mixed, so the nodding doesn't look like a metronome.
     head = create_head_pose(
         pitch=2.5 * math.sin(TAU * t / 0.83) + 1.5 * math.sin(TAU * t / 2.9),
@@ -134,15 +180,16 @@ def _speaking(t: float, _flick: float):
         yaw=2.0 * math.sin(TAU * t / 3.7),
     )
     a = 0.25 + 0.15 * math.sin(TAU * t / 0.83)
-    return head, np.array([a, -a]), 0.0
+    return head, np.array([-a, a]), 0.0
 
 
-def _looking(_t: float, _flick: float):
+def _looking(_t: float):
     """Nothing sways: the picture is taken in this pose."""
-    return create_head_pose(pitch=LOOK_DOWN), np.array([0.3, -0.3]), 0.0
+    return create_head_pose(pitch=LOOK_DOWN), np.array([-0.3, 0.3]), 0.0
 
 
-POSES = {LISTENING: _listening, THINKING: _thinking, SPEAKING: _speaking, LOOKING: _looking}
+POSES = {IDLE: lambda t: _breathing(t, IDLE_OUT), READY: lambda t: _breathing(t, READY_OUT),
+         THINKING: _thinking, SPEAKING: _speaking, LOOKING: _looking}
 
 
 def daemon_sees_face() -> bool:
@@ -204,15 +251,21 @@ def step_toward(pose, want, ease: float):
 
 class Motion:
     def __init__(self, mini, moves: Moves | None = None, face_voices: bool = True, follow_faces: bool = True,
-                 sees_face: Callable[[], bool] | None = None):
+                 sees_face: Callable[[], bool] | None = None, hearing: Callable[[], bool] | None = None):
         """`sees_face` says whether the daemon has a face in view (the app
         passes `daemon_sees_face`). Without it the head still follows faces,
-        but the rest of RMO goes on turning toward voices."""
+        but the rest of RMO goes on turning toward voices. `hearing` says
+        whether someone is in the middle of a line (the listener knows)."""
         self.mini = mini
         self.moves = moves
         self.face_voices = face_voices
         self.follow_faces = follow_faces
         self.sees_face = sees_face
+        self.hearing = hearing
+        self.ready = False  # listening, and a line needs no name: antennas up
+        self._ready_until = 0.0
+        self._attend: float | None = None  # asked to turn to the voice heard since then (`attend`)
+        self._voice_first_until = 0.0  # until then the body stays turned to that voice, not to a face
         self._following = False  # the daemon's face tracking is on
         self._face_ask_at = 0.0
         self._face_at: float | None = None  # when the daemon last had a face
@@ -231,7 +284,6 @@ class Motion:
         self._head_yaw = 0.0  # where the daemon had the head turned when it last held a face
         self._voice_at = time.monotonic()
         self._doa_at = 0.0
-        self._flick_at = time.monotonic() + random.uniform(6, 18)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="rmo-motion", daemon=True)
 
@@ -265,9 +317,21 @@ class Motion:
         self.set(LOOKING)
         time.sleep(LOOK_SETTLE_S)
 
-    def perk(self) -> None:
-        """Flick an antenna now: RMO heard its name."""
-        self._flick_at = time.monotonic()
+    def listen(self, ready_until: float = 0.0) -> None:
+        """Listen. Until `ready_until` (time.monotonic()) a line needs no
+        name, and the antennas are up to say so; after it they drop to idle
+        by themselves."""
+        with self._lock:
+            self._ready_until, self.ready = ready_until, time.monotonic() < ready_until
+        self.set(LISTENING)
+
+    def attend(self, since: float) -> None:
+        """RMO heard its name, or a line that is for it: antennas up, and
+        turn toward the voice heard since `since` (time.monotonic()). The
+        loop does the turning, on its next tick (`_to_voice`)."""
+        with self._lock:
+            self._ready_until, self.ready = max(self._ready_until, time.monotonic() + READY_GRACE_S), True
+            self._attend = since
 
     def cancel(self) -> None:
         """Drop the running move and any waiting one (someone talked over RMO)."""
@@ -290,10 +354,12 @@ class Motion:
             tick = time.monotonic()
             try:
                 want, ease = self._want(tick)
-                # Follow a face except during a recording or while still. Letting
-                # go hands the head back wherever the face had it, so the loop
-                # starts again from where the head really is.
-                if self._follow(want is not None and self._move is None) or self._with_face(tick):
+                # Follow a face except during a recording or while still (and
+                # while idle, if IDLE_FACES is off). Letting go hands the head
+                # back wherever the face had it, so the loop starts again from
+                # where the head really is.
+                watching = IDLE_FACES or self.state != LISTENING or self.ready
+                if self._follow(want is not None and self._move is None and watching) or self._with_face(tick):
                     pose = None
                 if want is None:
                     pose = None
@@ -327,8 +393,8 @@ class Motion:
 
     def _with_face(self, now: float) -> bool:
         """While listening, with the daemon holding a face: turn the rest of
-        RMO the way the head went. True if the face has been gone long enough
-        that the daemon was told to let go of the head."""
+        RMO the way the head went, unless it is idle. True if the face has
+        been gone long enough that the daemon was told to let go of the head."""
         if not self._following or self.sees_face is None or self.state != LISTENING or now < self._face_ask_at:
             return False
         self._face_ask_at = now + FACE_ASK_S
@@ -340,11 +406,12 @@ class Motion:
             self._face_at = now
             head = np.asarray(self.mini.get_current_head_pose())
             self._head_yaw = math.atan2(head[1, 0], head[0, 0])
-            there = max(-FACE_MAX, min(FACE_MAX, self._head_yaw))
-            if abs(there - self._face_target) > FACE_DEADBAND:
-                self._face_target = there
-            self._voices.clear()
-            self._voice_at = now
+            if self._turning and now >= self._voice_first_until:
+                there = max(-FACE_MAX, min(FACE_MAX, self._head_yaw))
+                if abs(there - self._face_target) > FACE_DEADBAND:
+                    self._face_target = there
+                self._voices.clear()
+                self._voice_at = now
         elif self._face_at is not None and now - self._face_at > FACE_LOST_S:
             self._face_at = None
             self.mini.start_head_tracking(0.0)  # drops its aim
@@ -367,6 +434,9 @@ class Motion:
             move, t = self._move, now - self._move_t0
             if move is not None and t >= move.duration:
                 move = self._move = None
+            since, self._attend = self._attend, None
+        if since is not None:
+            self._to_voice(since, now)
         state = self.state
         if move is not None:
             head, antennas, yaw = move.evaluate(t)
@@ -375,18 +445,26 @@ class Motion:
             return None, 0.0
         else:
             if state == LISTENING:
+                self._still_ready(now)
                 self._hear(now)
-            head, antennas, yaw = POSES[state](now, self._flick(now) if state == LISTENING else 0.0)
+                state = READY if self.ready else IDLE
+            head, antennas, yaw = POSES[state](now)
             ease = EASE
         self._turn(now)
         return (_turned(clear_of_lip(head), self._face), antennas, yaw + self._face), ease
 
-    def _flick(self, now: float) -> float:
-        """0, except for half a second every so often: an antenna flick."""
-        u = (now - self._flick_at) / 0.5
-        if u >= 1:
-            self._flick_at = now + random.uniform(6, 18)
-        return math.sin(math.pi * u) if 0 < u < 1 else 0.0
+    def _still_ready(self, now: float) -> None:
+        """Drop to idle once the time for a line without the name is over,
+        but not in the middle of a line that began in time."""
+        with self._lock:
+            if self.ready and self.hearing is not None and self.hearing():
+                self._ready_until = max(self._ready_until, now + READY_GRACE_S)
+            self.ready = now < self._ready_until
+
+    @property
+    def _turning(self) -> bool:
+        """Listening, RMO turns toward faces and voices: when ready, not when idle."""
+        return self.ready or IDLE_TURNS
 
     # -- facing a voice ------------------------------------------------------
 
@@ -410,7 +488,8 @@ class Motion:
             return
         # The chip's angle is measured from where the head points now.
         self._heard.append((now, (self._head_yaw if at_face else self._face) + (math.pi / 2 - angle)))
-        if at_face:
+        # Nor does one that has just turned to the voice that said its name move again on a few readings.
+        if at_face or not self._turning or now < self._voice_first_until:
             return
         self._voices.append(self._face + (math.pi / 2 - angle))
         self._voice_at = now
@@ -427,6 +506,17 @@ class Motion:
         it can't tell front from back."""
         there = [angle for at, angle in list(self._heard) if start <= at <= end]
         return (math.degrees(float(np.median(there))), len(there)) if there else None
+
+    def _to_voice(self, since: float, now: float) -> None:
+        """Turn to where speech has come from since `since`, if the chip heard any."""
+        there = self.direction(since, now)
+        if there is not None:
+            aim = max(-FACE_MAX, min(FACE_MAX, math.radians(there[0])))
+            if abs(aim - self._face_target) > FACE_DEADBAND:  # already turned to it, near enough
+                self._face_target = aim
+            self._voices.clear()
+            self._voice_at = now
+            self._voice_first_until = now + VOICE_FIRST_S
 
     def _turn(self, now: float) -> None:
         if now - self._voice_at > FACE_HOME_S:
