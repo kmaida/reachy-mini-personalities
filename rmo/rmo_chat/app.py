@@ -39,6 +39,9 @@
             (trivia.py). RMO says that it is thinking some up, asks the first
             one by itself when they are ready, and listens for answers as for
             a riddle
+    daily   one question that RMO's voice asks one person once a day, added
+            by code as the last sentence of the first reply to a message in
+            their voice (daily.py). Claude doesn't write it
     timers  a reply that ends with [timer: ...] or [remind: ...] sets one
             (timers.py). When it comes due RMO says so by itself, in the next
             moment nobody is speaking, napping or not, and once more half a
@@ -111,6 +114,7 @@ from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up
 
 from .brain import CITY, Brain, Line
 from .camera import Camera
+from .daily import Daily
 from .dance import LINES as DANCE_LINES
 from .dance import STOPPED as DANCE_STOPPED
 from .dance import DanceAlong
@@ -206,7 +210,7 @@ class RMOChat(ReachyMiniApp):
         trivia = Trivia()
         dance = DanceAlong()
         brain = Brain(notes, timers, faces, voices, tags=moves.tags + list(ALONG), forecast=forecast,
-                      sounds=list(sounds), words=words, riddles=riddles, trivia=trivia)
+                      sounds=list(sounds), words=words, riddles=riddles, trivia=trivia, daily=Daily())
         brain.dancing = lambda: dance.on
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d words, %d timers and"
                  " reminders, %d faces, %d voices, %d riddles with %d told, %d trivia topics)",

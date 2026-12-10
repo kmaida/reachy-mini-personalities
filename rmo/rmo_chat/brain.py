@@ -125,6 +125,7 @@ from typing import NamedTuple
 
 import anthropic
 
+from .daily import Daily
 from .faces import Faces, everyone, in_words
 from .gate import GUESS_S
 from .memory import Notes
@@ -629,7 +630,7 @@ class Brain:
     def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
                  model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
                  forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None,
-                 riddles: Riddles | None = None, trivia: Trivia | None = None):
+                 riddles: Riddles | None = None, trivia: Trivia | None = None, daily: Daily | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -642,8 +643,13 @@ class Brain:
         `riddles` are the riddles RMO can tell (see riddles.py); without
         them, or with an empty bank, it is told nothing about riddles.
         `trivia` is the trivia game and its question writer (see trivia.py);
-        without it RMO makes up trivia as it goes, like anything else."""
+        without it RMO makes up trivia as it goes, like anything else.
+        `daily` is the question RMO's voice asks one person once a day (see
+        daily.py); without it, it asks none."""
         self.client = anthropic.Anthropic()
+        self.daily = daily
+        # How many words of the last reply, at its end, are the daily question (see `cut_short`).
+        self._daily_words = 0
         self.words = words
         self.riddles = riddles if riddles is not None and riddles.bank else None
         self.trivia = trivia
@@ -879,6 +885,7 @@ class Brain:
         led: list[str] = []  # and the [say: ...] tags, which go first in a reply
         self._undo, self._after = [], []
         self._asked_after = self._asked_by_itself = False
+        self._daily_words = 0
         own = None  # how many of the lines said are Claude's (and the face and voice lines); the rest the voice added
         asked = self.timers.now()  # "five minutes" starts here, not when the reply ends
         # None: RMO didn't look. True: a picture goes with the message. False: the camera gave none.
@@ -888,7 +895,7 @@ class Brain:
         in_voice = ""
         t0 = time.monotonic()
         try:
-            speaker, in_voice = self._whose_voice(audio, timing)
+            speaker, in_voice, whose = self._whose_voice(audio, timing)
             who = self._who(eyes, timing) + speaker
             if see and eyes is not None:
                 picture = self._take(eyes, timing)
@@ -935,6 +942,12 @@ class Brain:
                 own = len(said)
                 for text in self._after:  # a trivia question, in the writer's words
                     said.append(Line(speakable(text)))
+                    yield said[-1]
+                if (ask := self._daily_question(whose, said)) is not None:
+                    self.daily.asked()
+                    log.info("the daily question for %s goes after this reply", whose)
+                    said.append(Line(speakable(ask)))
+                    self._daily_words = len(said[-1].text.split())
                     yield said[-1]
             else:
                 self.take_back()  # a [say: ...] that came with no words to hear
@@ -1007,16 +1020,35 @@ class Brain:
             return FACE_LINES["known as"].format(other=how.removeprefix("known as "))
         return FACE_LINES[how].format(name=name)
 
-    def _whose_voice(self, audio, timing: dict) -> tuple[str, str]:
+    def _daily_question(self, name: str | None, said: list[Line]) -> str | None:
+        """The once-a-day question for `name`, whose voice this message is
+        in, if this reply is the moment for it: they haven't been asked
+        today, and nothing else is waiting on an answer or about to make a
+        sound. Not while a riddle or a trivia question is open or being
+        thought up, while RMO is learning a voice or dancing, or after a
+        reply that itself ends with a question. Then it waits for their next
+        message."""
+        if self.daily is None or (ask := self.daily.question(name)) is None:
+            return None
+        game = ((self.riddles is not None and self.riddles.open is not None)
+                or (self.trivia is not None and (self.trivia.open is not None or self.trivia.waiting)))
+        dancing = (self.dancing is not None and self.dancing()) or any(line.move == DANCE_ALONG for line in said)
+        last = next(line.text for line in reversed(said) if line.text)  # a sound may come after it
+        if game or dancing or self._lesson is not None or last.rstrip().endswith("?"):
+            return None
+        return ask
+
+    def _whose_voice(self, audio, timing: dict) -> tuple[str, str, str | None]:
         """Whose voices RMO knows and whose this message is in, for the
-        message that carries the time; and the mark the history keeps on the
-        message (none when it couldn't be told). Worked out here, on this Mac;
-        the sound goes no further. Nothing is read from it while RMO knows
-        nobody's."""
+        message that carries the time; the mark the history keeps on the
+        message (none when it couldn't be told); and the person's name, if
+        it is in the voice of someone RMO knows. Worked out here, on this
+        Mac; the sound goes no further. Nothing is read from it while RMO
+        knows nobody's."""
         if audio is None:
-            return "", ""
+            return "", "", None
         if self.voices is None:
-            return NO_VOICES, ""
+            return NO_VOICES, "", None
         known = self.voices.names()
         heard = None
         # While a trivia question is open the line is told apart among the players (see voices.py).
@@ -1041,7 +1073,7 @@ class Brain:
         if answering and not (heard and heard.name):
             only = self.trivia.players[0] if len(self.trivia.players) == 1 else None
             ask = f" {only} is the only player, so an answer is {only}'s." if only else WHO_ANSWERED
-        return " " + voice_in_words(heard, known) + ask, mark
+        return " " + voice_in_words(heard, known) + ask, mark, heard.name if heard else None
 
     def _voice(self, kind: str, name: str) -> str | None:
         """Forget a voice, or start learning one, as a reply's tag asked.
@@ -1297,20 +1329,31 @@ class Brain:
 
         What RMO was about to say next is added to the message it was
         answering, marked as unheard (CUT_OFF): the person's next line is
-        often about just that."""
+        often about just that.
+
+        The daily question counts as asked once half of it was heard: an
+        answer often comes before its last word. With less, it isn't asked
+        yet, and it is left out of what RMO was about to say, because the
+        voice asks it again by itself."""
+        words, got = self._said.split(), heard.split()
         if not heard:
             self.take_back()
-        elif self._asked_after and self.trivia is not None and len(heard.split()) < len(self._said.split()):
+        elif self._asked_after and self.trivia is not None and len(got) < len(words):
             # The reply ended with a trivia question from the voice, and that wasn't heard to its end.
             log.info("trivia: the question was talked over before its end, so it isn't asked yet")
             self.trivia.unask()
-        self._asked_after = False
+        if self._daily_words and len(words) - len(got) > self._daily_words // 2:
+            log.info("less than half of the daily question was heard, so it isn't asked yet")
+            self.daily.unask()
+            words = words[:-self._daily_words]
+            got = got[:len(words)]
+            heard = " ".join(got)
+        self._asked_after, self._daily_words = False, 0
         self.stop_learning()  # if this reply asked someone to talk, they didn't hear all of that
         self.history[-1]["content"] = heard or "..."
         # `heard` is the start of what the app took for the voice, and the
         # rest is what RMO was about to say. (If the voice made nothing of a
         # sentence in the middle, `heard` isn't the start, and nothing is added.)
-        words, got = self._said.split(), heard.split()
         if got == words[:len(got)] and len(got) < len(words):
             self.history[-2]["content"] += CUT_OFF.format(rest=" ".join(words[len(got):]))
 

@@ -37,13 +37,15 @@ Each turn:
 4. **Move.** The body follows along by itself, and its antennas show what RMO is doing: an open V while a line needs its name, both up while one doesn't, one up and trembling while it thinks, swaying with its nods while it talks. A reply can also ask for a bigger move, like a laugh or a dance (see "Moving"), and RMO can dance in time to music playing in the room (see "Dancing along").
 5. **Make sounds.** A reply can ask for a real sound, like a cow or a laser, and RMO plays the clip between its sentences (see "Sounds").
 
-**Not yet heard on the robot** (as of 2026-12-08). Five changes pass their checks but nobody has listened to them on RMO, so if a reply sounds odd, look here first, and take a line out once it has been heard:
+**Not yet heard on the robot** (as of 2026-12-09). Six changes pass their checks but nobody has listened to them on RMO, so if a reply sounds odd, look here first, and take a line out once it has been heard:
 
 - **Numbers as words** (`rmo_chat/numbers.py`): a number, price, time, date or phone number read wrong or worded strangely. In a quiet try on the robot that morning, with RMO's volume at 10 of 100, answers with a date, a sum, a year and "nine one one" reached the voice with no digits in them, but the log doesn't show whether Claude had written digits, and nobody was listening.
 - **The more careful cut of the silence before a first word** (`SILENCE_DB` and `MIN_QUEUED_S` in `rmo_tts.py`): the start of a reply clipped, or a stutter inside its first sentence. In the same try it left out between 0.02 and 0.41 seconds a reply. The earlier cut, at -40 dB, was heard on the robot only for its timing; nobody has judged by ear how replies start.
 - **Longer first sentences play without a pitch check** (`SHORT_CHARS` in `rmo_tts.py`): a reply whose first sentence starts high, even shrill, before it settles. Later sentences that open like that have always played, since they were judged on their whole length; first sentences used to be remade for it. The log has `voice: played unjudged at ... Hz` for each one, with `(outside 190-320)` when the whole sentence was off.
 
 - **Household words** (`rmo_chat/words.py`, added 2026-12-08): whether a name that has a spelling by sound in `memory/words.md` sounds right, and whether a lesson by voice works ("Armo, you're saying Saoirse wrong"): RMO should say the word a new way in that same reply. The log has `how to say ...: kept` for each try, and the voice's lines show the spelling it was handed.
+
+- **The question once a day** (`rmo_chat/daily.py`, added 2026-12-09): whether it comes after the first reply to the right person, sounds natural tacked onto the end of a reply, and how its household word sounds in the Korean spelling it was given. The log has `the daily question for ... goes after this reply`.
 
 - **Sounds** (`rmo_chat/sounds.py`, added 2026-12-08): nobody has heard a single clip, on the robot or anywhere else. Two outside listening models named each one correctly, which says it is recognizable, not that it sounds good. Listen for a clip that is too loud or too quiet beside the voice (`VOICE_RMS` and `PEAK`), one that sounds wrong through the robot effect (`ROBOT_FX`; 0 turns it off), and RMO stopping itself in the middle of a sound: the log then says `someone spoke over RMO` with nobody speaking. The mic chip cancels RMO's voice well enough that this never happened with speech, but no clip has been played through it yet. The same goes for RMO's own beeps at a timer, a nap and a wake-up: if the power-up sound cuts off the wake line, that is this.
 
@@ -405,6 +407,32 @@ Limits:
 - **The words go to Claude** with every message, as the notes do.
 - **Plurals aren't respelled** unless the plural is the word in the file: "Saoirses" is said as written.
 - **The hint was measured with stand-in words and Mac voices.** A family word that sounds like RMO's name could change how often the name is caught; `voice_check.py` uses the same hint, so a run of it after the list is written would show that.
+
+### A question once a day
+
+RMO's voice can ask one person one fixed question once a day: the first time on a day that RMO answers something they said. Added 2026-12-09.
+
+- **The file.** `memory/daily.json`, gitignored and written by hand: `{"who": "Sam", "ask": "Sam, did you feed the fish today?"}`. `who` is the name RMO knows the person's voice under; `ask` is the question, word for word. RMO adds `"asked"`, the day it last asked, so a restart doesn't ask again. The file is read again for every reply, so a change needs no restart, and deleting `"asked"` has RMO ask again today. Without the file RMO asks nothing.
+- **Code says it, not Claude.** Claude answers the person as usual and is told nothing about the question. Code then adds it as the last sentence of the reply, so the answer comes first and the person's "yes" or "no" falls inside the ten seconds in which a line needs no name. A household word in the question is written as it is listed, so the voice reads it from its spelling by sound; Claude might write it another way, and then it wouldn't be swapped.
+- **Who it is for is decided by voice alone.** The message has to match the person's voice (see "Voices"), which takes about a second of speech. So "first time" really means their first line that is long enough to tell. The camera isn't used: the person in view may not be the one talking.
+- **It waits when the moment is wrong.** Not after a line RMO stayed quiet for, not while a riddle or a trivia question is open or being thought up, not while RMO is learning a voice or dancing, and not after a reply that itself ends with a question. It then goes with the reply to their next message.
+- **Asked means heard.** If the reply is talked over before half of the question has played, the day is taken back and the question comes again with the next reply. With half or more heard it counts: an answer often comes before the last word.
+- **Claude sees it afterwards.** In the history the question is marked as said by the voice by itself, like a trivia question, so Claude makes sense of the answer. Nothing was added to RMO's prompt for this.
+
+How it works: `rmo_chat/daily.py` reads and writes the file. `Brain.reply` adds the question after Claude's lines (`_daily_question` decides whether this is the moment), and `Brain.cut_short` takes the day back.
+
+Checked on 2026-12-09:
+
+- **In text, against Claude**, with RMO's real prompt and copies of the notes and words, four scenes, once each. After a reply that ended with the question, in the person's voice and without RMO's name: "No!" and "Yeah, a little bit." each got a short answer in good fun, a line to someone else about a shoe got `[quiet]`, and a parent's remark about the answer was taken up. Claude wrote the household word itself in two of the four, each time as listed.
+- **Read by two other models**, once each, plan first and then code. From the plan: code says the question instead of Claude wording it, and the day counts only when the question was heard. From the code: a tag with a name in it (`[forget face: Sam]`) could change who was taken for the speaker; an answer given before the last word made RMO ask again; a sound at the end of a reply hid that the reply ended with a question. All three are fixed and tested. Left alone: a power cut between saving the day and saying the question skips that day, and a reply that ends with a quoted question is followed by the daily one.
+- `tests/test_daily.py` needs no robot and no Claude: one person, once a day, across a restart; nothing without both parts of the file; the question last and once; each reason to wait; talked over before half, and answered before its last word.
+
+Limits:
+
+- **Nobody has heard it on the robot.** See "Not yet heard on the robot".
+- **A short first line doesn't count.** In the log up to 2026-12-09, 160 of 265 lines that reached Claude were too short to tell whose voice they were in.
+- **A voice taken for the wrong person** would get the question, or use it up. How often that happens with the family's voices at the robot's mic hasn't been measured (see "Voices").
+- **The same words every day**, since code says them.
 
 ### Timers and reminders
 
@@ -940,6 +968,7 @@ RMO_DANCE_EARLIER_S=0         # dancing to music: 0.05 if RMO nods a little late
 - `memory/riddles.json`: the numbers of the riddles RMO has told. Gitignored.
 - `memory/trivia.json`: per trivia topic, what the players asked for, the questions that are ready and those asked (see "Trivia"). Reading it spoils the ready ones. Gitignored.
 - `memory/words.md`: the family's own words, written by hand and added to by RMO (see "Household words"). Gitignored.
+- `memory/daily.json`: the question RMO asks one person once a day, written by hand, and the day it last asked (see "A question once a day"). Gitignored.
 - `memory/notes.md`: what RMO remembers (see "Memory"). Gitignored; it appears when the first note is saved.
 - `memory/timers.json`: the timers and reminders that are waiting (see "Timers and reminders"). Gitignored too.
 - `memory/people.json`: one record per person RMO was asked to learn, with a few signatures of their face (see "Faces") and of their voice (see "Voices"). Gitignored too.
