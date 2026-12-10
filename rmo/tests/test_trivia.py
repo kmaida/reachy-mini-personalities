@@ -406,10 +406,10 @@ class Playing(_Case):
         self.assertIn("If it is an answer to the question, ask who said it, and say nothing yet about whether it is"
                       " right.", self.sent())
         self.assertIn("The players, as you were told: Jo, Sam.", self.sent())
-        # A one-word answer the voice can't name, from where Sam's last line came from a moment before, is Sam's.
+        # A one-word answer the voice can't name, most like Sam and from where Sam's last line came from, is Sam's.
         ears.heard = Heard("Sam", 0.5, 0.6, among=("Jo", "Sam"))
         self.turn("Sam said it.", "Not quite, Sam. Try again!", named=False, audio="sound", ended=100.0, degrees=40.0)
-        ears.heard = Heard(None, 0.3, 0.6, among=("Jo", "Sam"))
+        ears.heard = Heard(None, 0.3, 0.6, {"Kim": 0.0, "Sam": 0.3, "Jo": 0.1}, ("Jo", "Sam"))  # and most like Sam
         self.turn("Answer ab!", "Yes, Sam!", named=False, audio="sound", ended=115.0, degrees=42.0)
         self.assertIn("take it as Sam's voice.", self.sent())
         self.assertNotIn("ask who said it", self.sent())

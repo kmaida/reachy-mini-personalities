@@ -208,7 +208,7 @@ APP_SECTION = """
 
 ## VOICES
 - You can learn a person's voice when they ask you to ("Armo, learn my voice", "Armo, I'm Sam, remember my voice"). From then on you can know when it is them speaking, even when your camera can't see them. You only ever know the voices people asked you to learn, and you don't guess.
-- You can't hear voices yourself. With each message comes whose voices you know and what that message's voice matched: someone you know, nobody you know, or too short to tell. A message too short to tell can still come with a name, when it came from the same place as that person's message a moment before: then take that person as the one speaking, as if the voice had matched. That is worked out before the message reaches you, and nothing of a voice is kept except for the people who asked. It is about that one message. Earlier messages are marked with what their voice matched: several people talk to you, and one person's "my" is not another's.
+- You can't hear voices yourself. With each message comes whose voices you know and what that message's voice matched: someone you know, nobody you know, or too short to tell. A message too short to tell can still come with a name, when it sounds most like one person and came from the same place as that person's message a moment before: then take that person as the one speaking, as if the voice had matched. That is worked out before the message reaches you, and nothing of a voice is kept except for the people who asked. It is about that one message. Earlier messages are marked with what their voice matched: several people talk to you, and one person's "my" is not another's.
 - When the voice matches someone you know, that person is the one speaking, whoever your camera sees. (Whether they are speaking to you is another matter: see WHEN TO STAY QUIET.) When it matches nobody, or was too short, the voice tells you nothing: it may be someone whose voice you haven't learned, or someone you know who was hard to hear. Never say that it isn't someone. Then go by your camera (see FACES), and when it matters who said something and you can't tell, ask.
 - Use this the way a friend would, as with faces: don't announce that you recognize a voice. If someone asks whether you know their voice, answer from what came with the message.
 - To learn a voice, end your reply with [learn voice: Name], the name as they gave it, and ask them to start talking right away and keep going for about ten seconds: "Okay Kim! Start right now, and tell Armo about your day for about ten seconds. [learn voice: Kim]" Don't add a one-word "Go!" after it. What they say next is only listened to for the sound of the voice: its words don't reach you, so nothing they ask then gets an answer. Your voice says by itself whether it worked, or asks for a little more, so never say that you know the voice now. If nobody said whose voice it is, and nothing tells you who is speaking, ask for the name first. Learn a voice only when someone asks you to, in a message meant for you.
@@ -408,7 +408,8 @@ WHO_ANSWERED = (" A trivia question is open, and you can't tell who said this. I
 IN_VOICE = " [In {name}'s voice.]"
 IN_NO_VOICE = " [In a voice that matched nobody you know.]"
 # And to one too short to check that kept the name of the line before it (voices.py's `Place`).
-IN_PLACE = " [Too short to tell by voice; taken as {name}'s, who had just spoken from the same place.]"
+IN_PLACE = (" [Too short to tell by voice alone; taken as {name}'s, who it sounded most like and who had just"
+            " spoken from the same place.]")
 # What Claude is told when the voice model couldn't be loaded.
 NO_VOICES = " You can't tell or learn voices right now: if someone asks you to, say so."
 # What the history keeps of a line RMO only listened to for the voice, and of
@@ -1056,8 +1057,9 @@ class Brain:
         its own sound is in the voice of someone RMO knows. Worked out here,
         on this Mac; the sound goes no further. Nothing is read from it while
         RMO knows nobody's. A message too short to tell keeps the name of
-        the one before it when it ended (`ended`) a moment later and came
-        from the same direction (`degrees`): see voices.py's `Place`."""
+        the one before it when it ended (`ended`) a moment later, came from
+        the same direction (`degrees`) and sounds most like that person: see
+        voices.py's `Place`."""
         if audio is None:
             return "", "", None
         if self.voices is None:

@@ -19,7 +19,8 @@ from sound; it is told, in words, whose voice a message came in.
             two people or the TV
   keeping   a line too short to tell ("Yes.", "Mars.") keeps the name of the
             last line the voice did name, when it came from the same
-            direction a moment later (`Place`). The direction is the mic
+            direction a moment later and sounds more like that person than
+            like anyone else RMO knows (`Place`). The direction is the mic
             chip's, handed in as a number: nothing here reads the robot
 
 What is kept: a few signatures per person, as the "voices" part of that
@@ -145,7 +146,20 @@ AMONG_TELL_S = 0.4  # with less speech than this nothing is read at all
 
 # A line with under TELL_S of speech that its own voice gave no name keeps the
 # name of the last line the voice did name, if that line ended at most KEEP_S
-# before and the two came from within KEEP_DEG of each other (see `Place`).
+# before, the two came from within KEEP_DEG of each other, and that person has
+# the highest score on the short line itself (see `Place`).
+#
+# The score is what makes it more than a guess about a seat (asked for by the
+# owner on 2026-12-10). A short line's score is far too low to name anyone by
+# itself, but it does say who it is most like: on the 18 lines of the log whose
+# speaker the words give, short ones included and scores down to 0.13, the
+# person on top was the one who spoke every time. A child answering from near
+# where an adult had just spoken had the child on top each time (0.29 against
+# 0.24, 0.25 against 0.07, 0.20 against 0.17). It does little about a visitor,
+# who is somebody's best match by chance. Of the 17 lines below that kept a
+# name, 6 had scores, and all 6 had the kept person on top; the other 11 were
+# outside a game and so not read then, which is why `hear` now reads every
+# line of AMONG_TELL_S or more.
 #
 # From the log of 2026-12-08 and 2026-12-09, where 178 lines have a direction:
 # one person sitting still read 1 or 2 degrees apart from line to line (12 of
@@ -161,7 +175,8 @@ KEEP_DEG = 10.0
 # one person, someone within about 30 degrees of them reads as coming from where the head points, so their
 # "Yes." would get the first one's name. The numbers above came from a log that couldn't show that. Back on
 # when a line's direction has passed its second sweep (motion.py's `where_from`; see "Moving" in the README),
-# and that is the owner's call.
+# and that is the owner's call. While it is off, `Place` writes to the log what it would have done with each
+# short line and why, the direction and the scores apart, so that real evenings can decide.
 KEEP_NAMES = False
 
 
@@ -309,10 +324,12 @@ def named(scores: dict[str, float], match: float = MATCH, lead: float = LEAD) ->
 
 
 class Place:
-    """Where the last line the voice named came from, so that a short line
-    from the same direction a moment later keeps that name. Only a name the
-    voice itself gave is kept from: a kept name is never passed on to the
-    line after it, so one good line can't name a whole evening."""
+    """Who the voice last named, when and from where, so that a short line a
+    moment later keeps that name: when it came from the same direction, and
+    its own sound is more like that person than like anyone else RMO knows.
+    Only a name the voice itself gave is kept from: a kept name is never
+    passed on to the line after it, so one good line can't name a whole
+    evening."""
 
     def __init__(self):
         self._last: tuple[str, float, float | None] | None = None  # who, when their line ended, from where
@@ -322,18 +339,29 @@ class Place:
         (time.monotonic()) and came from `degrees` (to the left of straight
         ahead; None when the chip had no reading). Returned with the last
         named line's name when it is too short to tell by itself and the
-        rule above holds; otherwise as it came."""
-        if not KEEP_NAMES:
-            return heard
+        rule above holds; otherwise as it came. What the direction said and
+        what the scores said go to the log either way, and with KEEP_NAMES
+        off that is all that happens."""
         if heard.name:
             self._last = (heard.name, ended, degrees)
             return heard
-        if self._last is None or heard.speech_s >= TELL_S or degrees is None:
+        if self._last is None or heard.speech_s >= TELL_S:
             return heard
         name, at, there = self._last
-        if there is None or ended - at > KEEP_S or abs(degrees - there) > KEEP_DEG:
+        if ended - at > KEEP_S:
             return heard
-        return replace(heard, name=name, kept=True)
+        near = None if degrees is None or there is None else abs(degrees - there) <= KEEP_DEG
+        ranked = sorted(heard.scores.items(), key=lambda item: -item[1])
+        alike = bool(ranked) and ranked[0][0] == name  # too little speech to read: no scores, and nothing kept
+        keep = bool(near) and alike
+        log.info("a short line %.0fs after %s's: %s; %s: the name %s", ended - at, name,
+                 "no direction for both" if near is None else
+                 f"from {degrees:+.0f} against {there:+.0f} degrees, {'the same place' if near else 'somewhere else'}",
+                 "too little speech to score" if not ranked else
+                 f"most like {ranked[0][0]} {ranked[0][1]:.2f}" + (f", then {ranked[1][0]} {ranked[1][1]:.2f}"
+                                                                   if len(ranked) > 1 else ""),
+                 "is not kept" if not keep else "is kept" if KEEP_NAMES else "would be kept (switched off)")
+        return replace(heard, name=name, kept=True) if keep and KEEP_NAMES else heard
 
 
 def _signature(values) -> np.ndarray | None:
@@ -368,16 +396,20 @@ class Voices:
         """Whose voice the clip is in, if RMO knows it. Stores nothing.
         `among` are the players of a game, by the names RMO knows their
         voices under: with two or more of them the clip is told apart among
-        them only, from less speech and at a lower score (see AMONG_MATCH)."""
+        them only, from less speech and at a lower score (see AMONG_MATCH).
+        A clip with AMONG_TELL_S of speech or more always comes with its
+        scores; under TELL_S, outside a game, it still gets no name."""
         rows = self.reader.speech(audio)
         speech_s = len(rows) * FRAME_S
         players = tuple(name for name in dict.fromkeys(among or ()) if name in self.people)
         players = players if len(players) >= 2 else ()
-        if speech_s < (AMONG_TELL_S if players else TELL_S):  # too short to tell: not read
+        if speech_s < AMONG_TELL_S:  # too little speech to read at all
             return Heard(None, 0.0, speech_s, among=players)
         scores = self.score(self.reader.sign(rows))
         if players:
             name, best = named({player: scores[player] for player in players}, AMONG_MATCH, AMONG_LEAD)
+        elif speech_s < TELL_S:  # too short to say whose it is: read only for who it is most like (see `Place`)
+            name, best = None, named(scores)[1]
         else:
             name, best = named(scores)
         return Heard(name, best, speech_s, scores, players)
@@ -484,8 +516,9 @@ def in_words(heard: Heard | None, known: list[str]) -> str:
     if heard is None:
         return voices
     if heard.name and heard.kept:
-        return (f"{voices} This message was too short to tell by its voice, but it came from where {heard.name}"
-                f" was speaking a moment before: take it as {heard.name}'s voice.")
+        return (f"{voices} This message was too short to tell by its voice alone, but it sounds most like"
+                f" {heard.name} and came from where {heard.name} was speaking a moment before: take it as"
+                f" {heard.name}'s voice.")
     if heard.name:
         return f"{voices} This message is in {heard.name}'s voice."
     if heard.too_short:

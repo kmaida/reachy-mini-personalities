@@ -1,7 +1,8 @@
 """Checks for the voices RMO knows that need no robot and no Claude: `.venv/bin/python -m unittest discover tests`.
 
   - a voice gets a name only after `learn`, and only when it clearly matches one person and is clearly ahead of
-    the next; a line with too little speech is nobody's and isn't read at all; hearing stores nothing
+    the next; a line too short to tell is nobody's, read only for who it is most like, and one with too little
+    speech for that isn't read at all; hearing stores nothing
   - learning needs enough speech, in more than one piece, all in one voice; it refuses a voice RMO has under
     another name, another voice under a name RMO has, and anything that couldn't be a name; few signatures and few
     people are kept; forgetting, by name or everyone
@@ -9,8 +10,9 @@
   - the file (people.py's, shared with faces): a voice goes into the person's one record and leaves their face
     alone; read back after a restart; a broken one, or entries that aren't signatures, never stop RMO; when it
     can't be written nothing is learned or forgotten, in memory either
-  - a line too short to tell keeps the name of the last line the voice named, only from the same direction and
-    only for a moment, and a kept name is never passed on
+  - a line too short to tell keeps the name of the last line the voice named, only from the same direction, only
+    when it sounds most like that person, and only for a moment; a kept name is never passed on; switched off,
+    nothing is kept and the log says what would have been
   - Claude is told in words whose voice a message came in: from the sound of each message that reaches it, read
     once, and from none while RMO knows nobody's voice
   - [learn voice: ...] in a reply starts a lesson: the next lines are listened to for the voice only, their words
@@ -141,12 +143,14 @@ class Hearing(_Case):
         self.assertLess(stranger.score, MATCH)
         self.assertEqual(list(json.loads(self.path.read_text())), ["Kim", "Sam"])  # and Alex's voice isn't kept
 
-    def test_a_line_too_short_to_tell_is_nobodys_and_is_not_read(self):
+    def test_a_line_too_short_to_tell_is_nobodys(self):
         v = self.voices()
         v.learn("Kim", [clip("Kim", 12)])
-        with mock.patch.object(v.reader, "sign", side_effect=AssertionError("read a line too short to tell")):
-            heard = v.hear(clip("Kim", TELL_S - 0.2))
-            self.assertEqual((heard.name, heard.too_short), (None, True))
+        heard = v.hear(clip("Kim", TELL_S - 0.2))  # read for who it is most like, and nobody's however well it scores
+        self.assertEqual((heard.name, heard.too_short, set(heard.scores)), (None, True, {"Kim"}))
+        self.assertGreater(heard.score, MATCH)
+        with mock.patch.object(v.reader, "sign", side_effect=AssertionError("read a line with too little speech")):
+            self.assertEqual(v.hear(clip("Kim", AMONG_TELL_S - 0.1)).scores, {})
             self.assertTrue(v.hear(quiet(3)).too_short)  # no speech at all
 
     def test_a_name_needs_a_close_match_and_a_clear_lead(self):
@@ -394,10 +398,13 @@ class AmongPlayers(_Case):
 
 
 class Keeping(unittest.TestCase):
-    """A line too short to tell keeps the name of the last line the voice named, from the same direction."""
+    """A line too short to tell keeps the name of the last line the voice named, from the same direction, when
+    it sounds most like that person."""
 
     KIM, SAM = Heard("Kim", 0.7, 3.0), Heard("Sam", 0.5, 0.6, among=("Kim", "Sam"))  # named by voice, either rule
-    SHORT, UNREAD, LONG = Heard(None, 0.2, 0.6, among=("Kim", "Sam")), Heard(None, 0.0, 0.5), Heard(None, 0.3, TELL_S)
+    SHORT = Heard(None, 0.2, 0.6, {"Kim": 0.2, "Sam": 0.1})  # too short to tell, and most like Kim
+    SAMS = Heard(None, 0.2, 0.6, {"Kim": 0.1, "Sam": 0.2}, ("Kim", "Sam"))  # most like Sam
+    UNREAD, LONG = Heard(None, 0.0, 0.3), Heard(None, 0.3, TELL_S, {"Kim": 0.3, "Sam": 0.1})
 
     def names(self, *lines: tuple[Heard, float, float | None]) -> list[tuple[str | None, bool]]:
         """Each line's name, and whether it was kept: lines are (as the voice read it, when it ended, from where)."""
@@ -406,14 +413,22 @@ class Keeping(unittest.TestCase):
 
     def test_switched_off_no_line_keeps_a_name(self):
         self.assertFalse(voices_mod.KEEP_NAMES)  # until a line's direction has passed its second sweep
-        self.assertEqual(self.names((self.KIM, 0, 40.0), (self.SHORT, 5, 40.0)), [("Kim", False), (None, False)])
+        with self.assertLogs("rmo.voices", "INFO") as logged:  # and the log has what it would have done, and why
+            self.assertEqual(self.names((self.KIM, 0, 40.0), (self.SHORT, 5, 42.0), (self.SAMS, 9, 42.0)),
+                             [("Kim", False), (None, False), (None, False)])
+        self.assertEqual([line.split(":", 2)[2].strip() for line in logged.output], [
+            "a short line 5s after Kim's: from +42 against +40 degrees, the same place; most like Kim 0.20, then"
+            " Sam 0.10: the name would be kept (switched off)",
+            "a short line 9s after Kim's: from +42 against +40 degrees, the same place; most like Sam 0.20, then"
+            " Kim 0.10: the name is not kept"])
 
     def test_which_lines_keep_the_name_of_the_one_before(self):
         self.enterContext(mock.patch.object(voices_mod, "KEEP_NAMES", True))  # off as shipped, since 2026-12-10
         kim, yes, no = ("Kim", False), ("Kim", True), (None, False)
         for lines, names in (
             ([(self.KIM, 0, 40.0), (self.SHORT, KEEP_S, 40.0 + KEEP_DEG)], [kim, yes]),  # a moment later, the same place
-            ([(self.KIM, 0, 40.0), (self.UNREAD, 12, 38.0)], [kim, yes]),  # so little speech that it wasn't read
+            ([(self.KIM, 0, 40.0), (self.SAMS, 12, 40.0)], [kim, no]),  # the same place, but it sounds more like Sam
+            ([(self.KIM, 0, 40.0), (self.UNREAD, 12, 38.0)], [kim, no]),  # too little speech to say who it is like
             ([(self.KIM, 0, 40.0), (self.SHORT, KEEP_S + 1, 40.0)], [kim, no]),  # too long after
             ([(self.KIM, 0, 40.0), (self.SHORT, 12, 40.0 - KEEP_DEG - 1)], [kim, no]),  # from somewhere else
             ([(self.KIM, 0, 40.0), (self.SHORT, 12, None)], [kim, no]),  # no telling where it came from
@@ -423,7 +438,7 @@ class Keeping(unittest.TestCase):
             # A kept name isn't passed on: twenty seconds after a kept line is forty after Kim's own.
             ([(self.KIM, 0, 40.0), (self.SHORT, 20, 40.0), (self.SHORT, 40, 40.0)], [kim, yes, no]),
             # The last line the voice named is the only one kept from: Sam's, from the other side.
-            ([(self.KIM, 0, 40.0), (self.SAM, 10, -20.0), (self.SHORT, 15, 40.0), (self.SHORT, 16, -20.0)],
+            ([(self.KIM, 0, 40.0), (self.SAM, 10, -20.0), (self.SHORT, 15, 40.0), (self.SAMS, 16, -20.0)],
              [kim, ("Sam", False), no, ("Sam", True)]),
         ):
             self.assertEqual(self.names(*lines), names, lines)
@@ -440,9 +455,10 @@ class InWords(unittest.TestCase):
                          "You know these voices: Kim, Sam. This message's voice matches nobody you know.")
         self.assertEqual(in_words(Heard(None, 0.0, 0.6), known),
                          "You know these voices: Kim, Sam. This message was too short to tell whose voice it is.")
-        self.assertEqual(in_words(Heard("Kim", 0.0, 0.6, kept=True), known),
-                         "You know these voices: Kim, Sam. This message was too short to tell by its voice, but it came"
-                         " from where Kim was speaking a moment before: take it as Kim's voice.")
+        self.assertEqual(in_words(Heard("Kim", 0.2, 0.6, kept=True), known),
+                         "You know these voices: Kim, Sam. This message was too short to tell by its voice alone, but"
+                         " it sounds most like Kim and came from where Kim was speaking a moment before: take it as"
+                         " Kim's voice.")
 
 
 class Said(str):
@@ -537,18 +553,22 @@ class Telling(_Wired):
 
     def test_a_short_line_from_where_a_named_one_just_came_from_keeps_the_name(self):
         self.enterContext(mock.patch.object(voices_mod, "KEEP_NAMES", True))  # off as shipped, since 2026-12-10
-        self.known.learn("Kim", [clip("Kim", 10)])
+        for person in ("Kim", "Sam"):
+            self.known.learn(person, [clip(person, 10)])
         with self.assertLogs("rmo.brain", "INFO") as logged:
             self.turn("Armo, want to play?", "Yes!", "Kim", 2, ended=100.0, degrees=40.0)
             self.turn("Yes.", "Okay, Kim!", "Kim", 0.6, ended=115.0, degrees=42.0)
-            self.assertIn("it came from where Kim was speaking a moment before: take it as Kim's voice.", self.told())
-            self.turn("Yes.", "Okay!", "Sam", 0.6, ended=120.0, degrees=-30.0)  # someone across the table
+            self.assertIn("it sounds most like Kim and came from where Kim was speaking a moment before: take it as"
+                          " Kim's voice.", self.told())
+            self.turn("Yes.", "Okay!", "Sam", 0.6, ended=118.0, degrees=42.0)  # Sam, from right beside Kim
+            self.assertIn("This message was too short to tell whose voice it is.", self.told())
+            self.turn("Yes.", "Okay!", "Kim", 0.6, ended=120.0, degrees=-30.0)  # Kim's voice, but from across the table
             self.assertIn("This message was too short to tell whose voice it is.", self.told())
             self.turn("Yes.", "Okay!", "Kim", 0.6, degrees=40.0)  # nothing says when it was said: nothing is kept
             self.assertIn("This message was too short to tell whose voice it is.", self.told())
         self.assertEqual([turn["content"] for turn in self.brain.history[::2]],
                          ["Armo, want to play?" + IN_VOICE.format(name="Kim"), "Yes." + IN_PLACE.format(name="Kim"),
-                          "Yes.", "Yes."])
+                          "Yes.", "Yes.", "Yes."])
         self.assertEqual(sum("name kept from the line before" in line for line in logged.output), 1)
 
     def test_the_reply_goes_on_when_the_voice_cannot_be_read(self):
