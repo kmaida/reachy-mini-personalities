@@ -3,6 +3,7 @@
   - which lines ask RMO to look, and which only sound like it
   - a picture is a small JPEG in memory; a dark frame is brightened; the camera reader is closed until RMO is awake,
     and again while it naps
+  - the camera is told it may slow down in dim light, and RMO carries on if that can't be done
   - a picture goes to Claude with the line that asked for it and with nothing else: once per line at most, with
     the line itself only when it has RMO's name (otherwise only after Claude has judged the line and asked to look),
     and never in the history sent with later lines
@@ -41,7 +42,7 @@ from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat import camera as camera_mod  # noqa: E402
 from rmo_chat.app import Eyes, RMOChat  # noqa: E402
 from rmo_chat.brain import CUT_OFF, LOOKED, Brain, Line, _Lines  # noqa: E402
-from rmo_chat.camera import Camera, lift, to_jpeg  # noqa: E402
+from rmo_chat.camera import Camera, lift, slow_in_dim_light, to_jpeg  # noqa: E402
 from rmo_chat.gate import Gate, asks_to_look  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.motion import THINKING  # noqa: E402
@@ -177,6 +178,25 @@ class Pictures(unittest.TestCase):
         eyes.open()
         with self.assertLogs("rmo.camera", "WARNING"):
             self.assertIsNone(eyes.picture())
+
+    def test_the_camera_is_told_it_may_slow_down_and_rmo_carries_on_if_it_cannot_be(self):
+        # Stand-ins for camera_dim, which is asked for 1 and prints what the camera then reports.
+        with tempfile.TemporaryDirectory() as folder:
+            for script, level in (
+                ('echo "$1"', "INFO"),  # it was asked for 1, and the camera says 1
+                ("echo 0", "WARNING"),  # the camera didn't take it
+                ("echo the camera is not on USB >&2; exit 1", "WARNING"),
+                (None, "WARNING"),  # never built
+            ):
+                tool = Path(folder) / "camera_dim"
+                tool.unlink(missing_ok=True)
+                if script is not None:
+                    tool.write_text("#!/bin/sh\n" + script + "\n")
+                    tool.chmod(0o755)
+                with self.subTest(script):
+                    with self.assertLogs("rmo.camera", "INFO") as log:
+                        slow_in_dim_light(tool)
+                    self.assertEqual([record.levelname for record in log.records], [level])
 
 
 class _Look:

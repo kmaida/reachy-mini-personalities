@@ -113,7 +113,7 @@ from reachy_mini.utils.interpolation import distance_between_poses
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up
 
 from .brain import CITY, Brain, Line
-from .camera import Camera
+from .camera import Camera, slow_in_dim_light
 from .daily import Daily
 from .dance import LINES as DANCE_LINES
 from .dance import STOPPED as DANCE_STOPPED
@@ -227,6 +227,7 @@ class RMOChat(ReachyMiniApp):
         listener.on_sound, listener.music = dance.heard, lambda: dance.on
         eyes = Eyes(camera, motion, mic)
         camera.open()
+        slow_in_dim_light()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         listener.start(mic, stop_event)
         try:

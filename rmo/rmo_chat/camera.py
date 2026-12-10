@@ -17,9 +17,14 @@ Two things use a frame, and neither keeps it:
 The picture is
   small    960 pixels wide, so the request stays quick (see the README for
            the sizes tried)
-  lifted   a dim room comes out almost black (the camera doesn't turn its own
-           exposure up far enough), so a dark frame is brightened before it is
-           packed. A frame that is already bright enough is left as it is.
+  lifted   a frame that is still dark is brightened before it is packed. A
+           frame that is already bright enough is left as it is.
+
+The house is dim, and as it ships the camera must keep 60 frames a second, so
+no frame gets more than a sixtieth of a second of light and a dim room comes
+out almost black. `slow_in_dim_light` tells the camera it may take longer over
+each frame; the app calls it once when it starts (the camera forgets it when
+it loses power). The brightening is left for whatever is still dark after that.
 
 When a picture is taken is not decided here: gate.py's `asks_to_look` and
 brain.py's LOOK_MARKER decide that, and app.py holds the head still first.
@@ -29,7 +34,9 @@ from __future__ import annotations
 
 import logging
 import math
+import subprocess
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -44,6 +51,24 @@ PICTURE_WAIT_S = 1.0  # how long a picture waits for a frame; anything else take
 # raised toward MIDDLE with a gamma curve, never steeper than MIN_GAMMA.
 WHITE, MIDDLE = 235.0, 100.0
 MAX_GAIN, MIN_GAMMA = 8.0, 0.45
+
+DIM_TOOL = Path(__file__).resolve().parent.parent / "camera_dim"  # built from camera_dim.c, which says how
+
+
+def slow_in_dim_light(tool: Path = DIM_TOOL) -> None:
+    """Tell the camera it may slow its frame rate in a dim room, so that each
+    frame gets more light. If that can't be done RMO sees as it did before,
+    and the log says why."""
+    try:
+        done = subprocess.run([str(tool), "1"], capture_output=True, text=True, errors="replace", timeout=3)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        problem = str(e)
+    else:
+        if done.returncode == 0 and done.stdout.strip() == "1":
+            log.info("the camera may slow down in dim light")
+            return
+        problem = done.stderr.strip() or f"camera_dim answered {done.stdout.strip()!r} and ended with {done.returncode}"
+    log.warning("couldn't let the camera slow down in dim light, so dark rooms stay dark: %s", problem)
 
 
 def lift_table(frame: np.ndarray) -> np.ndarray | None:
