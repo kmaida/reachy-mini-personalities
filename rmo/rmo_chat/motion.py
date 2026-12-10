@@ -129,9 +129,25 @@ MAX_YAW_STEP = math.radians(6)
 # left, pi/2 straight ahead, pi at its right (checked on the robot, see the
 # README), measured from wherever the head is turned at that moment.
 DOA_EVERY_S = 0.1
-DOA_SETTLE_S = 0.8  # after RMO stops talking, its own voice is still what the chip hears
+# Skipped after RMO stops talking. On 2026-12-10 the chip said "speech" in none of 337 reads while the
+# robot's own speaker played a sentence; after it stopped, five times of six it never did, and once its last
+# was 0.49 s after. (This was 0.8 until then, and most quick answers lost their direction to it.)
+DOA_SETTLE_S = 0.5
+DOA_RETRY_S = 5.0  # after a read of the chip that failed, before it is asked again
 FACE_MAX = math.radians(55)
 FACE_DEADBAND = math.radians(10)  # don't chase small differences
+# Where a line came from. The chip is right about a voice well to the side of where the head points (to a
+# few degrees at 45, 65 and 80, in a sweep of the head on 2026-12-10 with a person talking from one seat).
+# But whenever it is unsure it says "straight ahead of the head", and with the person 25 degrees to one side
+# it gave both answers, straight ahead more often. So a line's readings off to the side count for more than
+# the ones straight ahead (within AHEAD of it): when there are at least SIDE_MIN of them, at least SIDE_SHARE
+# of the line's readings, and SIDE_AGREE of them lie within SIDE_NEAR of their own middle, that middle is
+# the line's direction. Otherwise it is the middle of all the readings. (See "Moving" in the README.)
+AHEAD = math.radians(12)
+SIDE_MIN = 3
+SIDE_SHARE = 0.25
+SIDE_NEAR = math.radians(10)
+SIDE_AGREE = 2 / 3
 FACE_SPEED = math.radians(60)  # per second
 FACE_HOME_S = 120.0  # with no voice for this long, face forward again
 
@@ -247,6 +263,20 @@ def clear_of_lip(head: np.ndarray) -> np.ndarray:
     return out
 
 
+def where_from(readings: list[tuple[float, float]]) -> float | None:
+    """Where a line came from, in radians to the left of straight ahead of the robot's base. Each reading
+    is the chip's angle from straight ahead of the head, and that angle added to the head's own. None
+    without any."""
+    if not readings:
+        return None
+    side = [there for off, there in readings if abs(off) > AHEAD]
+    if len(side) >= max(SIDE_MIN, SIDE_SHARE * len(readings)):
+        middle = float(np.median(side))
+        if sum(abs(there - middle) <= SIDE_NEAR for there in side) >= SIDE_AGREE * len(side):
+            return middle
+    return float(np.median([there for _, there in readings]))
+
+
 def angle_between(a: np.ndarray, b: np.ndarray) -> float:
     """Radians of rotation from head pose a to head pose b."""
     cos = (np.trace(a[:3, :3].T @ b[:3, :3]) - 1) / 2
@@ -297,12 +327,13 @@ class Motion:
         self._face = 0.0  # which way RMO is turned now, radians to its left
         self._face_target = 0.0
         self._voices: deque[float] = deque(maxlen=5)
-        # Where the chip heard speech lately: when, and which way from straight ahead of the robot's base, radians
-        # to its left. A minute's worth, for `direction`.
-        self._heard: deque[tuple[float, float]] = deque(maxlen=600)
+        # Where the chip heard speech lately: when, which way from straight ahead of the head, and which way
+        # from straight ahead of the robot's base, radians to the left. A minute's worth, for `direction`.
+        self._heard: deque[tuple[float, float, float]] = deque(maxlen=600)
         self._head_yaw = 0.0  # where the daemon had the head turned when it last held a face
         self._voice_at = time.monotonic()
         self._doa_at = 0.0
+        self._doa_failed = False  # the last read of the chip failed
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="rmo-motion", daemon=True)
 
@@ -510,22 +541,33 @@ class Motion:
         at_face = self._face_at is not None and now - self._face_at < FACE_FRESH_S
         self._doa_at = now + DOA_EVERY_S
         try:
-            heard = self.mini.media.get_DoA()
-        except Exception as e:  # a USB read can fail, as when two apps ask the chip at once
-            heard = None
-            log.warning("can't read the voice's direction (%s): RMO won't turn toward voices", e)
+            heard, why = self.mini.media.get_DoA(), "no answer"
+        except Exception as e:  # a USB read can fail, as when two programs ask the chip at once
+            heard, why = None, str(e)
         if heard is None:
-            self.face_voices = False  # no mic chip to ask
+            # Until 2026-12-09 one failed read switched this off until the app was started again: three
+            # times in its first four days, for an hour or more each. The chip also gives no answer to
+            # the first read after another program has used it. So it is asked again in a while.
+            if not self._doa_failed:
+                log.warning("can't read the voice's direction (%s): asking again every %.0fs", why, DOA_RETRY_S)
+            self._doa_failed, self._doa_at = True, now + DOA_RETRY_S
             return
+        if self._doa_failed:
+            log.info("the voice's direction can be read again")
+            self._doa_failed = False
         angle, speech = heard
         if not speech:
             return
-        # The chip's angle is measured from where the head points now.
-        self._heard.append((now, (self._head_yaw if at_face else self._face) + (math.pi / 2 - angle)))
+        # The chip's angle is measured from where the head points now: where the daemon has it, which is
+        # the turn this loop asked for only once the head has got there, and not while it follows a face.
+        off = math.pi / 2 - angle
+        head = np.asarray(self.mini.get_current_head_pose())
+        there = math.atan2(head[1, 0], head[0, 0]) + off
+        self._heard.append((now, off, there))
         # Nor does one that has just turned to the voice that said its name move again on a few readings.
         if at_face or not self._turning or now < self._voice_first_until:
             return
-        self._voices.append(self._face + (math.pi / 2 - angle))
+        self._voices.append(there)
         self._voice_at = now
         if len(self._voices) >= 3:
             there = max(-FACE_MAX, min(FACE_MAX, float(np.median(self._voices))))
@@ -535,11 +577,11 @@ class Motion:
     def direction(self, start: float, end: float) -> tuple[float, int] | None:
         """Where the speech heard between `start` and `end` (time.monotonic())
         came from: degrees to the left of straight ahead of the robot's base
-        (the middle reading), and how many readings that is from. None
-        without any. Good to 10 or 20 degrees at best (see the README), and
-        it can't tell front from back."""
-        there = [angle for at, angle in list(self._heard) if start <= at <= end]
-        return (math.degrees(float(np.median(there))), len(there)) if there else None
+        (see `where_from`), and how many readings that is from. None without
+        any. It can't tell front from back, nor two people within about 30
+        degrees of each other when the head is on one of them (see the README)."""
+        there = [(off, angle) for at, off, angle in list(self._heard) if start <= at <= end]
+        return (math.degrees(where_from(there)), len(there)) if there else None
 
     def _to_voice(self, since: float, now: float) -> None:
         """Turn to where speech has come from since `since`, if the chip heard any."""

@@ -27,6 +27,7 @@ from rmo_chat.brain import Line, _Lines, system_prompt  # noqa: E402
 from reachy_mini.utils import create_head_pose  # noqa: E402
 
 from rmo_chat.motion import (LISTENING, SPEAKING, STILL, THINKING, Motion, angle_between, clear_of_lip,  # noqa: E402
+                             where_from,
                              lip_limit, nod_of)
 from rmo_chat.moves import TAGS, Moves, _names  # noqa: E402
 
@@ -311,7 +312,8 @@ class Loop(unittest.TestCase):
 
         # The daemon has turned the head 30 degrees further to the left than this loop asked.
         sent_pose = mini.get_current_head_pose
-        mini.get_current_head_pose = lambda: motion_mod._turned(sent_pose(), math.radians(30))
+        # (While it holds a face: once it has let go, the head is where the loop sends it again.)
+        mini.get_current_head_pose = lambda: motion_mod._turned(sent_pose(), math.radians(30 if face["in view"] else 0))
         mini.media.doa = (math.pi / 2 + math.radians(40), True)  # and a voice comes from the right
         with mock.patch.object(motion_mod, "FACE_LOST_S", 0.5):
             motion = Motion(mini, None, sees_face=sees_face).start()
@@ -415,11 +417,63 @@ class Loop(unittest.TestCase):
 
     def test_where_a_voice_came_from_is_kept_for_the_log(self):
         motion = Motion(FakeMini(), None)
-        motion._heard.extend([(10.0, math.radians(20)), (10.2, math.radians(30)), (10.4, math.radians(34)),
-                              (40.0, math.radians(-50))])
+        # (when, from straight ahead of the head, from straight ahead of the base)
+        motion._heard.extend([(10.0, 0.0, math.radians(20)), (10.2, 0.0, math.radians(30)), (10.4, 0.0, math.radians(34)),
+                              (40.0, 0.0, math.radians(-50))])
         there, readings = motion.direction(9.5, 11.0)
         self.assertEqual((round(there), readings), (30, 3))  # the middle reading of that stretch
         self.assertIsNone(motion.direction(100.0, 101.0))
+
+    def test_where_a_line_came_from_is_not_pulled_to_straight_ahead(self):
+        deg = math.radians
+
+        def line(head: float, *readings: float) -> list[tuple[float, float]]:
+            """The chip's readings (degrees from straight ahead of the head) with the head at `head`."""
+            return [(deg(off), deg(head + off)) for off in readings]
+
+        def where(readings) -> float:
+            return round(math.degrees(where_from(readings)))
+
+        # The sweep of 2026-12-10, a person 44 degrees to the right, the head 19 to the right: the chip gave
+        # two answers, and "straight ahead" more often. And as it was with the head at 0, and at 38 to the right.
+        self.assertEqual(where(line(-19, -18, -18, -7, -2, -3, -3, -4, -2, -25, -25, -26, -28, -25, -15, -4, -6, -3,
+                                    -5, -5, -3, -3)), -44)
+        self.assertEqual(where(line(-19, -25, -23, -3, -4, -5, -23, -23, -3, -2, -3, -6, -3, -25, -4, -9, -3, -3)), -42)
+        self.assertEqual(where(line(0, -45, -43, -46, -45, -44, -44, -45, -45, -43)), -45)
+        self.assertEqual(where(line(-38, -1, -1, 0, 0, -1, -5, -1, 0, -3, -4, -2)), -39)
+        # One or two readings off to the side are not enough, nor a quarter of a long line's.
+        self.assertEqual(where(line(0, 0, 1, -2, 30, 0, 1, 28)), 1)
+        self.assertEqual(where(line(0, *[0] * 12, 30, 31, 29)), 0)
+        # Nor readings to the side that agree on nothing: the Mac mini's speaker, the evening before.
+        self.assertEqual(where(line(0, -35, -37, 0, 1, -26, 0, 41, -27, 41, -25, 37, 41, 12, -36, 0, 0, 26, 33, -17)), 0)
+        # A line with a single reading is that reading, and with none there is nothing to say.
+        self.assertEqual(where(line(10, 20)), 30)
+        self.assertIsNone(where_from([]))
+
+    def test_a_read_of_the_chip_that_fails_is_tried_again(self):
+        # As the log had it three times: an input/output error, once. And the chip's first read after
+        # another program has used it gives no answer.
+        answers = iter([OSError(5, "Input/Output Error"), None])
+        mini = FakeMini()
+
+        def get_DoA():
+            answer = next(answers, (math.pi / 2 - math.radians(20), True))  # then a voice 20 degrees to the left
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        mini.media.get_DoA = get_DoA
+        with mock.patch.multiple(motion_mod, DOA_SETTLE_S=0.0, DOA_EVERY_S=0.02, DOA_RETRY_S=0.05):
+            motion = Motion(mini, None).start()
+            try:
+                began = time.monotonic()
+                motion.listen()
+                time.sleep(0.6)
+                there, readings = motion.direction(began, time.monotonic())
+            finally:
+                motion.stop()
+        self.assertEqual(round(there), 20)
+        self.assertGreater(readings, 3)
 
     def test_turns_toward_a_voice_and_holds(self):
         fast = dict(DOA_SETTLE_S=0.0, DOA_EVERY_S=0.02)
@@ -460,6 +514,7 @@ class Loop(unittest.TestCase):
         # line's last few readings, and came back to 39 when the line ended: out and back within a second.
         with mock.patch.object(motion_mod.Motion, "_loop", lambda self: None):  # the loop's steps are taken by hand
             motion = Motion(FakeMini(), None, hearing=lambda: True)  # someone goes on talking: RMO stays ready
+        motion.mini.get_current_head_pose = lambda: motion_mod._turned(np.eye(4), motion._face)  # the head keeps up
         t0 = time.monotonic()
         motion.listen()
         motion._state_at = t0 - 10
@@ -483,7 +538,9 @@ class Loop(unittest.TestCase):
         t = hears(51, t, 0.3)  # a few readings from somewhere else
         self.assertAlmostEqual(aim(), 32, delta=1)
         t = hears(39, t, 1.4)
-        self.assertAlmostEqual(motion.direction(t0, t)[0], 39, delta=1)
+        # Where the line came from is what the chip said while the voice was well to the side of the head (32),
+        # not what it said once the head had turned to it (39, 7 degrees from straight ahead: see `where_from`).
+        self.assertAlmostEqual(motion.direction(t0, t)[0], 32, delta=1)
         motion.attend(t0)  # the line ends: the whole of it came from about where RMO is turned already
         t = hears(32, t, 0.1)
         self.assertAlmostEqual(aim(), 32, delta=1)
