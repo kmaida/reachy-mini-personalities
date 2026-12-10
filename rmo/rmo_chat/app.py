@@ -394,15 +394,16 @@ class RMOChat(ReachyMiniApp):
                 gate.spoke(brain.spoke_at, brain.guessing)
                 continue
             log.info("heard (%s): %s", why, text)
-            # Where its voice came from, beside whose voice it was (brain.py logs that): numbers only, to
-            # find out whether each player's seat can be told (see "Voices" in the README).
+            # Where its voice came from, beside whose voice it was (brain.py logs that): a line too short to
+            # tell by its voice keeps the name of the one before it from the same direction (voices.py's `Place`).
             where = motion.direction(turn.started, turn.speech_end)
-            if isinstance(where, tuple):
+            degrees = where[0] if isinstance(where, tuple) else None
+            if degrees is not None:
                 log.info("voice came from %+.0f degrees (%d readings)", *where)
             motion.attend(turn.started)  # turned to whoever asked, if it isn't already
             motion.set(THINKING)
             began = self._respond(mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting,
-                                  stop_event, named=why == "name", sounds=sounds)
+                                  stop_event, named=why == "name", sounds=sounds, degrees=degrees)
             if began is not None:
                 answered = (text, began)
                 # With a riddle open, guesses may come for longer than follow-ups.
@@ -456,7 +457,8 @@ class RMOChat(ReachyMiniApp):
             log.info("%s: someone answered, so it isn't said again", item.name)
 
     def _respond(self, mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting, stop_event,
-                 named: bool = True, sounds: dict[str, np.ndarray] | None = None) -> float | None:
+                 named: bool = True, sounds: dict[str, np.ndarray] | None = None,
+                 degrees: float | None = None) -> float | None:
         """Answer a line. Returns when RMO began to (time.monotonic()), or
         None if it said nothing: the line wasn't for RMO. RMO looks when the
         line asks it to, by the rules in `Brain.reply`. Stopped by a thinking
@@ -472,7 +474,7 @@ class RMOChat(ReachyMiniApp):
         answer_logged = False
         claude_start = got_sentence = time.monotonic()
         reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
-                            see=asks_to_look(text), audio=turn.audio)
+                            see=asks_to_look(text), audio=turn.audio, ended=turn.speech_end, degrees=degrees)
         line: Line | None = None  # taken from the reply and still to be said
         try:
             while True:

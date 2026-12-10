@@ -17,6 +17,10 @@ from sound; it is told, in words, whose voice a message came in.
   learning  a person talks for a while (LEARN_S of speech or more). It is cut
             into pieces, and each piece has to match the rest: one voice, not
             two people or the TV
+  keeping   a line too short to tell ("Yes.", "Mars.") keeps the name of the
+            last line the voice did name, when it came from the same
+            direction a moment later (`Place`). The direction is the mic
+            chip's, handed in as a number: nothing here reads the robot
 
 What is kept: a few signatures per person, as the "voices" part of that
 person's record in memory/people.json (see people.py; gitignored), beside
@@ -32,7 +36,8 @@ What this can't do:
     to itself, and usually (not always) when it is inside a clip. Two people
     taking turns every few words can come out as one blended voice.
   - MATCH and LEAD below come from the Mac's own voices. Real voices at the
-    robot's mic are still to be measured (voice_who.py).
+    robot's mic are still to be measured (voice_who.py): the log of the
+    family's first evenings shows who was named, not who spoke.
   - Signatures only mean something to the model that made them: after changing
     MODEL_*, have RMO forget every voice.
 """
@@ -41,7 +46,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -95,6 +100,16 @@ TELL_S = 1.0
 # With MATCH at 0.45, strangers were named in quiet too (4 of 181). The Mac's
 # voices are a stand-in: ones from the same maker sound alike to the model, and
 # people in one family may too.
+#
+# Tried 2026-12-09 and not taken: a second way to a name, 0.45 with a lead of
+# 0.20, for the many family lines that score 0.45 to 0.55 with nobody else
+# near. Written down first, with what would decide it, and run once (the
+# README's "Voices" has all of it). It gave no wrong name on the lines of the
+# log whose speaker the words give, and no Mac voice was taken for someone in
+# the family. But with eight of the Mac's voices learned as people, a voice RMO
+# hadn't learned got one of their names on 31 lines of 130 in quiet, against
+# 18 as it is. A wide lead tells the people RMO knows apart; it does nothing
+# about a stranger who sounds a little like just one of them.
 MATCH = 0.55
 LEAD = 0.08
 # Learning: this much speech, in pieces of about PIECE_S. Shorter pieces catch
@@ -128,6 +143,27 @@ AMONG_MATCH = 0.35
 AMONG_LEAD = 0.15
 AMONG_TELL_S = 0.4  # with less speech than this nothing is read at all
 
+# A line with under TELL_S of speech that its own voice gave no name keeps the
+# name of the last line the voice did name, if that line ended at most KEEP_S
+# before and the two came from within KEEP_DEG of each other (see `Place`).
+#
+# From the log of 2026-12-08 and 2026-12-09, where 178 lines have a direction:
+# one person sitting still read 1 or 2 degrees apart from line to line (12 of
+# 14 pairs within 10 degrees inside half a minute; the other two were a child
+# on the move, 16 and 21). Two different people inside half a minute were never
+# closer than 17 degrees (8 pairs), but at 42 seconds the child had moved to
+# within 4 degrees of where an adult sat: so half a minute, and no longer.
+# Written down before it was run, once, over those two evenings: 17 of 85 short
+# lines kept a name; the one whose speaker the log gives was right, none wrong.
+KEEP_S = 30.0
+KEEP_DEG = 10.0
+# Off since 2026-12-10. A sweep of the head that night showed what the direction can't do: with the head on
+# one person, someone within about 30 degrees of them reads as coming from where the head points, so their
+# "Yes." would get the first one's name. The numbers above came from a log that couldn't show that. Back on
+# when a line's direction has passed its second sweep (motion.py's `where_from`; see "Moving" in the README),
+# and that is the owner's call.
+KEEP_NAMES = False
+
 
 @dataclass
 class Heard:
@@ -142,6 +178,9 @@ class Heard:
     scores: dict[str, float] = field(default_factory=dict, compare=False)
     # The players it was told apart among, when it was (see AMONG_MATCH).
     among: tuple[str, ...] = ()
+    # The name is the line before's, kept because this one was too short to
+    # tell and came from the same direction (see `Place`): not read from its sound.
+    kept: bool = False
 
     @property
     def too_short(self) -> bool:
@@ -267,6 +306,34 @@ def named(scores: dict[str, float], match: float = MATCH, lead: float = LEAD) ->
     (name, best), *rest = sorted(scores.items(), key=lambda item: -item[1])
     ahead = best - rest[0][1] if rest else 1.0
     return (name if best >= match and ahead >= lead else None), best
+
+
+class Place:
+    """Where the last line the voice named came from, so that a short line
+    from the same direction a moment later keeps that name. Only a name the
+    voice itself gave is kept from: a kept name is never passed on to the
+    line after it, so one good line can't name a whole evening."""
+
+    def __init__(self):
+        self._last: tuple[str, float, float | None] | None = None  # who, when their line ended, from where
+
+    def keep(self, heard: Heard, ended: float, degrees: float | None) -> Heard:
+        """`heard`, as the voice read a line that ended at `ended`
+        (time.monotonic()) and came from `degrees` (to the left of straight
+        ahead; None when the chip had no reading). Returned with the last
+        named line's name when it is too short to tell by itself and the
+        rule above holds; otherwise as it came."""
+        if not KEEP_NAMES:
+            return heard
+        if heard.name:
+            self._last = (heard.name, ended, degrees)
+            return heard
+        if self._last is None or heard.speech_s >= TELL_S or degrees is None:
+            return heard
+        name, at, there = self._last
+        if there is None or ended - at > KEEP_S or abs(degrees - there) > KEEP_DEG:
+            return heard
+        return replace(heard, name=name, kept=True)
 
 
 def _signature(values) -> np.ndarray | None:
@@ -416,6 +483,9 @@ def in_words(heard: Heard | None, known: list[str]) -> str:
     voices = f"You know these voices: {', '.join(known)}."
     if heard is None:
         return voices
+    if heard.name and heard.kept:
+        return (f"{voices} This message was too short to tell by its voice, but it came from where {heard.name}"
+                f" was speaking a moment before: take it as {heard.name}'s voice.")
     if heard.name:
         return f"{voices} This message is in {heard.name}'s voice."
     if heard.too_short:

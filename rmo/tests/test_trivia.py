@@ -30,6 +30,7 @@ from test_timers import Clock, _Ears, _Speaker, _Voice  # noqa: E402
 
 from rmo_chat import app as app_mod  # noqa: E402
 from rmo_chat import brain as brain_mod  # noqa: E402
+from rmo_chat import voices as voices_mod  # noqa: E402
 from rmo_chat.app import DONE_WAITING, RMOChat  # noqa: E402
 from rmo_chat.brain import NO_QUESTIONS, QUESTIONS_READY, STILL_THINKING, THINKING_UP, Brain  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
@@ -382,6 +383,7 @@ class Playing(_Case):
 
     def test_who_answered(self):
         """An answer is told apart among the players, and when it has no name Claude is told to ask first."""
+        self.enterContext(mock.patch.object(voices_mod, "KEEP_NAMES", True))  # off as shipped, since 2026-12-10
         ears = SimpleNamespace(asked=[], names=lambda: ["Kim", "Sam", "Jo"], heard=Heard("Sam", 0.5, 0.6))
         ears.hear = lambda audio, among=None: ears.asked.append(among) or ears.heard
         self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), Timers(Path(self.dir.name) / "timers.json"),
@@ -404,6 +406,13 @@ class Playing(_Case):
         self.assertIn("If it is an answer to the question, ask who said it, and say nothing yet about whether it is"
                       " right.", self.sent())
         self.assertIn("The players, as you were told: Jo, Sam.", self.sent())
+        # A one-word answer the voice can't name, from where Sam's last line came from a moment before, is Sam's.
+        ears.heard = Heard("Sam", 0.5, 0.6, among=("Jo", "Sam"))
+        self.turn("Sam said it.", "Not quite, Sam. Try again!", named=False, audio="sound", ended=100.0, degrees=40.0)
+        ears.heard = Heard(None, 0.3, 0.6, among=("Jo", "Sam"))
+        self.turn("Answer ab!", "Yes, Sam!", named=False, audio="sound", ended=115.0, degrees=42.0)
+        self.assertIn("take it as Sam's voice.", self.sent())
+        self.assertNotIn("ask who said it", self.sent())
         self.turn("Armo, only Jo is playing now.", "Okay, just Jo! [players: Jo]", audio="sound")
         self.turn("Answer ab!", "Yes, Jo!", named=False, audio="sound")
         self.assertIn("Jo is the only player, so an answer is Jo's.", self.sent())

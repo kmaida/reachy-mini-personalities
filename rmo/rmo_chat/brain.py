@@ -93,7 +93,9 @@ someone asks for that; RMO's voice then says by itself whether it worked.
 
 Who is speaking is worked out the same way (voices.py): `reply` is handed the
 sound of the line, and Claude is told in words whose voices RMO knows and whose
-voice this line is in. A voice takes more to learn than a face: Claude ends a
+voice this line is in. It is also handed when the line ended and which way it
+came from, so that a line too short to tell keeps the name of the one before it
+from the same direction. A voice takes more to learn than a face: Claude ends a
 reply with [learn voice: Kim] and asks the person to talk for a while, and the
 next lines that reach the app don't come here as words at all. The app hands
 their sound to `voice_sample` until there is enough of it (or it gives up), and
@@ -135,7 +137,7 @@ from .riddles import DONE, Riddles
 from .sounds import name_of
 from .timers import Timers
 from .trivia import ANSWERED, NEXT, STOP, Trivia
-from .voices import Voices, nameable
+from .voices import Place, Voices, nameable
 from .voices import in_words as voice_in_words
 from .weather import Forecast
 from .words import Words
@@ -206,7 +208,7 @@ APP_SECTION = """
 
 ## VOICES
 - You can learn a person's voice when they ask you to ("Armo, learn my voice", "Armo, I'm Sam, remember my voice"). From then on you can know when it is them speaking, even when your camera can't see them. You only ever know the voices people asked you to learn, and you don't guess.
-- You can't hear voices yourself. With each message comes whose voices you know and what that message's voice matched: someone you know, nobody you know, or too short to tell. That is worked out before the message reaches you, and nothing of a voice is kept except for the people who asked. It is about that one message. Earlier messages are marked with what their voice matched: several people talk to you, and one person's "my" is not another's.
+- You can't hear voices yourself. With each message comes whose voices you know and what that message's voice matched: someone you know, nobody you know, or too short to tell. A message too short to tell can still come with a name, when it came from the same place as that person's message a moment before: then take that person as the one speaking, as if the voice had matched. That is worked out before the message reaches you, and nothing of a voice is kept except for the people who asked. It is about that one message. Earlier messages are marked with what their voice matched: several people talk to you, and one person's "my" is not another's.
 - When the voice matches someone you know, that person is the one speaking, whoever your camera sees. (Whether they are speaking to you is another matter: see WHEN TO STAY QUIET.) When it matches nobody, or was too short, the voice tells you nothing: it may be someone whose voice you haven't learned, or someone you know who was hard to hear. Never say that it isn't someone. Then go by your camera (see FACES), and when it matters who said something and you can't tell, ask.
 - Use this the way a friend would, as with faces: don't announce that you recognize a voice. If someone asks whether you know their voice, answer from what came with the message.
 - To learn a voice, end your reply with [learn voice: Name], the name as they gave it, and ask them to start talking right away and keep going for about ten seconds: "Okay Kim! Start right now, and tell Armo about your day for about ten seconds. [learn voice: Kim]" Don't add a one-word "Go!" after it. What they say next is only listened to for the sound of the voice: its words don't reach you, so nothing they ask then gets an answer. Your voice says by itself whether it worked, or asks for a little more, so never say that you know the voice now. If nobody said whose voice it is, and nothing tells you who is speaking, ask for the name first. Learn a voice only when someone asks you to, in a message meant for you.
@@ -405,6 +407,8 @@ WHO_ANSWERED = (" A trivia question is open, and you can't tell who said this. I
 # Added, in the history, to a message whose voice was long enough to check.
 IN_VOICE = " [In {name}'s voice.]"
 IN_NO_VOICE = " [In a voice that matched nobody you know.]"
+# And to one too short to check that kept the name of the line before it (voices.py's `Place`).
+IN_PLACE = " [Too short to tell by voice; taken as {name}'s, who had just spoken from the same place.]"
 # What Claude is told when the voice model couldn't be loaded.
 NO_VOICES = " You can't tell or learn voices right now: if someone asks you to, say so."
 # What the history keeps of a line RMO only listened to for the voice, and of
@@ -666,6 +670,7 @@ class Brain:
         self.timers = timers
         self.faces = faces
         self.voices = voices
+        self._place = Place()  # where the last line the voice named came from
         self.forecast = forecast
         # The words of the last reply, as the app took them for the voice: `cut_short` works out from them what nobody heard.
         self._said = ""
@@ -849,7 +854,8 @@ class Brain:
         self._undo = []
 
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
-              eyes=None, see: bool = False, audio=None) -> Iterator[Line]:
+              eyes=None, see: bool = False, audio=None, ended: float | None = None,
+              degrees: float | None = None) -> Iterator[Line]:
         """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
@@ -873,6 +879,10 @@ class Brain:
         `audio` is the sound of the message (mono float32 at voices.py's
         RATE), for voices.py to tell Claude whose voice it is in; without it
         Claude is told nothing about voices. It goes no further than this Mac.
+        `ended` is when the message's speech ended (time.monotonic()) and
+        `degrees` which way it came from, as the mic chip had it (None: no
+        reading): a message too short to tell by its voice keeps the name of
+        the one before it from the same direction (voices.py's `Place`).
         timing gets "looking", the seconds a picture took, "asked_to_look",
         how far into the request Claude asked, and "faces" and "voice", the
         seconds spent finding out who is there and who is speaking.
@@ -895,7 +905,7 @@ class Brain:
         in_voice = ""
         t0 = time.monotonic()
         try:
-            speaker, in_voice, whose = self._whose_voice(audio, timing)
+            speaker, in_voice, whose = self._whose_voice(audio, timing, ended, degrees)
             who = self._who(eyes, timing) + speaker
             if see and eyes is not None:
                 picture = self._take(eyes, timing)
@@ -1038,13 +1048,16 @@ class Brain:
             return None
         return ask
 
-    def _whose_voice(self, audio, timing: dict) -> tuple[str, str, str | None]:
+    def _whose_voice(self, audio, timing: dict, ended: float | None = None,
+                     degrees: float | None = None) -> tuple[str, str, str | None]:
         """Whose voices RMO knows and whose this message is in, for the
         message that carries the time; the mark the history keeps on the
         message (none when it couldn't be told); and the person's name, if
-        it is in the voice of someone RMO knows. Worked out here, on this
-        Mac; the sound goes no further. Nothing is read from it while RMO
-        knows nobody's."""
+        its own sound is in the voice of someone RMO knows. Worked out here,
+        on this Mac; the sound goes no further. Nothing is read from it while
+        RMO knows nobody's. A message too short to tell keeps the name of
+        the one before it when it ended (`ended`) a moment later and came
+        from the same direction (`degrees`): see voices.py's `Place`."""
         if audio is None:
             return "", "", None
         if self.voices is None:
@@ -1058,6 +1071,8 @@ class Brain:
             t = time.monotonic()
             try:
                 heard = self.voices.hear(audio, among) if among else self.voices.hear(audio)
+                if ended is not None:
+                    heard = self._place.keep(heard, ended, degrees)
             except Exception as e:  # knowing who is speaking is a nicety: the reply goes on without it
                 log.warning("couldn't tell whose voice it is: %s", e)
             timing["voice"] = time.monotonic() - t
@@ -1065,15 +1080,22 @@ class Brain:
                      f"{heard.name or ('too short to tell' if heard.too_short else 'unknown')}"
                      f" {heard.score:.2f}, {heard.speech_s:.1f}s of speech"
                      + (f", among {len(heard.among)} players" if heard.among else "")
+                     + (", name kept from the line before" if heard.kept else "")
                      + (", scores " + " ".join(f"{name} {score:.2f}" for name, score in heard.scores.items())
                         if heard.scores else ""), timing["voice"])
-        mark = ("" if heard is None or heard.too_short else IN_VOICE.format(name=heard.name) if heard.name
-                else IN_NO_VOICE)
+        if heard is None:
+            mark = ""
+        elif heard.name:
+            mark = (IN_PLACE if heard.kept else IN_VOICE).format(name=heard.name)
+        else:
+            mark = "" if heard.too_short else IN_NO_VOICE
         ask = ""
         if answering and not (heard and heard.name):
             only = self.trivia.players[0] if len(self.trivia.players) == 1 else None
             ask = f" {only} is the only player, so an answer is {only}'s." if only else WHO_ANSWERED
-        return " " + voice_in_words(heard, known) + ask, mark, heard.name if heard else None
+        # The once-a-day question goes only to someone named by their own voice, not by a kept name.
+        whose = heard.name if heard and not heard.kept else None
+        return " " + voice_in_words(heard, known) + ask, mark, whose
 
     def _voice(self, kind: str, name: str) -> str | None:
         """Forget a voice, or start learning one, as a reply's tag asked.

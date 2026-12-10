@@ -9,6 +9,8 @@
   - the file (people.py's, shared with faces): a voice goes into the person's one record and leaves their face
     alone; read back after a restart; a broken one, or entries that aren't signatures, never stop RMO; when it
     can't be written nothing is learned or forgotten, in memory either
+  - a line too short to tell keeps the name of the last line the voice named, only from the same direction and
+    only for a moment, and a kept name is never passed on
   - Claude is told in words whose voice a message came in: from the sound of each message that reaches it, read
     once, and from none while RMO knows nobody's voice
   - [learn voice: ...] in a reply starts a lesson: the next lines are listened to for the voice only, their words
@@ -53,8 +55,9 @@ from test_timers import Clock, _Ears, _Speaker, _Voice  # noqa: E402
 import voice_who  # noqa: E402
 from rmo_chat import app as app_mod  # noqa: E402
 from rmo_chat import brain as brain_mod  # noqa: E402
+from rmo_chat import voices as voices_mod  # noqa: E402
 from rmo_chat.app import RMOChat  # noqa: E402
-from rmo_chat.brain import (IN_NO_VOICE, IN_VOICE, LESSON_LINES, LESSON_S, NO_VOICES, VOICE_LINES, VOICE_ONLY,  # noqa: E402
+from rmo_chat.brain import (IN_NO_VOICE, IN_PLACE, IN_VOICE, LESSON_LINES, LESSON_S, NO_VOICES, VOICE_LINES, VOICE_ONLY,  # noqa: E402
                             VOICE_STOPPED, Brain)
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
@@ -62,9 +65,9 @@ from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat import people as people_mod  # noqa: E402
 from rmo_chat import voices as voices_mod  # noqa: E402
 from rmo_chat.people import People  # noqa: E402
-from rmo_chat.voices import (AMONG_LEAD, AMONG_MATCH, AMONG_TELL_S, FRAME_S, LEAD, LEARN_S, MATCH, MELS,  # noqa: E402
-                             PIECE_S, RATE, SHIFT, SIZE, TELL_S, VAD_FRAME, Heard, Reader, Voices, fbank, in_words,
-                             named, pieces, spoken)
+from rmo_chat.voices import (AMONG_LEAD, AMONG_MATCH, AMONG_TELL_S, FRAME_S, KEEP_DEG, KEEP_S, LEAD, LEARN_S,  # noqa: E402
+                             MATCH, MELS, PIECE_S, RATE, SHIFT, SIZE, TELL_S, VAD_FRAME, Heard, Place, Reader, Voices,
+                             fbank, in_words, named, pieces, spoken)
 
 PEOPLE = ["Kim", "Sam", "Alex", "Robin", "Jo"]
 
@@ -390,6 +393,42 @@ class AmongPlayers(_Case):
         self.assertIsNone(v.hear(clip("Alex", 2), among=["Kim", "Sam"]).name)  # too little even here
 
 
+class Keeping(unittest.TestCase):
+    """A line too short to tell keeps the name of the last line the voice named, from the same direction."""
+
+    KIM, SAM = Heard("Kim", 0.7, 3.0), Heard("Sam", 0.5, 0.6, among=("Kim", "Sam"))  # named by voice, either rule
+    SHORT, UNREAD, LONG = Heard(None, 0.2, 0.6, among=("Kim", "Sam")), Heard(None, 0.0, 0.5), Heard(None, 0.3, TELL_S)
+
+    def names(self, *lines: tuple[Heard, float, float | None]) -> list[tuple[str | None, bool]]:
+        """Each line's name, and whether it was kept: lines are (as the voice read it, when it ended, from where)."""
+        place = Place()
+        return [(heard.name, heard.kept) for heard in (place.keep(*line) for line in lines)]
+
+    def test_switched_off_no_line_keeps_a_name(self):
+        self.assertFalse(voices_mod.KEEP_NAMES)  # until a line's direction has passed its second sweep
+        self.assertEqual(self.names((self.KIM, 0, 40.0), (self.SHORT, 5, 40.0)), [("Kim", False), (None, False)])
+
+    def test_which_lines_keep_the_name_of_the_one_before(self):
+        self.enterContext(mock.patch.object(voices_mod, "KEEP_NAMES", True))  # off as shipped, since 2026-12-10
+        kim, yes, no = ("Kim", False), ("Kim", True), (None, False)
+        for lines, names in (
+            ([(self.KIM, 0, 40.0), (self.SHORT, KEEP_S, 40.0 + KEEP_DEG)], [kim, yes]),  # a moment later, the same place
+            ([(self.KIM, 0, 40.0), (self.UNREAD, 12, 38.0)], [kim, yes]),  # so little speech that it wasn't read
+            ([(self.KIM, 0, 40.0), (self.SHORT, KEEP_S + 1, 40.0)], [kim, no]),  # too long after
+            ([(self.KIM, 0, 40.0), (self.SHORT, 12, 40.0 - KEEP_DEG - 1)], [kim, no]),  # from somewhere else
+            ([(self.KIM, 0, 40.0), (self.SHORT, 12, None)], [kim, no]),  # no telling where it came from
+            ([(self.KIM, 0, None), (self.SHORT, 12, 40.0)], [kim, no]),  # nor where Kim's did
+            ([(self.KIM, 0, 40.0), (self.LONG, 12, 40.0)], [kim, no]),  # long enough to tell, and the voice didn't
+            ([(self.SHORT, 12, 40.0)], [no]),  # nobody to keep a name from
+            # A kept name isn't passed on: twenty seconds after a kept line is forty after Kim's own.
+            ([(self.KIM, 0, 40.0), (self.SHORT, 20, 40.0), (self.SHORT, 40, 40.0)], [kim, yes, no]),
+            # The last line the voice named is the only one kept from: Sam's, from the other side.
+            ([(self.KIM, 0, 40.0), (self.SAM, 10, -20.0), (self.SHORT, 15, 40.0), (self.SHORT, 16, -20.0)],
+             [kim, ("Sam", False), no, ("Sam", True)]),
+        ):
+            self.assertEqual(self.names(*lines), names, lines)
+
+
 class InWords(unittest.TestCase):
     def test_what_claude_is_told(self):
         known = ["Kim", "Sam"]
@@ -401,6 +440,9 @@ class InWords(unittest.TestCase):
                          "You know these voices: Kim, Sam. This message's voice matches nobody you know.")
         self.assertEqual(in_words(Heard(None, 0.0, 0.6), known),
                          "You know these voices: Kim, Sam. This message was too short to tell whose voice it is.")
+        self.assertEqual(in_words(Heard("Kim", 0.0, 0.6, kept=True), known),
+                         "You know these voices: Kim, Sam. This message was too short to tell by its voice, but it came"
+                         " from where Kim was speaking a moment before: take it as Kim's voice.")
 
 
 class Said(str):
@@ -492,6 +534,22 @@ class Telling(_Wired):
                           "Armo, what time is it?"])
         # The sound itself goes nowhere: what is sent is words.
         self.assertTrue(all(isinstance(m["content"], str) for m in self.claude.sent[-1]["messages"]))
+
+    def test_a_short_line_from_where_a_named_one_just_came_from_keeps_the_name(self):
+        self.enterContext(mock.patch.object(voices_mod, "KEEP_NAMES", True))  # off as shipped, since 2026-12-10
+        self.known.learn("Kim", [clip("Kim", 10)])
+        with self.assertLogs("rmo.brain", "INFO") as logged:
+            self.turn("Armo, want to play?", "Yes!", "Kim", 2, ended=100.0, degrees=40.0)
+            self.turn("Yes.", "Okay, Kim!", "Kim", 0.6, ended=115.0, degrees=42.0)
+            self.assertIn("it came from where Kim was speaking a moment before: take it as Kim's voice.", self.told())
+            self.turn("Yes.", "Okay!", "Sam", 0.6, ended=120.0, degrees=-30.0)  # someone across the table
+            self.assertIn("This message was too short to tell whose voice it is.", self.told())
+            self.turn("Yes.", "Okay!", "Kim", 0.6, degrees=40.0)  # nothing says when it was said: nothing is kept
+            self.assertIn("This message was too short to tell whose voice it is.", self.told())
+        self.assertEqual([turn["content"] for turn in self.brain.history[::2]],
+                         ["Armo, want to play?" + IN_VOICE.format(name="Kim"), "Yes." + IN_PLACE.format(name="Kim"),
+                          "Yes.", "Yes."])
+        self.assertEqual(sum("name kept from the line before" in line for line in logged.output), 1)
 
     def test_the_reply_goes_on_when_the_voice_cannot_be_read(self):
         self.known.learn("Kim", [clip("Kim", 10)])
@@ -613,15 +671,15 @@ class InTheApp(_Wired):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def run_app(self, until: float, lines: list[tuple], replies: list[str]) -> list[str]:
+    def run_app(self, until: float, lines: list[tuple], replies: list[str], motion=None) -> list[str]:
         """`lines` are (when, what was Said, how long it took to say)."""
         self.claude.replies += replies
         self.speaker = _Speaker(self.clock)
         ears, voice = _Ears(self.clock, until), _Voice(self.clock, self.speaker)
         for line in lines:
             ears.says(*line)
-        RMOChat.__new__(RMOChat)._converse(mock.MagicMock(), self.speaker, mock.MagicMock(), voice, ears, self.brain, Gate(),
-                                           self.timers, mock.MagicMock(), threading.Event())
+        RMOChat.__new__(RMOChat)._converse(mock.MagicMock(), self.speaker, motion or mock.MagicMock(), voice, ears,
+                                           self.brain, Gate(), self.timers, mock.MagicMock(), threading.Event())
         self.assertEqual(self.claude.replies, [])
         return [text for _, text in self.speaker.played[1:]]
 
@@ -636,6 +694,16 @@ class InTheApp(_Wired):
         self.assertEqual(self.reader.read, 2)  # not the line without RMO's name, nor anything around the nap
         self.assertIn("This message is in Kim's voice.", self.told(0))
         self.assertIn("This message's voice matches nobody you know.", self.told(1))
+
+    def test_where_a_line_came_from_reaches_the_brain(self):
+        self.enterContext(mock.patch.object(voices_mod, "KEEP_NAMES", True))  # off as shipped, since 2026-12-10
+        self.known.learn("Kim", [clip("Kim", 10)])
+        motion = mock.MagicMock()
+        motion.direction.return_value = (40.0, 8)  # every line from the same seat
+        self.run_app(40, [(5, Said("Armo, want to play?")), (20, Said("Armo, yes.", "Kim", 0.6))], ["Yes!", "Okay, Kim!"],
+                     motion)
+        self.assertIn("This message is in Kim's voice.", self.told(0))
+        self.assertIn("take it as Kim's voice.", self.told(1))
 
     def test_a_lesson_from_learn_my_voice_to_knowing_who_is_speaking(self):
         lines = [(5, Said("Armo, learn my voice, I am Kim.")),
