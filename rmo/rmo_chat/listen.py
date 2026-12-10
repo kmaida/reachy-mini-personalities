@@ -183,6 +183,22 @@ def looks_like_hint(text: str, told: str) -> bool:
     return bool(words) and (words <= set(re.findall(r"[a-z]+", told.lower())) or bool(_HINT_START.search(text)))
 
 
+# Speech too faint to make out can also set Whisper going round in circles: on
+# 2026-12-09 a line with 1.2 seconds of speech came back as "Armo, gramm, ba-ba,
+# diggles, diggles, diggles..." for 58 words, and RMO answered it. Nobody says
+# more than this many words for each second of a line's sound (its quiet ends
+# included). The rule was written before its one run, on 330 clips of 11 Mac
+# voices (see the README): none of 88 lines said to RMO from near or far was
+# over it, and 32 of 198 barely audible ones were. A line over it is written
+# down again without the hint, and if that is over it too the line has no words.
+MAX_WORDS_S = 6.0
+
+
+def too_many_words(text: str, seconds: float) -> bool:
+    """More words than could be said in a sound this long."""
+    return len(re.findall(r"[a-z0-9']+", text.lower())) > MAX_WORDS_S * seconds
+
+
 _CLOSED = re.compile(r"[.?!][\"')\]]*$")  # a full stop, question mark or exclamation mark, and any closing quote
 
 
@@ -431,12 +447,21 @@ class Listener:
 
     def transcribe(self, audio: np.ndarray) -> str:
         """What was said, with the hint's help; without it when the line
-        looks like the hint itself (see `looks_like_hint`)."""
+        looks like the hint itself (see `looks_like_hint`) or has more words
+        than its sound could hold (see `too_many_words`). No words at all
+        when it still has too many."""
         told = hint(self.family_words.hint())
+        seconds = audio.size / RATE
         text = self._write_down(audio, told)
         if looks_like_hint(text, told):
             log.info("a line looked like Whisper's own hint: written down again without the hint")
             text = self._write_down(audio, None)
+        elif too_many_words(text, seconds):
+            log.info("a line came out longer than %.1fs of sound could hold: written down again without the hint", seconds)
+            text = self._write_down(audio, None)
+        if too_many_words(text, seconds):
+            log.info("a line came out longer than %.1fs of sound could hold, twice: taken as no words", seconds)
+            return ""
         return text
 
     @staticmethod

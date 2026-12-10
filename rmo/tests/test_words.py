@@ -16,11 +16,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat.brain import Brain  # noqa: E402
-from rmo_chat.listen import NAME_HINT, hint, looks_like_hint  # noqa: E402
+from rmo_chat.listen import MAX_WORDS_S, NAME_HINT, RATE, Listener, hint, looks_like_hint, too_many_words  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat.words import MAX_CHARS, Word, Words  # noqa: E402
@@ -91,6 +93,43 @@ class Echo(unittest.TestCase):
         for said in ("Armo, what time is it?", "Hey Armo.", "Reachy Mini, look to your left.", "Is she in the cave, Armo?",
                      "Can you reach the top shelf?", ""):
             self.assertFalse(looks_like_hint(said, told), said)
+
+    def test_a_line_with_more_words_than_its_sound_could_hold_is_told_from_a_fast_one(self):
+        loop = "Armo, gramm, ba-ba, " + ", ".join(["diggles"] * 55)  # the log, 2026-12-09 20:23: 58 words
+        self.assertTrue(too_many_words(loop, 4.4))
+        self.assertFalse(too_many_words("Armo, what time is it?", 1.6))
+        self.assertFalse(too_many_words("Did I ask you a question? What? What did I ask you?", 4.2))  # two people, quickly
+        self.assertFalse(too_many_words("", 0.5))
+        at_the_limit = " ".join(["go"] * int(MAX_WORDS_S * 2))
+        self.assertFalse(too_many_words(at_the_limit, 2.0))
+        self.assertTrue(too_many_words(at_the_limit + " go", 2.0))
+
+    def listener(self, *written: str) -> Listener:
+        """A listener whose speech-to-text gives these lines, one for each time it is asked."""
+        ears = Listener.__new__(Listener)  # without loading the voice detector
+        ears.family_words = Words(Path(self.enterContext(tempfile.TemporaryDirectory())) / "words.md")
+        ears._write_down = mock.Mock(side_effect=list(written))
+        return ears
+
+    def test_a_line_that_went_round_in_circles_is_written_down_again_without_the_hint(self):
+        sound = np.zeros(4 * RATE, dtype=np.float32)  # four seconds
+        loop = "Armo, " + ", ".join(["diggles"] * 57)
+        # An ordinary line is written down once, with the hint.
+        ears = self.listener("Armo, what time is it?")
+        self.assertEqual(ears.transcribe(sound), "Armo, what time is it?")
+        ears._write_down.assert_called_once_with(sound, hint(""))
+        # A loop is written down again without it, and the second version counts.
+        ears = self.listener(loop, "Are the diggles outside?")
+        self.assertEqual(ears.transcribe(sound), "Are the diggles outside?")
+        self.assertEqual(ears._write_down.call_args_list, [mock.call(sound, hint("")), mock.call(sound, None)])
+        # A loop both times is no words at all, and it isn't tried a third time.
+        ears = self.listener(loop, "Come on. " * 40)
+        self.assertEqual(ears.transcribe(sound), "")
+        self.assertEqual(ears._write_down.call_count, 2)
+        # So is a line that looked like the hint and came back as a loop without it.
+        ears = self.listener("Armo, Reachy Mini.", "Come on. " * 40)
+        self.assertEqual(ears.transcribe(sound), "")
+        self.assertEqual(ears._write_down.call_count, 2)
 
 
 class Voice(unittest.TestCase):
