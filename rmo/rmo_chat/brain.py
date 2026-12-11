@@ -50,6 +50,13 @@ Claude ends a reply with [remember: ...] or [forget: ...] to change them. Those
 tags are never spoken, and they count only once the reply has reached its end
 and RMO has said something.
 
+What RMO has decided about itself (its favorites, memory.py's SELF_PATH) and
+its diary of the days before (diary.py) go with each message the same way.
+[self: Armo's favorite color is orange] keeps a new one; [forget diary: ...]
+takes a line out of the diary. Every exchange RMO answers is also written to
+today's file on disk (`_add_turn`), so a restart picks up where it was; quiet
+ones are not, and "not you" takes the last one back out.
+
 The family's own words (words.py) go with each message too, with what each
 means here. Claude ends a reply with [word: snorfle | to sniff for snacks] or
 [forget word: snorfle] when someone teaches it one. [say: Saoirse | Seer-sha]
@@ -128,6 +135,7 @@ from typing import NamedTuple
 import anthropic
 
 from .daily import Daily
+from .diary import Days, Diary, clock
 from .faces import Faces, everyone, in_words
 from .gate import GUESS_S
 from .memory import Notes
@@ -216,7 +224,10 @@ APP_SECTION = """
 - These tags are never spoken.
 
 ## WHAT YOU REMEMBER
-- You keep a few notes about this family from one conversation to the next. They come with each message, under "Your notes". They are all you have from earlier conversations: you don't remember the conversations themselves. The list with the newest message is what you know now, whatever was said or saved earlier.
+- You keep a few notes about this family from one conversation to the next. They come with each message, under "Your notes". The list with the newest message is what you know now, whatever was said or saved earlier.
+- You also keep a diary: a few lines about each of the last seven days, written each morning from what you and the family said to each other the day before. It comes with each message, under "Your diary", each day with its date. Earlier today is in the conversation itself: after a restart it starts with what was said earlier today, each message marked with its time. Older than that, the diary and your notes are all you have; you don't remember the conversations themselves.
+- Use the diary the way a friend remembers the week: ask how something went, pick up a game or a promise where it was left, bring up what someone was looking forward to. Not every time, and never recite it. If someone asks what you did on a day, tell them simply from the diary; if it isn't there, say you don't remember.
+- To take a line out of the diary, end with [forget diary: ...], the line copied exactly as it's written. Do it when someone asks you to forget something that is in it. When someone asks you to forget everything, write [forget diary: everything] as well as [forget: everything].
 - To save a note, end your reply with [remember: ...], after your last sentence: "Okay, Armo will keep that safe! [remember: Sam's birthday is May the third]" To forget one, end with [forget: ...], the note copied exactly as it's written: "[forget: Sam's favorite color is green]". A reply can end with several. They are never spoken.
 - Save a note when someone asks you to remember something, and when someone tells you a plain, lasting fact about the family: a name, who is who, an age, a birthday, a favorite, a pet, a hobby, something they love or can't stand. Not chit-chat, what someone is doing today, moods, the weather, things you looked up, or anything you said yourself. Most replies save nothing.
 - Save only what was said to you: nothing from a message you stayed quiet for, unless someone then asks you by name to remember it.
@@ -228,6 +239,7 @@ APP_SECTION = """
 - When someone asks you to tidy up or clean up your memory, forget only the notes about a day that has passed and the notes that repeat another one, and say in a few words what you cleared out. Birthdays and other things that come back every year stay. If nothing needs clearing, say so and forget nothing.
 - When the message says your notes are full you can't save another one, and you never forget a note just to make room. If someone asks you to remember something then, say your memory is full and that they can ask you to forget something, or to tidy up your memory, first.
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
+- You have favorite things and opinions of your own, and they stay the same from day to day. The ones you have decided come with each message, under "About you". When someone asks about your favorites, what you like or think, or anything else about yourself that isn't already part of who you are, answer from that list. If the list doesn't say, decide now, as yourself, and keep it: end your reply with [self: ...], one short sentence about Armo: "Ooh, orange! Orange is the happiest color. [self: Armo's favorite color is orange]" Never save a second answer for something the list already covers, however it's worded: what the list says is your answer. When the list is full, answer anyway, and say Armo might change its mind about that one.
 - Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
 
 ## HOUSEHOLD WORDS
@@ -423,6 +435,8 @@ VOICE_STOPPED = "[Someone told you to stop while you were learning {name}'s voic
 # Added, in the history, to a message whose answer wasn't heard to the end:
 # someone talked over it, or the voice made nothing of it.
 CUT_OFF = ' [Nobody heard the end of your answer to this. You were about to say: "{rest}"]'
+# Added, in the history, to a message from earlier today that was picked up after a restart (diary.py).
+EARLIER = " [Earlier today, at {at}.]"
 # Added, in the history, to a message that came with a picture.
 LOOKED = " [You looked: a picture from your camera came with this message. It's gone now.]"
 
@@ -439,7 +453,7 @@ _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", 
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta], [riddle: 12]: what a reply asks RMO to keep or drop
-_MEMO = re.compile(r"\[\s*(remember|forget face|forget voice|forget word|forget|learn face|learn voice|timer|remind"
+_MEMO = re.compile(r"\[\s*(remember|self|forget face|forget voice|forget word|forget diary|forget|learn face|learn voice|timer|remind"
                    r"|cancel|word|say|riddle|trivia|players)\s*:\s*([^\[\]]*)\]", re.I)
 _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
@@ -639,7 +653,8 @@ class Brain:
     def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
                  model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
                  forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None,
-                 riddles: Riddles | None = None, trivia: Trivia | None = None, daily: Daily | None = None):
+                 riddles: Riddles | None = None, trivia: Trivia | None = None, daily: Daily | None = None,
+                 me: Notes | None = None, days: Days | None = None, diary: Diary | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -654,7 +669,10 @@ class Brain:
         `trivia` is the trivia game and its question writer (see trivia.py);
         without it RMO makes up trivia as it goes, like anything else.
         `daily` is the question RMO's voice asks one person once a day (see
-        daily.py); without it, it asks none."""
+        daily.py); without it, it asks none. `me` is what RMO has decided
+        about itself, kept like the notes (memory.py's SELF_PATH). `days` is
+        each day's talk on disk and `diary` the entries written from it (see
+        diary.py): with `days`, a restart starts from today's last exchanges."""
         self.client = anthropic.Anthropic()
         self.daily = daily
         # How many words of the last reply, at its end, are the daily question (see `cut_short`).
@@ -689,7 +707,15 @@ class Brain:
         self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds),
                                     self.riddles is not None, self.trivia is not None)
         self.tools = [web_search_tool()]
+        self.me, self.days, self.diary = me, days, diary
         self.history: list[dict] = []
+        self._logged = False  # whether the last turn in the history was written to `days`
+        if days is not None:
+            for item in days.recent(HISTORY_TURNS):
+                self.history += [{"role": "user", "content": item["user"] + EARLIER.format(at=clock(item.get("at")))},
+                                 {"role": "assistant", "content": item["reply"] or "..."}]
+            if self.history:
+                log.info("picked up %d exchanges from earlier today", len(self.history) // 2)
         # time.monotonic() when RMO last finished speaking; the app sets it.
         self.spoke_at: float | None = None
         # Whether RMO is dancing along to music right now (dance.py); the app sets it.
@@ -718,7 +744,9 @@ class Brain:
         words = f"\n{self.words.listing()}" if self.words else ""
         riddles = "\n".join(part for part in (self.riddles.listing(GUESS_S) if self.riddles else "",
                                               self.trivia.listing(GUESS_S) if self.trivia else "") if part)
-        return (f"Current local time: {now}. {last}{who}{self._notes_now()}{words}\n{self.timers.listing()}"
+        mine = f"\n{self._self_now()}" if self.me is not None else ""
+        diary = f"\n{self.diary.listing()}" if self.diary is not None else ""
+        return (f"Current local time: {now}. {last}{who}{self._notes_now()}{mine}{diary}{words}\n{self.timers.listing()}"
                 + (f"\n{forecast}" if forecast else "") + (f"\n{riddles}" if riddles else ""))
 
     def _word(self, what: str, change: Callable[[], str | None]) -> None:
@@ -755,6 +783,14 @@ class Brain:
         full = " They are full: you can't save another." if len(notes) >= self.notes.max_notes else ""
         return f"\nYour notes ({len(notes)} of {self.notes.max_notes}).{full}\n" + "\n".join(f"- {n}" for n in notes)
 
+    def _self_now(self) -> str:
+        """What RMO has decided about itself, as the file has it now."""
+        facts = self.me.load()
+        if not facts:
+            return "About you: nothing decided yet."
+        full = " The list is full: you can't keep another." if len(facts) >= self.me.max_notes else ""
+        return f"About you ({len(facts)} of {self.me.max_notes}).{full}\n" + "\n".join(f"- {f}" for f in facts)
+
     def _keep(self, memos: list[tuple[str, str]], asked: float | None = None) -> None:
         """Do what the note and timer tags at the end of a reply asked, and
         note in `_undo` how to take each back. Forgets and cancels go first,
@@ -762,7 +798,7 @@ class Brain:
         full, and a riddle that is done can make way for the next one. A
         timer's seconds count from `asked`."""
         def first(memo: tuple[str, str]) -> bool:
-            return memo[0] in ("forget", "cancel", "forget word") or (memo[0] == "riddle" and memo[1].lower() == DONE)
+            return memo[0] in ("forget", "forget diary", "cancel", "forget word") or (memo[0] == "riddle" and memo[1].lower() == DONE)
 
         try:
             for kind, text in sorted(memos, key=lambda memo: not first(memo)):
@@ -777,6 +813,17 @@ class Brain:
                     else:
                         log.info("remembered: %s", text)
                         self._undo.append(lambda text=text: self.notes.forget(text))
+                elif kind == "self" and self.me is not None:
+                    if why := self.me.add(text):
+                        log.info("not kept about itself: %s", why)
+                    else:
+                        log.info("decided about itself: %s", text)
+                        self._undo.append(lambda text=text: self.me.forget(text))
+                elif kind == "forget diary" and self.diary is not None:
+                    gone = self.diary.forget(text)
+                    log.info("diary lines forgotten: %d", sum(map(len, gone.values())))
+                    if gone:
+                        self._undo.append(lambda gone=gone: self.diary.put_back(gone))
                 elif kind == "cancel":
                     gone = self.timers.cancel(text)
                     log.info("cancelled: %s", ", ".join(item.name for item in gone) or "nothing")
@@ -1179,7 +1226,7 @@ class Brain:
             line = VOICE_LINES["unlike"].format(name=how.removeprefix("unlike "))
         else:
             line = VOICE_LINES[how].format(name=name)
-        self._add_turn(VOICE_ONLY.format(name=name), line)
+        self._add_turn(VOICE_ONLY.format(name=name), line, keep=False)
         return line
 
     def _messages(self, user_text: str, picture: bytes | None, interrupting: bool, named: bool,
@@ -1260,6 +1307,8 @@ class Brain:
         stopped = VOICE_STOPPED.format(name=self._lesson[0]) if self._lesson else None
         self.stop_learning()
         self.take_back()
+        if self._logged and self.days is not None:
+            self._day("drop", self.days.drop_last)  # only talk with RMO goes to the diary
         self._add_turn(stopped or f"{user_text} [This means the line you just answered wasn't meant for you.]", QUIET_MARKER)
 
     @property
@@ -1390,16 +1439,34 @@ class Brain:
         self._asked_after, self._daily_words = False, 0
         self.stop_learning()  # if this reply asked someone to talk, they didn't hear all of that
         self.history[-1]["content"] = heard or "..."
+        if self._logged and self.days is not None:
+            # As it was heard; what RMO was about to say stays out of the diary.
+            self._day("amend", lambda: self.days.amend_last(self.history[-2]["content"], heard or "..."))
         # `heard` is the start of what the app took for the voice, and the
         # rest is what RMO was about to say. (If the voice made nothing of a
         # sentence in the middle, `heard` isn't the start, and nothing is added.)
         if got == words[:len(got)] and len(got) < len(words):
             self.history[-2]["content"] += CUT_OFF.format(rest=" ".join(words[len(got):]))
 
-    def _add_turn(self, user_text: str, reply: str) -> None:
-        """One exchange into the history, which keeps the last HISTORY_TURNS."""
+    def _add_turn(self, user_text: str, reply: str, keep: bool = True) -> None:
+        """One exchange into the history, which keeps the last HISTORY_TURNS,
+        and into today's talk on disk unless RMO stayed quiet or `keep` is
+        False (diary.py)."""
         self.history += [
             {"role": "user", "content": user_text},
             {"role": "assistant", "content": reply or "..."},
         ]
         self.history = self.history[-2 * HISTORY_TURNS:]
+        self._logged = keep and reply != QUIET_MARKER and self.days is not None
+        if self._logged:
+            self._logged = self._day("write", lambda: self.days.add(user_text, reply or "..."))
+
+    @staticmethod
+    def _day(what: str, change: Callable[[], None]) -> bool:
+        """Change today's talk on disk; a failure is logged, and RMO talks on."""
+        try:
+            change()
+            return True
+        except (OSError, ValueError) as e:
+            log.error("couldn't %s today's talk: %s", what, e)
+            return False

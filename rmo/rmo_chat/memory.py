@@ -30,6 +30,18 @@ RMO saves a note.
 
 """
 
+# RMO's facts about itself (brain.py's [self: ...]), kept the same way as the
+# notes in a file of their own, so that its favorites stay its favorites.
+SELF_PATH = PATH.parent / "self.md"
+MAX_SELF = 60
+SELF_HEADER = """# What RMO has decided about itself
+
+Its favorites and opinions, one per line, each starting with "- ". RMO adds one
+the first time someone asks, and answers the same way after that. Change or
+delete lines as you like; RMO reads this file again for every message.
+
+"""
+
 
 def _key(text: str) -> str:
     """A note without capitals or punctuation, for comparing (in any alphabet)."""
@@ -37,9 +49,10 @@ def _key(text: str) -> str:
 
 
 class Notes:
-    def __init__(self, path: Path = PATH, max_notes: int = MAX_NOTES):
+    def __init__(self, path: Path = PATH, max_notes: int = MAX_NOTES, header: str = HEADER):
         self.path = Path(path)
         self.max_notes = max_notes
+        self.header = header
 
     def load(self) -> list[str]:
         """The notes in the file, oldest first (none if there's no file yet)."""
@@ -77,5 +90,5 @@ class Notes:
     def _write(self, notes: list[str]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(HEADER + "".join(f"- {note}\n" for note in notes))
+        tmp.write_text(self.header + "".join(f"- {note}\n" for note in notes))
         os.replace(tmp, self.path)  # the file is never half-written

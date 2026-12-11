@@ -120,6 +120,7 @@ from .again import Again
 from .brain import CITY, Brain, Line
 from .camera import Camera, slow_in_dim_light
 from .daily import Daily
+from .diary import Diarist, Days, Diary, write_entry
 from .dance import LINES as DANCE_LINES
 from .dance import STOPPED as DANCE_STOPPED
 from .dance import DanceAlong
@@ -127,7 +128,7 @@ from .faces import Faces
 from .gate import (Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
 from .listen import Listener, Turn, hint
-from .memory import Notes
+from .memory import MAX_SELF, SELF_HEADER, SELF_PATH, Notes
 from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import ALONG, Moves
 from .riddles import Riddles
@@ -214,8 +215,12 @@ class RMOChat(ReachyMiniApp):
         riddles = Riddles()
         trivia = Trivia()
         dance = DanceAlong()
+        days, diary = Days(), Diary()
         brain = Brain(notes, timers, faces, voices, tags=moves.tags + list(ALONG), forecast=forecast,
-                      sounds=list(sounds), words=words, riddles=riddles, trivia=trivia, daily=Daily())
+                      sounds=list(sounds), words=words, riddles=riddles, trivia=trivia, daily=Daily(),
+                      me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary)
+        # Yesterday's talk into the diary, on a thread of its own (diary.py).
+        Diarist(days, diary, lambda day, talk: write_entry(day, talk, brain.client, brain.model)).start(stop_event)
         brain.dancing = lambda: dance.on
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d words, %d timers and"
                  " reminders, %d faces, %d voices, %d riddles with %d told, %d trivia topics)",
