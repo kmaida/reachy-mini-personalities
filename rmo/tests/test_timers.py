@@ -963,5 +963,68 @@ class Unfinished(_Listening):
             self.assertEqual(sum(isinstance(item, Turn) for item in handed), 1)
 
 
+class Sound(_Listening):
+    """Each finished line's sound is measured for the log: how loud its speech
+    was against the room, and Whisper's marks for its words. Numbers only."""
+
+    ROOM, SPEECH = [0.1] * 30, [0.9] * 30  # in these frames the level is the same number as how sure the detector is
+
+    def turn(self, frames: list[float], **how) -> Turn:
+        _, handed = self.listen_to(frames, **how)
+        return next(item for item in handed if isinstance(item, Turn))
+
+    def test_a_lines_speech_is_measured_against_the_rooms_quiet(self):
+        turn = self.turn(self.ROOM + self.SPEECH + self.ROOM)
+        self.assertAlmostEqual(turn.loud_db, listen_mod.db(0.9 ** 2), places=3)  # its voiced frames, the first ones too
+        self.assertAlmostEqual(turn.room_db, listen_mod.db(0.1 ** 2), places=3)
+        self.assertAlmostEqual(turn.loud_db - turn.room_db, 19.1, places=1)
+        # A pause inside the line is quiet, not speech: the line is no fainter for it.
+        paused = self.turn(self.ROOM + self.SPEECH + [0.1] * 10 + self.SPEECH + self.ROOM)
+        self.assertAlmostEqual(paused.loud_db, turn.loud_db, places=3)
+        # The room is the middle of the quiet frames, so a bang in it (not speech, not quiet) changes nothing,
+        # and a few louder quiet frames don't either.
+        noisy = self.turn([0.1] * 20 + [0.3] * 5 + [0.4] * 2 + self.SPEECH + self.ROOM)
+        self.assertAlmostEqual(noisy.room_db, turn.room_db, places=3)
+
+    def test_the_room_is_not_measured_through_rmos_own_voice(self):
+        # Forty quiet frames while RMO talks, then someone stops it, and the quiet after their line is the room's.
+        over_rmo = self.turn([0.3] * 40 + [0.9] * 45 + [0.1] * 30, rmo_talking=True)
+        self.assertTrue(over_rmo.interrupted)
+        self.assertAlmostEqual(over_rmo.room_db, listen_mod.db(0.1 ** 2), places=3)
+        self.assertAlmostEqual(over_rmo.loud_db, listen_mod.db(0.9 ** 2), places=3)
+
+    def test_what_the_log_says_has_numbers_and_no_words(self):
+        turn = self.turn(self.ROOM + self.SPEECH + self.ROOM)
+        marks = listen_mod.marks([
+            {"avg_logprob": -0.3, "compression_ratio": 1.1, "temperature": 0.0, "no_speech_prob": 0.02},
+            {"avg_logprob": -1.2, "compression_ratio": 2.6, "temperature": 0.4, "no_speech_prob": 0.01},
+        ])
+        self.assertEqual(marks, "score -1.20, repeats 2.60, loosened 0.4, no speech 0.02")  # the worst of each
+        self.assertEqual(listen_mod.marks([]), "nothing written")
+        self.ears.transcribe = lambda audio: listen_mod.Written("Armo, navy slurs and pat.", (marks, "nothing written"))
+        with self.assertLogs("rmo.listen") as logged:
+            self.assertEqual((self.ears.words(turn), self.ears.words(turn)), ("Armo, navy slurs and pat.",) * 2)
+        self.assertEqual([record.getMessage() for record in logged.records], [  # once, however often its words are asked for
+            "a line's sound: 1.0s of speech, 19 dB over the room (-1 against -20); Whisper: score -1.20, repeats 2.60, "
+            "loosened 0.4, no speech 0.02; without the hint: nothing written"])
+        # Without a room, or with words from something that keeps no marks, it says so.
+        other = Turn(np.zeros(7, dtype=np.float32), 0.0, 0.5, False, 0.0, loud_db=-30.2)
+        self.ears.transcribe = lambda audio: "Yes."
+        with self.assertLogs("rmo.listen") as logged:
+            self.ears.words(other)
+        self.assertEqual(logged.records[0].getMessage(),
+                         "a line's sound: 0.5s of speech, at -30 dB, the room not heard yet; Whisper: no marks")
+
+    def test_a_drafts_marks_are_its_turns(self):
+        marks = "score -0.20, repeats 1.00, loosened 0.0, no speech 0.01"
+        _, (draft, turn) = self.listen_to(self.ROOM + self.SPEECH + [0.0] * 30)
+        self.ears.transcribe = lambda audio: listen_mod.Written("Armo, hello.", (marks,))
+        self.ears._turns.put(draft)
+        self.ears._turns.put(turn)
+        with self.assertLogs("rmo.listen") as logged:
+            self.ears.words(self.ears.next_turn(self.stop))
+        self.assertTrue(logged.records[-1].getMessage().endswith("Whisper: " + marks))
+
+
 if __name__ == "__main__":
     unittest.main()

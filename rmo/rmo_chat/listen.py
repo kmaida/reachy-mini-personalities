@@ -53,11 +53,18 @@ stops RMO when it talks (the singer would, every time), a line is cut after
 MUSIC_TURN_S instead of MAX_TURN_S (a verse with no pause in it would hold
 "Armo, stop" back for half a minute), and the singing doesn't count as someone
 speaking (`busy`), which a due timer would otherwise wait out.
+
+Each finished line's sound is measured, for the log only (2026-12-10): how
+loud its speech was against the room just then, and Whisper's own marks for
+what it wrote. Faint talk from across the house is where Whisper makes words
+up, and until now the log couldn't tell a faint line from a clear one. Nothing
+acts on these numbers yet: see `sound_of` and the README.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import queue
 import re
 import threading
@@ -125,6 +132,42 @@ OPENING_FRAMES = round(OPENING_S / FRAME_S)
 # thinks there was no speech.
 NO_SPEECH_PROB = 0.6
 
+# The room's own level is the middle one of the last quiet frames, about this
+# many seconds of them: quiet between words counts, RMO's own voice doesn't.
+ROOM_S = 10.0
+ROOM_FRAMES = round(ROOM_S / FRAME_S)
+
+
+def db(power: float) -> float:
+    """A mean square as decibels, where 0 is the loudest the mic can give."""
+    return 10 * math.log10(max(power, 1e-12))
+
+
+class Written(str):
+    """A line's words, as Whisper wrote them, with Whisper's own marks for
+    each time the line was written down (`marks`), for the log."""
+
+    tries: tuple[str, ...] = ()
+
+    def __new__(cls, text: str, tries: tuple[str, ...] = ()) -> "Written":
+        written = super().__new__(cls, text)
+        written.tries = tries
+        return written
+
+
+def marks(segments: list[dict]) -> str:
+    """Whisper's own marks for one try at a line, the worst of each over its
+    parts: how likely it found its words (`avg_logprob`: nearer 0 is surer,
+    and under -1 it calls the try failed), how much they repeat themselves
+    (`compression_ratio`: over 2.4 it calls the try failed), how far it had to
+    loosen up to get them (`temperature`: above 0 an earlier try failed), and
+    how likely it thought there was no speech at all."""
+    if not segments:
+        return "nothing written"
+    return "score %.2f, repeats %.2f, loosened %.1f, no speech %.2f" % (
+        min(s.get("avg_logprob", 0.0) for s in segments), max(s.get("compression_ratio", 0.0) for s in segments),
+        max(s.get("temperature", 0.0) for s in segments), max(s.get("no_speech_prob", 0.0) for s in segments))
+
 
 @dataclass(eq=False)
 class Draft:
@@ -157,6 +200,8 @@ class Turn:
     draft: Draft | None = None  # the turn as it was EARLY_S into the closing quiet, if only quiet followed
     text: str | None = None  # its words, once written down (`Listener.words`)
     name_in: np.ndarray | None = None  # its opening, or its draft, if RMO's name was heard in that as it began
+    loud_db: float | None = None  # how loud its speech was (`db`)
+    room_db: float | None = None  # how loud the room's quiet was just then; None if no quiet has been heard yet
 
 
 def hint(words: str) -> str:
@@ -214,6 +259,20 @@ def unfinished(text: str) -> bool:
     if not text or thinking_sound(text):
         return False
     return text.endswith(("...", "…")) or not _CLOSED.search(text) or only_name(text)
+
+
+def sound_of(turn: Turn) -> str:
+    """A finished line's sound, in numbers, for the log: how much speech, how
+    loud against the room, and Whisper's marks for its words (with the hint
+    first, and without it if it was written down again). No words."""
+    if turn.loud_db is None:
+        loud = "loudness not measured"
+    elif turn.room_db is None:
+        loud = "at %.0f dB, the room not heard yet" % turn.loud_db
+    else:
+        loud = "%.0f dB over the room (%.0f against %.0f)" % (turn.loud_db - turn.room_db, turn.loud_db, turn.room_db)
+    tries = getattr(turn.text, "tries", ())
+    return "%.1fs of speech, %s; Whisper: %s" % (turn.voiced_s, loud, "; without the hint: ".join(tries) or "no marks")
 
 
 def quiet_to_end(taken: Draft | None) -> float:
@@ -333,6 +392,7 @@ class Listener:
                 turn.text = turn.draft.text
             else:
                 turn.text = self.transcribe(turn.audio)
+            log.info("a line's sound: %s", sound_of(turn))
         return turn.text
 
     @property
@@ -367,6 +427,8 @@ class Listener:
         # ends the draft (its words are no longer the turn's) but not the wait.
         taken: Draft | None = None
         last_voiced = began = 0.0
+        room: deque[float] = deque(maxlen=ROOM_FRAMES)  # the mean square of each of the last quiet frames
+        loud = 0.0  # the mean squares of the turn's voiced frames, added up
         while not stop.is_set():
             chunk = mic.read()
             if chunk is None:
@@ -382,6 +444,9 @@ class Listener:
                 frame, pending = pending[:FRAME], pending[FRAME:]
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
+                power = float(np.mean(np.square(frame)))
+                if p < QUIET_PROB and not mic.echoing:
+                    room.append(power)
                 if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing and not music:
                     log.info("speech-like sound for %.2fs while RMO talked: %s", run * FRAME_S,
                              "not stopped, it was saying a timer" if mic.hold else "not enough to stop")
@@ -398,6 +463,7 @@ class Listener:
                     pre.append(frame)
                     if run >= START_FRAMES and not talking:
                         started, voiced, quiet, last_voiced = True, run, 0, now
+                        loud = sum(float(np.mean(np.square(f))) for f in list(pre)[-run:])
                         calm, draft, taken, opened = 0, None, None, False
                         self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
@@ -408,6 +474,7 @@ class Listener:
                     if quiet * FRAME_S >= END_SILENCE_S:  # numbers only: UNFINISHED_SILENCE_S is judged by these
                         log.info("a line went on after %.1fs of quiet: kept as one line", quiet * FRAME_S)
                     voiced += 1
+                    loud += power
                     quiet = 0
                     taken = None
                     last_voiced = now
@@ -435,7 +502,8 @@ class Listener:
                         log.info("a line sounded unfinished: waited %.1fs for more, and none came", quiet * FRAME_S)
                     if voiced * FRAME_S >= MIN_SPEECH_S:
                         self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
-                                             began, draft))
+                                             began, draft, loud_db=db(loud / voiced),
+                                             room_db=db(float(np.median(room))) if room else None))
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
                     self.vad.reset_states()
@@ -445,27 +513,30 @@ class Listener:
 
     # -- speech to text ----------------------------------------------------
 
-    def transcribe(self, audio: np.ndarray) -> str:
+    def transcribe(self, audio: np.ndarray) -> Written:
         """What was said, with the hint's help; without it when the line
         looks like the hint itself (see `looks_like_hint`) or has more words
         than its sound could hold (see `too_many_words`). No words at all
-        when it still has too many."""
+        when it still has too many. Whisper's marks for each try come along."""
         told = hint(self.family_words.hint())
         seconds = audio.size / RATE
         text = self._write_down(audio, told)
+        tries = [text]
         if looks_like_hint(text, told):
             log.info("a line looked like Whisper's own hint: written down again without the hint")
             text = self._write_down(audio, None)
+            tries.append(text)
         elif too_many_words(text, seconds):
             log.info("a line came out longer than %.1fs of sound could hold: written down again without the hint", seconds)
             text = self._write_down(audio, None)
+            tries.append(text)
         if too_many_words(text, seconds):
             log.info("a line came out longer than %.1fs of sound could hold, twice: taken as no words", seconds)
-            return ""
-        return text
+            text = ""
+        return Written(text, tuple(mark for t in tries for mark in getattr(t, "tries", ())))
 
     @staticmethod
-    def _write_down(audio: np.ndarray, told: str | None) -> str:
+    def _write_down(audio: np.ndarray, told: str | None) -> Written:
         import mlx_whisper
 
         out = mlx_whisper.transcribe(
@@ -475,5 +546,6 @@ class Listener:
             condition_on_previous_text=False,
             initial_prompt=told,
         )
-        kept = [s["text"] for s in out.get("segments", []) if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
-        return " ".join(t.strip() for t in kept).strip()
+        segments = out.get("segments", [])
+        kept = [s["text"] for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
+        return Written(" ".join(t.strip() for t in kept).strip(), (marks(segments),))

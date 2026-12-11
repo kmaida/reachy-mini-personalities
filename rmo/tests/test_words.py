@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat.brain import Brain  # noqa: E402
-from rmo_chat.listen import MAX_WORDS_S, NAME_HINT, RATE, Listener, hint, looks_like_hint, too_many_words  # noqa: E402
+from rmo_chat.listen import MAX_WORDS_S, NAME_HINT, RATE, Listener, Written, hint, looks_like_hint, too_many_words  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat.words import MAX_CHARS, Word, Words  # noqa: E402
@@ -130,6 +130,17 @@ class Echo(unittest.TestCase):
         ears = self.listener("Armo, Reachy Mini.", "Come on. " * 40)
         self.assertEqual(ears.transcribe(sound), "")
         self.assertEqual(ears._write_down.call_count, 2)
+
+    def test_whispers_marks_for_each_try_come_with_the_words(self):
+        sound = np.zeros(4 * RATE, dtype=np.float32)
+        ears = self.listener(Written("Armo, what time is it?", ("sure",)))
+        self.assertEqual(ears.transcribe(sound).tries, ("sure",))
+        ears = self.listener(Written("Armo, Reachy Mini.", ("unsure",)), Written("Pass the salt.", ("surer",)))
+        heard = ears.transcribe(sound)
+        self.assertEqual((heard, heard.tries), ("Pass the salt.", ("unsure", "surer")))  # with the hint, then without
+        ears = self.listener(Written("Armo, " + "diggles " * 57, ("looping",)), Written("Come on. " * 40, ("still",)))
+        heard = ears.transcribe(sound)
+        self.assertEqual((heard, heard.tries), ("", ("looping", "still")))  # no words, but what Whisper made of it
 
 
 class Voice(unittest.TestCase):
