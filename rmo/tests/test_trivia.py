@@ -7,6 +7,8 @@
   - the open question and its answer go with each message, and the system prompt never changes
   - RMO says that it is thinking up questions, asks the first one by itself when they are written, says once that
     it is still at it, and says when it couldn't
+  - a question that was talked over is asked again without the announcement; a line that was over before RMO
+    had asked its question isn't sent
 
 The writer is a stand-in that numbers its questions; Claude is test_memory's stand-in, and the robot, the voice
 and the ears are test_timers'.
@@ -32,7 +34,7 @@ from rmo_chat import app as app_mod  # noqa: E402
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat import voices as voices_mod  # noqa: E402
 from rmo_chat.app import DONE_WAITING, RMOChat  # noqa: E402
-from rmo_chat.brain import NO_QUESTIONS, QUESTIONS_READY, STILL_THINKING, THINKING_UP, Brain  # noqa: E402
+from rmo_chat.brain import ASKING_AGAIN, NO_QUESTIONS, QUESTIONS_READY, STILL_THINKING, THINKING_UP, Brain  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.riddles import Riddles  # noqa: E402
@@ -357,7 +359,10 @@ class Playing(_Case):
         first = self.brain.trivia_news()
         self.brain.trivia_cut_off()
         self.assertEqual((self.trivia.open, len(topic.asked)), (None, 1))
-        self.assertEqual(self.brain.trivia_news().split(" Question ")[1], first.split(" Question ")[1])  # the same one again
+        again = self.brain.trivia_news()  # the same one, without the announcement
+        self.assertIn(first.split(" Question ")[0], QUESTIONS_READY)
+        self.assertIn(again.split(" Question ")[0], ASKING_AGAIN)
+        self.assertEqual(again.split(" Question ")[1], first.split(" Question ")[1])
 
     def test_harder_means_new_questions_and_a_wait(self):
         self.ready()
@@ -484,6 +489,17 @@ class InTheApp(_Case):
         # The answer came a minute after the question, without RMO's name; the dinner line stayed on the Mac.
         self.assertEqual(self.heard(), ["Armo, give us hard Aliens trivia.", "Is it answer aa?"])
         self.assertFalse((set(DONE_WAITING) | {STILL_THINKING}) & set(texts))
+
+    def test_a_line_over_before_the_question_was_is_not_about_the_question(self):
+        # "Yes, next one" is a late answer to RMO's offer, said while RMO was already asking the next
+        # question, and not loud enough to stop it.
+        said = self.run_app(200, [(5, "Armo, give us hard Aliens trivia."), (50, "Is it answer aa?"),
+                                  (58, "Yes."), (61, "Yes, next one."), (80, "Is it answer ab?")],
+                            [self.START, "Yes, that is right! Want the next one? [trivia: answered]",
+                             "Okay, here it comes! [trivia: next]", "Yes, right again! [trivia: answered]"])
+        self.assertEqual(self.heard(), ["Armo, give us hard Aliens trivia.", "Is it answer aa?", "Yes.",
+                                        "Is it answer ab?"])
+        self.assertTrue(any(text.endswith("Question ab about the Aliens films?") for _, text in said), said)
 
     def test_it_says_once_that_it_is_still_thinking_when_the_writer_is_slow(self):
         said = self.run_app(300, [(5, "Armo, give us hard Aliens trivia.")], [self.START], writing_s=100)

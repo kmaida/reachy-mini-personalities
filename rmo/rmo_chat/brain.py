@@ -325,9 +325,10 @@ TRIVIA = """
 - The open question comes with each message, under "Open trivia question", with its answer. Judge every answer against what is written there, not from memory. An answer is right when it means the written answer or one listed as also right, however it is put: speech-to-text may spell it oddly.
 - When an answer is right, say so and be glad, and add the sentence that is listed to add. Then do one of two things, never both. Either ask in a few words whether they want the next one, end with [trivia: answered], and wait for what they say. Or, only if they have told you to keep the questions coming, say nothing about a next one and end with [trivia: next], and your voice asks it at once. A reply that asks "want the next one?" never has [trivia: next] in it: your voice would start the question before anyone could answer you.
 - When an answer is wrong, say so kindly in a few words and give nothing away. No tag. Give a hint only when someone asks for one: the hint that is listed, in its own words, or if none is listed, a small one of your own that you are sure of.
+- Until the open question is answered or given up on, never say its answer: not when you say which question is open, not when you say the question again, not when someone answers a question from before. Call it "the question", or say it again word for word as it is written.
 - When they give up or ask for the answer, tell it, add the listed sentence, and end with [trivia: answered].
 - When they ask for the next one, another one, or say yes to your offer: a few words and [trivia: next]. If a question was still open, say its answer first in one short sentence.
-- When they tell you what they want differently (harder, easier, more obscure, another kind of question, "like that last one"), end with [trivia: the same topic | everything they want now]. Put together what the message says they asked for before with what they said now, in a few words. New questions are then thought up, which takes about half a minute, and your voice says so. Do this only when they ask for a change, not after every question.
+- When they tell you what they want differently (harder, easier, more obscure, another kind of question, "like that last one"), end with [trivia: the same topic | everything they want now]. Put together what the message says they asked for before with what they said now, in a few words. New questions are then thought up, which takes about half a minute, and your voice says so. Do this only when they ask for a change, not after every question. And while a game is on, only for a message with your name in it, or one that answers what you just said about the questions (you asked what they want, or they are putting right what you took them to mean). A remark without your name about what would be nice, or said to someone else, is [quiet]: new questions throw away the ones that are ready and make everyone wait.
 - If someone says you already asked a question, say sorry in a few words and end with [trivia: next].
 - When they want to stop, or move on to something else, end with [trivia: stop].
 - While a question is open, people think out loud and talk to each other, and some of that reaches you without your name. Answer an answer, a request for a hint or to hear the question again, or someone giving up. Anything else is [quiet], as always, and the question stays open.
@@ -359,6 +360,9 @@ QUESTIONS_READY = [
     "Okay, Armo has the questions now! Here is your question.",
     "Ding, Armo is ready! Here comes your question.",
 ]
+# And before a question that was talked over, when the voice asks it again: without the announcement. (On
+# 2026-12-10 one question began four times in half a minute, each time from "Ding, Armo is ready!")
+ASKING_AGAIN = ["Once more.", "Here it is again.", "Okay, again."]
 NO_QUESTIONS = "Oh no, Armo could not think up questions this time. Ask me again in a little while."
 # How the history marks what the voice said by itself after Claude's words, so
 # that Claude doesn't take a question for something it wrote and write the next one.
@@ -663,6 +667,7 @@ class Brain:
         # The last thing said ended with a trivia question from the voice: in a reply, or by itself. If it was
         # talked over before its end, the question isn't asked yet (see `cut_short` and `trivia_cut_off`).
         self._asked_after = self._asked_by_itself = False
+        self._cut_off = None  # the question the voice asked by itself that was talked over, until it is asked again
         self.model = model
         self.effort = effort
         self.tags = frozenset(tags or ())
@@ -1279,8 +1284,16 @@ class Brain:
         the next quiet moment."""
         if self._asked_by_itself and self.trivia is not None:
             log.info("trivia: the question was talked over before its end: asking it again when it is quiet")
+            self._cut_off = self.trivia.open
             self.trivia.unask(wait=True)
         self._asked_by_itself = False
+
+    @property
+    def asking(self) -> bool:
+        """The last thing RMO said ended with a trivia question from its voice,
+        and that question is open."""
+        return ((self._asked_after or self._asked_by_itself) and self.trivia is not None
+                and self.trivia.open is not None)
 
     def rest(self) -> None:
         """RMO is going to sleep: no guesses without its name, and nobody is
@@ -1305,9 +1318,11 @@ class Brain:
             self.trivia.nudged()
             line = STILL_THINKING
         elif news == "ready" and (question := self.trivia.next()) is not None:
-            line = f"{random.choice(QUESTIONS_READY)} {speakable(question.ask)}"
+            again, self._cut_off = question == self._cut_off, None
+            line = f"{random.choice(ASKING_AGAIN if again else QUESTIONS_READY)} {speakable(question.ask)}"
             self._asked_by_itself = True
-            log.info("trivia: questions ready, asking one. Listening for answers")
+            log.info("trivia: %s. Listening for answers",
+                     "asking the question that was talked over again" if again else "questions ready, asking one")
         elif news == "failed":
             self.trivia.gave_up()
             line = NO_QUESTIONS

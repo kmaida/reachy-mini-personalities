@@ -363,6 +363,14 @@ class RMOChat(ReachyMiniApp):
             if why is None:
                 log.info("heard %d words without RMO's name: not sent", len(text.split()))
                 continue
+            # Said while RMO was asking a trivia question, and over before the question was, without stopping
+            # RMO: a late "yes, next one" to its offer before, or people talking. It can't be about a question
+            # nobody had heard to its end. (On 2026-12-10 such a line was taken as "skip this one".)
+            if (why != "name" and not turn.interrupted and brain.asking and brain.spoke_at is not None
+                    and turn.speech_end < brain.spoke_at):
+                log.info("heard %d words without RMO's name, over before RMO had asked its trivia question: not sent",
+                         len(text.split()))
+                continue
             if dancing and stop_dancing(text):
                 log.info("heard (%s): %s", why, text)
                 log.info("told to stop dancing along")

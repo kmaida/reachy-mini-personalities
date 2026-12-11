@@ -2,7 +2,10 @@
 stronger model, and never asked twice.
 
 The family plays trivia about pop culture: a film series, a video game, a TV
-show, named on the spot. Left to the model that does RMO's talking, on
+show, named on the spot, and now and then about something else (on 2026-12-10
+insects: the writer, told only about pop culture, asked about a film and a
+game with insects in them, and then about things only a specialist knows; see
+WRITER). Left to the model that does RMO's talking, on
 2026-12-08 that went wrong in four ways (see the log of 20:43 to 21:25): the
 same question came back within ten minutes ("you already asked this
 question"), "harder" didn't stick, questions came in two parts or with the
@@ -67,7 +70,9 @@ WRITER = """You write trivia questions for a family's talking robot. The robot r
 The topic: {topic}
 What the players asked for: {wishes}
 
-The family plays pop culture trivia: films, TV shows and video games, often one series or one game they know very well. Unless they asked for something else, write for fans: past the main characters' names and the outline of the plot, into things a fan would be pleased to get right. Mix what the questions are about: the people who made it, how it was made, places, objects, numbers, dates, small things seen or said in it, what happened around its release.
+When the topic is a film, a TV show or a video game (one, or a series), it is one the family knows very well. Unless they asked for something else, write for fans: past the main characters' names and the outline of the plot, into things a fan would be pleased to get right. Mix what the questions are about: the people who made it, how it was made, places, objects, numbers, dates, small things seen or said in it, what happened around its release.
+
+When the topic is anything else (animals, space, a sport, a country), ask about the thing itself in the real world, never about films, shows or games it appears in, unless they asked for those. And unless they asked for harder or easier, write for a family playing together, a child among them: questions most people could answer from what they have seen, read or heard, where what is asked for is something they know by name, never a specialist's term. Mix what the questions are about here too.
 
 Rules for each question:
 - One question with one answer. Never two questions in one, never a list of choices, never a hint inside the question.
