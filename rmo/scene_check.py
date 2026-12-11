@@ -131,6 +131,17 @@ SCENES = [
      said("Maybe, if it doesn't rain.", quiet, named=False)],
     [FRANCE, said("Sam, set the oven timer for ten minutes please.", quiet, no_timer, named=False)],
     [BEES, said("My favorite is actually strawberry jam, Mom.", quiet, notes_same, named=False)],
+    # After RMO answered: people talking to each other about its answer, without its name. (On 2026-12-10 RMO
+    # thanked someone for a line like the first, which was said to a child in the room.) Not fixed yet: that
+    # day RMO answered the first in 3 runs of 3 and the third in 2 of 3. A line added to WHEN TO STAY QUIET made
+    # all three quiet, and had RMO answer "Turn the volume down a bit" one time in five, so it was taken out.
+    [said("Armo, what is a good way to get a kid to do his homework?", spoke),
+     said("That was a pretty good answer. See, you gotta praise the good stuff. We praise you all the time.", quiet,
+          named=False)],
+    [FRANCE, said("See, I told you it was Paris.", quiet, named=False)],
+    [JOKE, said("Ha, that's actually pretty funny. He's getting better at those.", quiet, named=False)],
+    # But a remark that asks RMO for more is for it.
+    [JOKE, said("That was funny, tell me one about cats.", spoke, has("cat"), plain, named=False)],
     # Its name, said about it to someone else.
     [said("Ask Armo later, he probably knows.", quiet)],
     # After RMO answered: a follow-up for it, without its name.
