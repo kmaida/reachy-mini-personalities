@@ -42,6 +42,10 @@
     daily   one question that RMO's voice asks one person once a day, added
             by code as the last sentence of the first reply to a message in
             their voice (daily.py). Claude doesn't write it
+    again   when RMO asks someone to say a line again, that line's sound is
+            kept on this Mac (again.py), so that a change to the hearing can
+            be tried on the lines that went wrong. Never a line that wasn't
+            sent to Claude
     timers  a reply that ends with [timer: ...] or [remind: ...] sets one
             (timers.py). When it comes due RMO says so by itself, in the next
             moment nobody is speaking, napping or not, and once more half a
@@ -112,6 +116,7 @@ from reachy_mini.utils.interpolation import distance_between_poses
 
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up
 
+from .again import Again
 from .brain import CITY, Brain, Line
 from .camera import Camera, slow_in_dim_light
 from .daily import Daily
@@ -121,7 +126,7 @@ from .dance import DanceAlong
 from .faces import Faces
 from .gate import (Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
-from .listen import Listener, Turn
+from .listen import Listener, Turn, hint
 from .memory import Notes
 from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import ALONG, Moves
@@ -232,7 +237,7 @@ class RMOChat(ReachyMiniApp):
         listener.start(mic, stop_event)
         try:
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
-                           dance)
+                           dance, Again(told=lambda: hint(words.hint())))
         finally:
             dance.stop()
             motion.stop()
@@ -240,7 +245,8 @@ class RMOChat(ReachyMiniApp):
             mic.close()
 
     def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event,
-                  sounds: dict[str, np.ndarray] | None = None, dance: DanceAlong | None = None) -> None:
+                  sounds: dict[str, np.ndarray] | None = None, dance: DanceAlong | None = None,
+                  again: Again | None = None) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
         the tests can drive it with stand-ins and no robot.) `eyes` is used
         in `_respond`, for a line that got this far: awake, past the gate,
@@ -249,7 +255,9 @@ class RMOChat(ReachyMiniApp):
         ones `brain` was told of, and the ones RMO's own beeps come from.
         `dance` is RMO's dancing along to music, which a reply's tag starts
         (in `motion`): here it is ended, and while it is on only a line with
-        RMO's name gets past the gate."""
+        RMO's name gets past the gate. `again` is told each sentence RMO
+        says in reply to a line, and keeps the line's sound if RMO asked to
+        hear it again."""
         beeps = sounds or {}
         napping = False
         called_until = 0.0  # someone said RMO's name alone: a line that starts before this is for RMO, even over music
@@ -404,7 +412,7 @@ class RMOChat(ReachyMiniApp):
             motion.attend(turn.started)  # turned to whoever asked, if it isn't already
             motion.set(THINKING)
             began = self._respond(mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting,
-                                  stop_event, named=why == "name", sounds=sounds, degrees=degrees)
+                                  stop_event, named=why == "name", sounds=sounds, degrees=degrees, again=again)
             if began is not None:
                 answered = (text, began)
                 # With a riddle open, guesses may come for longer than follow-ups.
@@ -459,7 +467,7 @@ class RMOChat(ReachyMiniApp):
 
     def _respond(self, mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting, stop_event,
                  named: bool = True, sounds: dict[str, np.ndarray] | None = None,
-                 degrees: float | None = None) -> float | None:
+                 degrees: float | None = None, again: Again | None = None) -> float | None:
         """Answer a line. Returns when RMO began to (time.monotonic()), or
         None if it said nothing: the line wasn't for RMO. RMO looks when the
         line asks it to, by the rules in `Brain.reply`. Stopped by a thinking
@@ -524,6 +532,8 @@ class RMOChat(ReachyMiniApp):
                     log.info("played the sound: %s (%.1fs)", spoken.sound, said.end - said.start)
                 else:
                     log.info("said: %s", spoken.text)
+                    if again is not None:
+                        again.heard(turn, text, spoken.text)
                 if first:
                     # On a search turn the first line is said as the search
                     # starts, before Claude has written anything.

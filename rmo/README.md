@@ -143,12 +143,24 @@ NVIDIA's Parakeet (0.6B, through `parakeet-mlx` 0.8.0) is the other speech-to-te
 - **The listener's second passes did their work:** 27 of the 172 faint clips were written down a second time (22 of 53 at the faintest level), and none came out with a name.
 - **What it doesn't show.** These clips never produced "Armo," and then nonsense, from any of them, so the run says nothing about that. Mac voices and made-up rooms are not the family from the next room. The rows and the rule are in `logs/stt_check_2026-12-10.json`.
 
+#### The sound of a line RMO asks to hear again
+
+The lines that go wrong couldn't be studied: by the time RMO said "say that again", the line's sound was gone, and the clips made up for the Parakeet run didn't go wrong the same way. So since 2026-12-10 the sound of such a line is kept (`rmo_chat/again.py`).
+
+- **When.** As RMO says a sentence that asks for a line again ("say that again", "didn't catch that", "repeat that" and the like: the same pattern that counted the seven replies above), the line it is answering is saved. Once for a line, however RMO puts it.
+- **What.** In `logs/say_again/`, two files named by the time: the line's sound as it was handed to Whisper (`.wav`, 16 kHz), and beside it (`.json`) what Whisper wrote, what RMO said, the hint Whisper had just then, and the line's sound in numbers as in the log.
+- **Only a line that went to Claude.** Its words are in the log already. A line without RMO's name, anything during a nap, and a line said for a voice to learn are never saved: the app doesn't tell `again.py` of them.
+- **It stays on this Mac.** `logs/` is gitignored, nothing reads the folder or sends it anywhere, and it holds the newest 40 lines: an older one is deleted as a new one comes. To stop keeping them, delete the folder and take `Again(...)` out of `app.py`'s `run`.
+- **What it is for.** Writing the same sound down again with and without the hint, with Whisper's loosening off, or with another model, on the lines that really went wrong. Nothing does that by itself.
+- **A sentence that only sounds like asking** ("let's sing it one more time") saves the line it answers too. That line went to Claude as well, so it costs a clip and no more.
+- **Checked** in `tests/test_again.py`, with no robot: which sentences ask, what is in the two files, one clip for a line asked for twice, the oldest deleted, a shout flattened and not wrapped, a folder that can't be written is a warning and the conversation goes on, and the app tells it of no line that stays on the Mac. Eight ways of breaking it each made a test fail.
+
 ### Nap mode
 
 For dinner, a movie, or any time RMO should not react at all.
 
 - **"Armo, go to sleep."** Also "take a nap", "nap time", "time for a nap", "good night". RMO says good night, plays its power-down sound, lies down in the sleep pose and lets its motors go slack.
-- **While it naps** it still listens, on the Mac only, for one thing. Nothing it hears is sent to Claude or kept, it never moves, and the log says only `napping: heard 2.1s of speech, not the wake phrase`. It speaks for one thing only: a timer or reminder that comes due (see "Timers and reminders").
+- **While it naps** it still listens, on the Mac only, for one thing. Nothing it hears is sent to Claude or kept, it never moves, and the log says only `napping: heard 2.1s of speech, not the wake phrase`, after the line's loudness in numbers (see "How loud a line was, and how sure Whisper was"). It speaks for one thing only: a timer or reminder that comes due (see "Timers and reminders").
 - **"Armo, wake up."** Also "good morning" or "rise and shine". RMO gets up, plays its power-up sound, says hello and carries on with the same conversation.
 
 Both phrases need RMO's name (any spelling above), so "Sarah, go to sleep" does nothing. Talk about sleep isn't an order either: "Armo, did you sleep well?" and "Armo, I need to go to sleep soon" go to Claude like any other line. The matching is in `gate.py`, with its cases in `tests/test_gate.py`.
@@ -1035,6 +1047,7 @@ RMO_DANCE_EARLIER_S=0         # dancing to music: 0.05 if RMO nods a little late
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
 - `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `numbers.py` writes numbers out as words for the voice; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `riddles.py` reads the riddle bank, picks the next one of each kind and keeps what was told; `trivia.py` has trivia questions written by a stronger model on a thread of its own and keeps what was asked; `weather.py` reads the forecast for home; `camera.py` reads the camera, lets it slow down in dim light and takes one picture when RMO is asked to look; `faces.py` knows the faces RMO was asked to learn, `voices.py` the voices, and `people.py` keeps the file they are in; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `sounds.py` reads the clips a reply can ask for and makes each ready to play; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
+- `rmo_chat/again.py`: keeps the sound of a line RMO asked to hear again, in `logs/say_again/` (see "The sound of a line RMO asks to hear again"). Gitignored with the rest of `logs/`.
 - `rmo_chat/beat.py` and `rmo_chat/dance.py`: the beat of music in the room, and the dance to it (see "Dancing along").
 - `sounds/`: the clips RMO plays, one `.wav` per sound (see "Sounds").
 - `make_sounds.py`: makes those clips, from a description or from a few tones in code.
