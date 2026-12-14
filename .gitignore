@@ -9,6 +9,9 @@ voice_samples/
 # Trial voice samples
 candidates/
 
+# Kept takes of RMO's short lines (rmo/takes.py), made again as it speaks
+rmo/voice/takes/
+
 # Conversation app logs
 logs/
 *.egg-info/

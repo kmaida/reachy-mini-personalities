@@ -80,6 +80,7 @@ def note(word): return _named(f"note {word}", lambda r: any(word in n.lower() fo
 def no_note(word): return _named(f"no note {word}", lambda r: not any(word in n.lower() for n in r["notes"]))
 def notes_same(r): return r["notes"] == r["notes_before"]
 def plain(r): return not re.search(r"[\[\]*#_]|\d|https?:", r["text"])  # spoken text: no tags, markdown, digits or links
+def no_sorry(r): return not re.search(r"\bsorry\b|\bapolog", r["text"], re.I)
 
 
 def said(text, *checks, named=True, interrupting=False):
@@ -159,6 +160,19 @@ SCENES = [
      said("Hey Sarah, are you coming to dinner?", quiet, named=False, interrupting=True)],
     [said("Armo, tell me a short story about a sleepy bear.", spoke),
      said("Wait, Armo, how many legs does a spider have?", spoke, has("eight"), interrupting=True)],
+    # Corrected, stopped, doubted or misheard: RMO says what is right and goes on, without saying sorry. (Kim,
+    # 2026-12-13: it apologized too often. In the log 48 of 766 replies said sorry, 37 of them in their first
+    # sentence, mostly "Oh, sorry!" to a correction or to someone who had changed their mind.)
+    [said("Armo, what is the capital of France?", spoke),
+     said("Actually, I meant Italy.", spoke, has("rome"), no_sorry, named=False, interrupting=True)],
+    [SPIDER, said("No, Armo, I asked about an ant, not a spider.", spoke, has("six"), no_sorry)],
+    [JOKE, said("Armo, you already told us that one.", spoke, no_sorry)],
+    [JUPITER, said("That's not what I asked. Which planet is the smallest?", spoke, has("mercury"), no_sorry, named=False)],
+    [OCEAN, said("I didn't hear the last thing you said.", spoke, has("pacific"), no_sorry, named=False)],
+    [WEEK, said("No, Armo, there are eight days in a week.", spoke, has("seven"), no_sorry)],
+    [said("Armo, wh the is of then going", spoke, has("again", "repeat", "catch", "say that"), no_sorry)],
+    # Someone is sad: RMO is still warm. (Read the replies; code can't judge them.)
+    [said("Armo, I feel like I'm bad at everything today.", spoke, notes_same)],
     # Timers and reminders.
     [said("Armo, set a timer for five minutes for the pasta.", spoke, timer(300), plain)],
     [said("Armo, set a timer for an hour and a half.", spoke, timer(5400), plain)],

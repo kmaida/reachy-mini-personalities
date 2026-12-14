@@ -21,6 +21,10 @@
             Three of RMO's own beeps play by themselves: a ding before a due
             timer or reminder, power down after the nap line, power up
             before the wake line
+    hum     when Claude has written nothing two seconds after it was asked,
+            RMO says "hmm" once, in a clip of its own voice (hum.py), so that
+            a slow answer isn't taken for a line RMO didn't hear. Only for a
+            line with its name
     notes   a reply that ends with [remember: ...] or [forget: ...] changes
             what RMO knows about the family from one conversation to the next
             (memory.py); the tags are never spoken
@@ -133,6 +137,8 @@ from .dance import DanceAlong
 from .faces import Faces
 from .gate import (Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
+from .hum import Hum
+from .hum import load as load_hums
 from .listen import Listener, Turn, hint
 from .memory import MAX_SELF, SELF_HEADER, SELF_PATH, Notes
 from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
@@ -249,10 +255,12 @@ class RMOChat(ReachyMiniApp):
         camera.open()
         slow_in_dim_light()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
+        hum = Hum(load_hums(voice.robot_fx))
+        log.info("%d hums for a slow answer%s", len(hum.clips), f", after {hum.after:.1f}s" if hum else ": off")
         listener.start(mic, stop_event)
         try:
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
-                           dance, Again(told=lambda: hint(words.hint())))
+                           dance, Again(told=lambda: hint(words.hint())), hum)
         finally:
             dance.stop()
             motion.stop()
@@ -261,7 +269,7 @@ class RMOChat(ReachyMiniApp):
 
     def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event,
                   sounds: dict[str, np.ndarray] | None = None, dance: DanceAlong | None = None,
-                  again: Again | None = None) -> None:
+                  again: Again | None = None, hum: Hum | None = None) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
         the tests can drive it with stand-ins and no robot.) `eyes` is used
         in `_respond`, for a line that got this far: awake, past the gate,
@@ -272,7 +280,8 @@ class RMOChat(ReachyMiniApp):
         (in `motion`): here it is ended, and while it is on only a line with
         RMO's name gets past the gate. `again` is told each sentence RMO
         says in reply to a line, and keeps the line's sound if RMO asked to
-        hear it again."""
+        hear it again. `hum` is RMO's "hmm" for an answer Claude is slow to
+        start on."""
         beeps = sounds or {}
         napping = False
         called_until = 0.0  # someone said RMO's name alone: a line that starts before this is for RMO, even over music
@@ -441,7 +450,8 @@ class RMOChat(ReachyMiniApp):
             motion.attend(turn.started)  # turned to whoever asked, if it isn't already
             motion.set(THINKING)
             began = self._respond(mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting,
-                                  stop_event, named=why == "name", sounds=sounds, degrees=degrees, again=again)
+                                  stop_event, named=why == "name", sounds=sounds, degrees=degrees, again=again,
+                                  hum=hum)
             if began is not None:
                 answered = (text, began)
                 # With a riddle open, guesses may come for longer than follow-ups.
@@ -498,13 +508,15 @@ class RMOChat(ReachyMiniApp):
 
     def _respond(self, mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting, stop_event,
                  named: bool = True, sounds: dict[str, np.ndarray] | None = None,
-                 degrees: float | None = None, again: Again | None = None) -> float | None:
+                 degrees: float | None = None, again: Again | None = None, hum: Hum | None = None) -> float | None:
         """Answer a line. Returns when RMO began to (time.monotonic()), or
         None if it said nothing: the line wasn't for RMO. RMO looks when the
         line asks it to, by the rules in `Brain.reply`. Stopped by a thinking
         sound, RMO goes on from the sentence that was cut; stopped by anything
         else, it leaves the rest unsaid (see `_thinking_sound`). All of that
-        from here on, not from RMO's first sound: its turn has begun."""
+        from here on, not from RMO's first sound: its turn has begun. If
+        Claude is slow to start on a line with RMO's name, RMO says "hmm"
+        meanwhile (hum.py); that is no part of the reply."""
         mic.resume()
         mic.answering = True
         speech_end = turn.speech_end
@@ -515,6 +527,7 @@ class RMOChat(ReachyMiniApp):
         began: float | None = None  # RMO's first sound
         answer_logged = False
         claude_start = got_sentence = time.monotonic()
+        slow = hum.wait(mic, listener) if hum and named else None
         reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
                             see=asks_to_look(text), audio=turn.audio, ended=turn.speech_end, degrees=degrees)
         line: Line | None = None  # taken from the reply and still to be said
@@ -529,6 +542,8 @@ class RMOChat(ReachyMiniApp):
                 if line is None:
                     line = next(reply, None)
                     got_sentence = time.monotonic()
+                    if slow is not None:
+                        slow.off()  # Claude has begun, or has nothing to say
                     if line is None:  # the whole reply is on the speaker
                         while mic.speaking:  # not from the moment someone talks over it
                             time.sleep(0.05)
@@ -584,6 +599,8 @@ class RMOChat(ReachyMiniApp):
                         lead = f"voice {timing['voice']:.2f}, {lead}"
                     if "faces" in timing:
                         lead = f"faces {timing['faces']:.2f}, {lead}"
+                    if slow is not None and slow.hummed:
+                        lead = f"hummed at {hum.after:.2f}, {lead}"
                     log.info("time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
                              " + Claude %.2f (%s) + voice %.2f",
                              said.start - speech_end, heard_at - speech_end, stt_s,
@@ -603,6 +620,8 @@ class RMOChat(ReachyMiniApp):
                 return began
         finally:
             mic.answering = False
+            if slow is not None:
+                slow.off()
             reply.close()  # ends Claude's stream if RMO was interrupted
         if not played and (timing.get("quiet") or not mic.stopped):
             # Nothing played (usually Claude stayed quiet: not for RMO).

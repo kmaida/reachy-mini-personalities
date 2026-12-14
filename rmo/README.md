@@ -43,6 +43,10 @@ Each turn:
 - **The more careful cut of the silence before a first word** (`SILENCE_DB` and `MIN_QUEUED_S` in `rmo_tts.py`): the start of a reply clipped, or a stutter inside its first sentence. In the same try it left out between 0.02 and 0.41 seconds a reply. The earlier cut, at -40 dB, was heard on the robot only for its timing; nobody has judged by ear how replies start.
 - **Longer first sentences play without a pitch check** (`SHORT_CHARS` in `rmo_tts.py`): a reply whose first sentence starts high, even shrill, before it settles. Later sentences that open like that have always played, since they were judged on their whole length; first sentences used to be remade for it. The log has `voice: played unjudged at ... Hz` for each one, with `(outside 190-320)` when the whole sentence was off.
 
+- **No reflex apologies** (the "You are direct" line of `profile.md`, 2026-12-14): corrected, talked over or asked to repeat, RMO says what is right and goes on, with no "Oh, sorry!". Listen for it sounding curt, for a real apology missing where one was due, and for "Armo mixed that up" turning into the new habit. See "No reflex apologies; fewer short sentences tried and left out" under "Time to first word".
+
+- **Kept takes and the "hmm"** (`takes.py` and `rmo_chat/hum.py`, 2026-12-14): whether a short line RMO says often sounds canned now that a kept take plays, and how the "hmm" sounds when an answer is slow to start. See "Kept takes of short lines, and a "hmm" for a slow answer" under "Time to first word".
+
 - **Household words** (`rmo_chat/words.py`, added 2026-12-08): whether a name that has a spelling by sound in `memory/words.md` sounds right, and whether a lesson by voice works ("Armo, you're saying Saoirse wrong"): RMO should say the word a new way in that same reply. The log has `how to say ...: kept` for each try, and the voice's lines show the spelling it was handed.
 
 - **The question once a day** (`rmo_chat/daily.py`, added 2026-12-09): whether it comes after the first reply to the right person, sounds natural tacked onto the end of a reply, and how its household word sounds in the Korean spelling it was given. The log has `the daily question for ... goes after this reply`.
@@ -998,6 +1002,82 @@ This came out of an outside review (GPT and Gemini through `llm`, and Codex, eac
 
 Most remakes are false alarms: RMO often opens a sentence high and settles (29 of the 35), or the pitch reader finds nothing in the first slice and answers 80 Hz (6). But a shorter slice misjudges more, and a second look costs 0.3 seconds each time and still turns good sentences away, so the mean barely moves and the slow turns get slower. The last row, suggested by outside reviewers, costs no extra wait and barely changes anything. None went in. The first second of a sentence doesn't say enough about the whole; a faster voice needs something other than a different read of it.
 
+**No reflex apologies; fewer short sentences tried and left out** (2026-12-14). Two lines of the prompt were changed, each checked alone with `scene_check.py` against the prompt before it, with the conditions written down first. One is in; the other passed its first check, failed a second, and was taken out again.
+
+*Apologies: in, not yet heard on the robot.* Kim, 2026-12-13: RMO says "sorry" too often and should be more direct. In the log from 2026-12-08 on, 48 of 766 replies said sorry, 37 of them in their first sentence, mostly "Oh, sorry!" to a correction, to being talked over, or to someone who had only changed their mind ("Actually, I meant Italy."). `profile.md` told it to: "give a quick, sweet apology ("Oh, sorry!")". That line is now "You are direct": say what is right and carry on, and keep "sorry" for really having bothered someone and for comforting someone who is sad. The trivia rule that said "say sorry" when told a question was asked before changed the same way (trivia isn't in the scene check, so that line was not run). Seven new scenes (a change of mind spoken over RMO, a correction, a joke told before, "that's not what I asked", "I didn't hear the last thing you said", being told wrongly that a week has eight days, a garbled line with its name) ran once with all 65 scenes and four more times alone. Kept if "sorry" came in at most 3 of the 35 replies, the fix in those replies was still right, and the other failed checks were no more than the old prompt's worse run plus two:
+
+| | Prompt before | Prompt before, again | New line |
+| --- | --- | --- | --- |
+| Said sorry, of 35 replies in the seven scenes | 21 | 22 | 0 |
+| The fix was right, of 35 | 35 | 34 | 35 |
+| Sorry in any reply | 21 of 134 | 24 of 136 | 0 of 135 |
+| Other failed steps, of 150 | 1 | 4 | 2 |
+
+- That run had the short-sentence line below in both prompts. On the prompt as it loads, without that line, the seven scenes ran three more times: sorry in 0 of 21, the fix right in 21.
+- Told that a week has eight days, RMO held to seven every time, before and after. To someone feeling bad at everything it still disagreed at once and comforted them (read, not checked by code).
+- "Armo mixed that up", the new line's own example, came back in several replies, once where nothing was mixed up (the person had changed their mind). Not covered: a case where RMO really did bother someone and owes an apology.
+
+*Short sentences: tried, left out.* A sentence of 25 characters or fewer is the one the voice gets wrong: in the same log, 146 of 1,306 judged sentences were off pitch on their first try and were remade at about 0.65 seconds a try, nearly all of them short. A one- or two-word line is joined to the next in code (`MIN_WORDS`); "Aww, thank you!" is not. The line tried gave Claude the reason ("your voice says a very short sentence badly: ... often comes out too high, or late") and asked for a reaction and what follows as one sentence with a comma, keeping the excited words. Its conditions: short sentences at least halved, failed checks no more than the old prompt's worse run plus two, replies with an exclamation mark above three quarters of the old share, a typical reply no more than three words longer, Claude's first sentence no more than 0.25 seconds later. 57 scenes, twice, and it met all five:
+
+| | Old line | Old line, again | Line tried |
+| --- | --- | --- | --- |
+| Sentences of 25 characters or fewer | 67 of 378 | 71 of 383 | 14 of 261 |
+| First sentences that short | 42 of 138 | 43 of 136 | 7 of 139 |
+| Replies with an exclamation mark | 91% | 93% | 94% |
+| Words in a typical reply | 20 | 20 | 20 |
+| Sentences a reply | 2.7 | 2.8 | 1.9 |
+| Failed checks, of 168 | 4 | 3 | 5 |
+| First sentence from Claude, typical | 0.83 seconds | 0.84 | 0.87 |
+
+But three of its five failures were answers to a line meant for someone else, on lines the old line stayed quiet for, and the apology run (which had the line in every prompt) showed the same lines again. So the 16 scenes with a line RMO should stay quiet for ran four more times, the line against the old one, with the rule set first: more than 3 points over the old line's rate of speaking out of turn, and the line comes out. Leaving aside the scene that fails every time under any prompt ("That was a pretty good answer..."):
+
+| Spoke to a line meant for someone else | Old line | Line tried |
+| --- | --- | --- |
+| The first run | 2 of 64 | 3 of 32 |
+| The apology run | | 3 of 48 |
+| The stay-quiet run, which decided | 1 of 64 (1.6%) | 6 of 128 (4.7%) |
+| "Turn the volume down a bit, I can't hear the movie.", all runs | 0 of 8 | 5 of 13 |
+
+It was over by a hair, and the two halves of the 128 were the same prompt and gave 5 and 1, so the noise is as big as the difference. But nearly all of it is one line, the one about volume, and the likely reason is in the line tried: it told RMO its voice comes out "too high", and a remark about loudness then reads as being about RMO. The line was taken out as the rule said. The runs are `logs/scene_check/2026-12-13-2339-short.jsonl`, `2026-12-13-2349-sorry.jsonl`, `2026-12-13-2355-sorry.jsonl` and `2026-12-14-0000-quiet.jsonl`.
+
+*The same line without the reason: tried once, left out.* Later on 2026-12-14 the line ran again with only the sentence about the voice taken out ("Your voice says a very short sentence badly: ... too high, or late"), against the prompt as it loads (old line, "You are direct"). The five conditions above, and two more set first: lines meant for someone else answered no more than 3 points more often over eight rounds of the stay-quiet scenes, and "sorry" in at most 1 of the 14 apology replies. All 65 scenes twice, then the 16 stay-quiet scenes six more times:
+
+| | Old line | Old line, again | Reworded line |
+| --- | --- | --- | --- |
+| Sentences of 25 characters or fewer | 83 of 443 (19%) | 86 of 434 (20%) | 63 of 362 (17%) |
+| First sentences that short | 46 of 164 | 46 of 165 | 37 of 168 |
+| Replies with an exclamation mark | 92% | 88% | 94% |
+| Words in a typical reply | 19 | 19 | 18 |
+| Sentences a reply | 2.7 | 2.6 | 2.2 |
+| Failed checks, of 196 | 2 | 3 | 6 |
+| First sentence from Claude, typical | 0.74 seconds | 0.75 | 0.78 |
+| Spoke to a line meant for someone else, eight rounds | 6 of 128 | 3 of 128 | 6 of 128 |
+| Said sorry, of 14 apology replies | 0 | 0 | 0 |
+
+It failed the first condition by a wide margin: short sentences went from about 19% to 17%, not to half. (It also had one failed check more than allowed.) So the reason was what did the work: told only to use a comma, Claude writes fewer sentences but keeps "Aww, thank you!" and "Armo knows this one." apart. And the reason is what made RMO answer the remark about volume. The line stays out, and a third wording was not tried.
+
+Two things this run says about the one before it. The old line alone spoke out of turn in 6 of 128 and 3 of 128 here, against 1 of 64 the night before, so the 3 points that took the first wording out are within what the same prompt gives from run to run. The remark about volume is the part that holds up: the first wording answered it 5 times in 13, the old line 1 time in 24 over all runs, the reworded line 1 in 8. The runs are `logs/scene_check/2026-12-14-0959-reworded.jsonl` and `2026-12-14-0959-reworded-quiet.jsonl`.
+
+What is left untried is doing it in code instead of in the prompt: `MIN_WORDS` already holds a one- or two-word line and voices it with the next sentence, and the same could be done for any sentence of `SHORT_CHARS` or fewer, which changes nothing Claude reads.
+
+**Kept takes of short lines, and a "hmm" for a slow answer** (2026-12-14, loaded that day; neither heard on the robot). Two changes in code, none in what Claude reads.
+
+*Kept takes* (`takes.py`, used by `RMOVoice.say`). Joining short sentences in code was left aside: the joined line would play with no pitch check. The log gave a better way. Of 805 short sentences RMO said from 2026-12-08 to 2026-12-14, 508 were word for word one it had said before ("Want the next one?" 69 times, "Yes, that is right!" 26, "Ooh, who said that one?" 24). So a short sentence's take that passed the pitch check, with its pitch inside 200 to 300 Hz (`KEEP_RANGE`, a little inside the guard's 190 to 320), is kept in `voice/takes/` and plays the next time the same words come up, with nothing made. A line keeps up to three takes and never plays the same one twice in a row. It gets its second and third when the speaker still has 1.5 seconds or more to play, so making them costs nobody a wait; with someone waiting, the one it has plays. The takes are on disk, so they are there after a restart, and are not played after a change of model, reference clip or voice settings. `RMO_TAKES=0` turns it off. Each take has its words beside it in a `.txt`: to be rid of one that sounds wrong, delete its files, or the whole folder, and RMO makes them again as it speaks.
+
+Checked with the real voice and no speaker, the 30 short lines RMO says most, four times each with someone waiting:
+
+| | Made anew | A kept take |
+| --- | --- | --- |
+| Times | 37 | 83 |
+| Until the audio was ready, typical | 0.82 seconds | 0.001 |
+| Slowest | 3.45 seconds | 0.002 |
+
+All 30 lines had a kept take by their fourth time (25 after the first). Speech-to-text wrote 107 of the 120 down word for word; the other 13 were a name or an "Aww" spelled another way ("Aurene", "Oh, thank you"), the same for a take made anew as for a kept one, so takes are kept without a check of their words. What only an ear can say: whether a line RMO says often now sounds canned.
+
+*The "hmm"* (`rmo_chat/hum.py`). In 132 of 765 turns Claude had written nothing 2 seconds after it was asked, and the first word then came typically 1.2 seconds later (0.63 for Claude, 0.57 for the voice), with only the antenna tremble meanwhile. Now RMO says "hmm" at 2 seconds, once: a clip of its own voice, one of three, never the same twice in a row. Only for a line with RMO's name: without it Claude often decides the line wasn't for RMO, and 54 of 295 such decisions took over 2.2 seconds, which would have been RMO humming at the family's talk. Not when RMO has been stopped or someone has just begun to make a sound. The hum is not part of the reply (Claude isn't told, and it isn't said again after an interruption), and the time to first word in the log still counts to the answer's first word, with `hummed at 2.00` beside it. `RMO_HUM_AFTER_S` changes the wait, and 0 turns it off; so does an empty `voice/hums/`.
+
+The clips were made by `make_hums.py` and chosen by measurement, not by ear: 40 tries of "Hmm.", kept if speech-to-text wrote "hmm", the sound was 0.45 to 0.85 seconds long and the pitch read 200 to 300 Hz, then the three nearest 250 Hz. A hum comes out about half as loud as RMO's sentences, so a kept one is brought up to the quiet end of the voice (0.036). Every try is in `voice/candidates/hums/` to listen to; any `.wav` put in `voice/hums/` (one channel, 24 kHz) is a hum. Listen for: a hum that sounds like someone else, one too quiet or too loud beside the voice, the hum becoming a tic, and RMO stopping itself on its own hum (the log would say `stopped by a thinking sound` with nobody speaking).
+
 ### How it starts
 
 The daemon runs every app in one shared Python environment (`apps_venv`). RMO's voice needs packages that would change what the other apps there run on (torch, transformers, a newer huggingface-hub), so RMO keeps its own environment (`.venv`), and the daemon gets a launcher:
@@ -1079,7 +1159,7 @@ RMO_DANCE_EARLIER_S=0         # dancing to music: 0.05 if RMO nods a little late
 - `launcher/`: the app the daemon sees, and its Control app card, `app_card.json` (see "How it starts").
 - `voice_check.py`: reads real voices at the robot's mic and reports how well RMO's name and phrases are caught (see "Checking real voices").
 - `voice_who.py`: measures how well RMO tells voices apart, from folders of recordings (see "Voices").
-- `scene_check.py`: tries a change to what RMO sends Claude (a setting, a model) against today's request, over 53 short scenes whose answers code can check, and reports failed checks and the time to the first sentence each way (see "Time to first word"). `.venv/bin/python scene_check.py --change '{"model": "claude-haiku-5-5"}'`; every request is a real one.
+- `scene_check.py`: tries a change to what RMO sends Claude (a setting, a model) against today's request, over 65 short scenes whose answers code can check, and reports failed checks and the time to the first sentence each way (see "Time to first word"). `.venv/bin/python scene_check.py --change '{"model": "claude-haiku-5-5"}'`; every request is a real one.
 - `sohee_voice.py`: the voice test bench. `--rmo` applies the chosen voice; other options try alternatives (`--list` and `--help` show them).
 - `voice/reference.wav` and `voice/reference.txt`: the clip the voice is cloned from, and its transcript.
 - `accent.py` and `lr_words.py`: the Korean-letter respelling for the L/R accent. Every word in `lr_words.py` passed a check that the voice still says it clearly.

@@ -17,6 +17,8 @@ Two things `sohee_voice.py` doesn't do:
     it. With time in hand the sentence is made whole and judged whole, as
     `sentence()` does. With none, a short sentence is still made whole first,
     and a longer one plays while it is being made (see SHORT_CHARS).
+  - A short sentence that came out well is kept, and plays again the next
+    time the same words come up, with nothing to make (takes.py, KEEP_RANGE).
 
 Usage:
     voice = RMOVoice()
@@ -41,6 +43,8 @@ import numpy as np
 
 from accent import accentuate
 from effects import Robotizer, robotize
+from takes import FOLDER as TAKES_FOLDER
+from takes import Takes, settings_key
 
 log = logging.getLogger("rmo.voice")
 
@@ -88,6 +92,20 @@ MAX_TRIES = 4
 SHORT_CHARS = 25
 STREAM_INTERVAL_S = 0.32
 START_AHEAD_S = 0.25
+
+# A short sentence's take is kept to be played again (takes.py) when its pitch
+# is within KEEP_RANGE: inside the guard's own range, because a take that only
+# just passed would be heard every time the line is said. Of the short
+# sentences in the log (2026-12-08 to 2026-12-14), 76% of tries passed the
+# guard and 66% would have been kept.
+#
+# A line that has all its takes plays one of them. One that has fewer plays
+# one only when someone is waiting: with FRESH_S or more still to play on the
+# speaker (a short line takes 0.5 to 1.1 s to make), a new take is made, as
+# it always was, and kept if it is good. So a line gets its takes when making
+# them costs nobody a wait. RMO_TAKES=0 turns all of this off.
+KEEP_RANGE = (200, 300)
+FRESH_S = 1.5
 
 # Qwen3-TTS starts a sentence with silence: a median 0.34 s over 160 first
 # sentences (2026-12-07), about 60 dB under the sentence's loudest part. When
@@ -210,6 +228,9 @@ class RMOVoice:
     # The app sets this to the family's words that have a "say as" spelling,
     # read for each sentence (see `as_spoken`).
     say_as: Callable[[], dict[str, str]] = dict
+    # Short sentences that came out well, kept to play again. None: every
+    # sentence is made anew.
+    takes: Takes | None = None
 
     def __init__(self, reference: Path = REFERENCE_WAV, temperature: float = TEMPERATURE,
                  language: str = LANGUAGE, accent: str | None = None, robot_fx: float | None = None):
@@ -225,6 +246,10 @@ class RMOVoice:
         self.language = language
         self.accent = accent or os.environ.get("RMO_ACCENT") or ACCENT
         self.robot_fx = robot_fx if robot_fx is not None else float(os.environ.get("RMO_ROBOT_FX", ROBOT_FX))
+        if os.environ.get("RMO_TAKES", "1") != "0":
+            # The robot effect is put on a take as it plays, so it is not one of these.
+            self.takes = Takes(TAKES_FOLDER / settings_key(CLONE_MODEL, reference.read_bytes(), self.ref_text,
+                                                           temperature, language))
         # The app sets this to "RMO has been interrupted": making a sentence
         # then stops within a chunk, instead of holding the app for seconds.
         self.cancel: Callable[[], bool] = lambda: False
@@ -250,10 +275,19 @@ class RMOVoice:
         The sentence is made whole and judged (pitch, running away), and a
         bad one is remade, keeping the closest of MAX_TRIES. But a sentence
         longer than SHORT_CHARS starts playing, unjudged, as soon as the
-        speaker is about to run out and MIN_QUEUED_S of it is ready."""
+        speaker is about to run out and MIN_QUEUED_S of it is ready. And a
+        short one that has a kept take plays that, with nothing made (see
+        KEEP_RANGE)."""
         spoken = as_spoken(text, self.accent, chosen, self.say_as())
         limit = max_duration(spoken)
         short = len(spoken) <= SHORT_CHARS
+        takes = self.takes if short else None
+        if takes is not None and (kept := takes.count(spoken)) and (kept >= takes.full or quiet_in() < FRESH_S):
+            audio = takes.pick(spoken)
+            if audio is not None:
+                log.info("voice: a kept take (the line has %d): %s", kept, spoken[:60])
+                yield self._whole(audio, quiet_in)
+                return
         best: tuple[float, np.ndarray] | None = None
         for _ in range(MAX_TRIES):
             t0 = time.monotonic()
@@ -299,16 +333,23 @@ class RMOVoice:
             if best is None or abs(f0 - PITCH_TARGET) < best[0]:
                 best = (abs(f0 - PITCH_TARGET), audio)
             if PITCH_RANGE[0] <= f0 <= PITCH_RANGE[1]:
+                if takes is not None and KEEP_RANGE[0] <= f0 <= KEEP_RANGE[1] and takes.keep(spoken, audio):
+                    log.info("voice: kept that take (the line has %d now)", takes.count(spoken))
                 break
             log.info("remaking (%.0f Hz, outside %d-%d): %s", f0, *PITCH_RANGE, spoken[:60])
         if best is None:  # every try ran away, or made nothing: say nothing rather than babble
             log.warning("giving up on a sentence no try of which could be played: %s", spoken[:60])
             return
-        audio = best[1]
+        yield self._whole(best[1], quiet_in)
+
+    def _whole(self, audio: np.ndarray, quiet_in: Callable[[], float]) -> np.ndarray:
+        """A sentence that is all made, ready for the speaker: without the
+        silence it starts with when the speaker has run out, and with the
+        robot effect."""
         skip = max(0.0, first_sound(audio, SAMPLE_RATE) - LEAD_IN_S) if quiet_in() <= 0 else 0.0
         if skip:
             log.info("voice: not playing %.2fs of silence at the start", skip)
-        yield robotize(audio[int(skip * SAMPLE_RATE):], SAMPLE_RATE, self.robot_fx)
+        return robotize(audio[int(skip * SAMPLE_RATE):], SAMPLE_RATE, self.robot_fx)
 
     def line(self, text: str) -> np.ndarray:
         """A whole line, sentence by sentence, joined with short gaps."""
