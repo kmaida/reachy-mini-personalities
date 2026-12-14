@@ -107,9 +107,10 @@ class SpokenOver(_App):
         self.assertEqual(sum("leaving the rest unsaid" in line for line in logs.output), 1)
 
     def test_a_sentence_the_voice_was_still_making_is_made_again(self):
-        # The second sentence is being made, from 6.7 to 7.4 seconds, while the first plays.
+        # The second sentence is being made, from 6.85 to 7.55 seconds, while the first plays. (The "um"
+        # begins once the first has: RMO doesn't begin into a sound someone is making.)
         with mock.patch.object(_Voice, "say", _say_slowly):
-            said = self.rmo([self.ASKED, (6.7, "Um.", 1.3, True)], [self.COUNT], over=(7.0,))
+            said = self.rmo([self.ASKED, (6.9, "Um.", 1.1, True)], [self.COUNT], over=(7.0,))
         self.assertEqual(said, [self.ONE, self.ONE, self.TWO, self.THREE])
         self.assertEqual([text for text, _ in self.voice.waited_on].count(self.TWO), 2)
 
@@ -125,6 +126,50 @@ class SpokenOver(_App):
         said = self.rmo([self.ASKED, (6.1, "Armo, and backwards?", 0.4), (9.2, "Hmm.", 1.3, True)],
                         [self.COUNT, "Three, two, one!"], over=(9.5,))
         self.assertEqual(said[-3:], [self.TWO, self.THREE, "Three, two, one!"])
+
+    def test_before_rmos_first_sound_the_answer_is_kept_back(self):
+        # Someone goes on talking from 6.2 seconds. RMO's first sentence is ready at 6.7.
+        for what, replies, said in (
+            ("No, backwards.", [self.COUNT, "Three, two, one!"], ["Three, two, one!"]),  # words: answered, with both in view
+            ("Hmm.", [self.COUNT], [self.ONE, self.TWO, self.THREE]),  # a thinking sound: the answer, once
+            ("Armo, count for me!", [self.COUNT], [self.ONE, self.TWO, self.THREE]),  # asked again: one answer
+        ):
+            with self.subTest(what=what):
+                self.assertEqual(self.rmo([self.ASKED, (6.2, what, 1.0, True)], replies, over=(6.52,)), said)
+                self.assertEqual(len(self.claude.sent), len(replies))
+                if len(replies) == 2:  # the answer nobody heard stays with the line it was for
+                    self.assertIn('You were about to say: "Here is one potato."', self.brain.history[-4]["content"])
+                    self.assertEqual(self.brain.history[-3]["content"], "...")
+
+    def test_rmo_doesnt_begin_into_a_line_someone_just_began(self):
+        # Begun at 6.6 seconds, and not yet long enough to stop RMO when its first sentence is ready at 6.7.
+        said = self.rmo([self.ASKED, (6.6, "No, backwards.", 1.0, True)], [self.COUNT, "Three, two, one!"], over=(6.92,))
+        self.assertEqual(said, ["Three, two, one!"])
+
+    def test_nor_into_one_begun_in_a_silence_between_its_sentences(self):
+        def slowly(voice, text, chosen=None, quiet_in=lambda: 0.0):
+            voice.clock.sleep(3.0)  # each sentence takes longer to make than the one before it takes to play
+            yield clip(text)
+
+        # The second sentence is ready at 12.15 seconds, a second after the first ended. A "hmm" begins at 12.
+        with mock.patch.object(_Voice, "say", slowly):
+            said = self.rmo([self.ASKED, (12.0, "Hmm.", 1.0, True)], [self.COUNT], over=(12.32,))
+        self.assertEqual(said, [self.ONE, self.TWO, self.THREE])  # and no start of the second that was cut
+
+    def test_but_a_noise_that_goes_on_doesnt_keep_rmo_silent(self):
+        said = self.rmo([self.ASKED, (6.6, "", 5.0)], [self.COUNT])  # a tap running: it never stops RMO
+        self.assertEqual(said, [self.ONE, self.TWO, self.THREE])
+
+    def test_a_line_over_an_answer_rmo_didnt_have_needs_its_name(self):
+        stream = self.claude.beta.messages.stream
+
+        def slow(**request):
+            self.clock.sleep(1.5)  # Claude takes a moment to decide that the line isn't for RMO
+            return stream(**request)
+
+        self.claude.beta.messages.stream = slow
+        said = self.rmo([(5, "Armo is so funny."), (6.2, "He really is.", 1.0, True)], ["[quiet]"], over=(6.52,))
+        self.assertEqual((said, len(self.claude.sent)), ([], 1))
 
     def test_into_a_silence_it_goes_nowhere_and_the_answer_after_it_is_heard(self):
         said = self.rmo([(5, "Armo, ask me one."), (10, "Hmm."), (13, "Four.")], ["What is two plus two?", "Yes!"])

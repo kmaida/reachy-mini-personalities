@@ -88,6 +88,12 @@ it drops the rest of the reply, keeps only the words that were heard as RMO's
 reply in Claude's history (the sentence it was about to say is kept beside
 them, marked as unheard), and what the person said is the next turn.
 
+RMO's turn begins when it starts on its answer (`mic.answering`), so all of
+that holds before its first sound too: someone who goes on talking while RMO
+is thinking stops an answer nobody has heard yet, and their line is answered
+with the one before it in Claude's history. And RMO never begins to speak
+into a line someone has just begun (`_let_finish`).
+
 Every turn logs its time to first word: from the moment the person stopped
 talking to the moment RMO's first sentence starts playing, split into the
 end-of-turn wait, speech-to-text, Claude and the voice.
@@ -175,6 +181,10 @@ HOLD_S = 2.5
 # speaker takes to go silent (robot_audio.py): what RMO had queued for the last
 # tenth of a second before it was stopped, nobody heard.
 SPEAKER_DELAY_S = 0.1
+# RMO keeps back a sound that would break a silence while someone has just begun to make one, for no longer
+# than this. Speech stops RMO within a third of a second (listen.py's BARGE_IN_S); a sound that still hasn't
+# is a noise that goes on (a tap running, a TV), and waiting it out would leave RMO silent.
+LET_FINISH_S = 1.0
 DUE_MOVE = "excited"
 # RMO's own beeps, which the app plays by itself (the clips are in sounds/).
 DUE_SOUND, NAP_SOUND, WAKE_SOUND = "ding", "power down", "power up"
@@ -268,6 +278,10 @@ class RMOChat(ReachyMiniApp):
         called_until = 0.0  # someone said RMO's name alone: a line that starts before this is for RMO, even over music
         answered: tuple[str, float] | None = None  # the last line RMO answered, and when its answer began
         waiting: deque[Turn] = deque()  # lines `_respond` took from the listener while RMO was stopped: next, in order
+        # When someone last stopped an answer RMO turned out not to have: Claude was deciding that the line
+        # wasn't for RMO. What they were saying then stopped nothing, and needs RMO's name like any line, so
+        # that talk RMO stays quiet for sends no more talk to Claude.
+        unstopped = 0.0
         self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
         brain.spoke_at = time.monotonic()
         gate.spoke(brain.spoke_at)
@@ -314,6 +328,8 @@ class RMOChat(ReachyMiniApp):
                     gate.spoke(brain.spoke_at, brain.guessing)  # "it was on!" right after needs no name
                 continue
             heard_at = time.monotonic()
+            if turn.interrupted and turn.started <= unstopped:
+                turn.interrupted = False
             text = listener.words(turn)  # often written down already, during the quiet that ended the turn
             stt_s = time.monotonic() - heard_at
             order = nap_command(text)
@@ -401,11 +417,11 @@ class RMOChat(ReachyMiniApp):
                 gate.close()
                 continue
             # Asked again while RMO was still working on its answer: the same
-            # words, finished before RMO made a sound. The person was waiting,
-            # not asking twice, and has their answer now. (Said over the
-            # answer, or after hearing any of it, a line is a new one.)
-            if (answered is not None and not turn.interrupted and turn.speech_end < answered[1]
-                    and same_words(text, answered[0])):
+            # words, finished before RMO made a sound (it may have kept RMO's
+            # answer back for a moment: `_thinking_sound`). The person was
+            # waiting, not asking twice, and has their answer now. (Said over
+            # the answer, or after hearing any of it, a line is a new one.)
+            if answered is not None and turn.speech_end < answered[1] and same_words(text, answered[0]):
                 log.info("heard the line RMO just answered a second time, said before its answer began: one answer")
                 continue
             # If RMO has asked someone to talk so that it can learn their voice, this is them.
@@ -433,6 +449,8 @@ class RMOChat(ReachyMiniApp):
                 self._settled(timers)  # RMO answered someone: they are there, and heard
             else:
                 gate.quiet()  # not for RMO: the next line needs the name again, unless it's a guess at a riddle
+                if mic.stopped:
+                    unstopped = mic.stopped_at
 
     _made: tuple[str, np.ndarray] | None = None  # a due line, voiced and waiting for its moment
 
@@ -485,8 +503,10 @@ class RMOChat(ReachyMiniApp):
         None if it said nothing: the line wasn't for RMO. RMO looks when the
         line asks it to, by the rules in `Brain.reply`. Stopped by a thinking
         sound, RMO goes on from the sentence that was cut; stopped by anything
-        else, it leaves the rest unsaid (see `_thinking_sound`)."""
+        else, it leaves the rest unsaid (see `_thinking_sound`). All of that
+        from here on, not from RMO's first sound: its turn has begun."""
         mic.resume()
+        mic.answering = True
         speech_end = turn.speech_end
         timing: dict = {}
         chosen: set[str] = set()  # the accent's R-word picks, kept across the reply
@@ -501,7 +521,9 @@ class RMOChat(ReachyMiniApp):
         try:
             while True:
                 if mic.stopped:
-                    if not self._thinking_sound(mic, motion, listener, waiting, stop_event):
+                    # Before RMO has made a sound, the line it is answering said again is no new line.
+                    if not self._thinking_sound(mic, motion, listener, waiting, stop_event,
+                                                asked=text if began is None else None):
                         break
                     self._say_again(mic, motion, played, gap, making=line)
                 if line is None:
@@ -528,7 +550,8 @@ class RMOChat(ReachyMiniApp):
                 answer = "answer" in timing and not answer_logged
                 if played:
                     mic.play(gap, SAMPLE_RATE)
-                said = self._speak(mic, motion, voice, line, chosen, sounds)
+                said = self._speak(mic, motion, voice, line, chosen, sounds,
+                                   wait=lambda: self._let_finish(mic, listener, stop_event))
                 if said is not None:
                     if played and said.start - played[-1].end > SENTENCE_GAP_S + 0.05:
                         log.info("%.2fs of silence before the next sentence, beyond the pause",
@@ -572,14 +595,16 @@ class RMOChat(ReachyMiniApp):
                     answer_logged = True
         except anthropic.APIError as e:
             log.error("Claude call failed: %s", e)
+            mic.answering = False
             if not mic.stopped:  # never talk over the person who just interrupted
                 began = time.monotonic()
                 self._say(mic, motion, voice, TROUBLE)
                 brain.spoke_at = time.monotonic()
                 return began
         finally:
+            mic.answering = False
             reply.close()  # ends Claude's stream if RMO was interrupted
-        if not played and not mic.stopped:
+        if not played and (timing.get("quiet") or not mic.stopped):
             # Nothing played (usually Claude stayed quiet: not for RMO).
             if not timing.get("quiet"):
                 brain.cut_short("")  # there was a reply, and the voice made nothing of it
@@ -598,14 +623,19 @@ class RMOChat(ReachyMiniApp):
         return mic.stopped_at if began is None else began
 
     @staticmethod
-    def _thinking_sound(mic, motion, listener, waiting: deque, stop_event) -> bool:
+    def _thinking_sound(mic, motion, listener, waiting: deque, stop_event, asked: str | None = None) -> bool:
         """Someone's voice has stopped RMO. Whether it was only a thinking
         sound ("hmm"), or a sound with no words in it: nothing was asked of
         RMO, and it can go on. That is known once the person has finished; if
         they are still at it HOLD_S after RMO stopped, they meant to
         interrupt. A line that had ended before RMO was stopped goes with the
         lines `waiting` their turn, and so does the one that stopped RMO when
-        it has words. A thinking sound goes nowhere."""
+        it has words. A thinking sound goes nowhere.
+
+        `asked` is the line RMO is answering, while nobody has heard a sound
+        of its answer. The same words again are someone waiting, not a new
+        line: RMO goes on, and the line waits its turn only so that the loop
+        can settle it (one answer, unless RMO then says nothing)."""
         motion.listen(math.inf)  # all ears for whoever stopped it: that line needs no name
         while (turn := listener.next_turn(stop_event, until=mic.stopped_at + HOLD_S)) is not None:
             # The one that stopped RMO was still being said then. (One that
@@ -617,12 +647,14 @@ class RMOChat(ReachyMiniApp):
             log.info("stopped, and no line had ended %.1fs later: leaving the rest unsaid", HOLD_S)
             return False
         text = listener.words(turn)
+        again = asked is not None and same_words(text, asked)
         if text and not thinking_sound(text):
             waiting.append(turn)
-            return False
+            if not again:
+                return False
+        what = "the line it is answering, said again" if again else "a thinking sound" if text else "a sound with no words"
         log.info("stopped by %s (%.1fs of speech): going on %.1fs later from the sentence that was cut",
-                 "a thinking sound" if text else "a sound with no words", turn.voiced_s,
-                 time.monotonic() - mic.stopped_at)
+                 what, turn.voiced_s, time.monotonic() - mic.stopped_at)
         return True
 
     @staticmethod
@@ -639,7 +671,7 @@ class RMOChat(ReachyMiniApp):
         again = [said for said in played if said.end > cut]
         del played[len(played) - len(again):]
         mic.resume()
-        motion.set(SPEAKING)
+        motion.set(SPEAKING if again else THINKING)  # stopped before its first sound, it is still working on it
         for said in again:
             skip = said.skip
             if said.start < cut and not said.line.sound:
@@ -659,11 +691,24 @@ class RMOChat(ReachyMiniApp):
             played.append(said._replace(start=start, end=end, skip=skip))
 
     @staticmethod
-    def _speak(mic, motion, voice, line, chosen, sounds=None) -> Said | None:
+    def _let_finish(mic, listener, stop_event) -> None:
+        """RMO doesn't begin to speak into a line someone has just begun. Its
+        sound, already made, waits until that line has stopped RMO (listen.py:
+        BARGE_IN_S of speech in a row) or come to nothing (a cough, a bump),
+        and no longer than LET_FINISH_S."""
+        until = time.monotonic() + LET_FINISH_S
+        while listener.talking and not mic.stopped and not stop_event.is_set() and time.monotonic() < until:
+            time.sleep(0.02)
+
+    @staticmethod
+    def _speak(mic, motion, voice, line, chosen, sounds=None, wait=None) -> Said | None:
         """Voice a line, or take its sound's clip, and queue it on the
         speaker; its move, if it has one, starts when its first sound does.
         Returns what was queued, and when it starts and ends, or None if none
-        of it was (RMO had been interrupted)."""
+        of it was (RMO had been interrupted). `wait` is called before a
+        first sound that would break a silence (the speaker has played all
+        it had by the time the sound is made), and returns when RMO may
+        make it."""
         queued: list[np.ndarray] = []
         start = end = None
         # A line has a sound only if `brain` was told RMO has that clip.
@@ -671,6 +716,8 @@ class RMOChat(ReachyMiniApp):
         for chunk in pieces:
             if chunk.size == 0:
                 continue
+            if start is None and wait is not None and not mic.speaking:
+                wait()
             span = mic.play(chunk, SAMPLE_RATE)
             if span is None:
                 break

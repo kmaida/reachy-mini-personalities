@@ -221,7 +221,7 @@ class Body(unittest.TestCase):
 class _Mic:
     """Stands in for the robot's mic: `seconds` of sound, in frames, then nothing."""
 
-    in_rate, hold = RATE, False
+    in_rate, hold, answering = RATE, False, False
 
     def __init__(self, seconds: float, stop: threading.Event, echoing: bool = False):
         self.frames, self.stop_event, self.echoing = int(seconds * RATE / FRAME), stop, echoing

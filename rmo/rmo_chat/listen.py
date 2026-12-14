@@ -46,6 +46,13 @@ person. Then the listener clears the speaker at once and goes on recording:
 what the person says is the next turn, and the app decides by its words
 whether RMO was interrupted or goes on (a thinking sound: see app.py).
 
+The same goes for the silences of RMO's turn (`mic.answering`): while it is
+thinking, making its first sentence or waiting on a search, BARGE_IN_S of
+speech in a row stops it before it makes a sound. Before 2026-12-13 such a
+line waited on the queue: RMO began its answer into the person's sentence and
+was cut off within a word or two, or said the whole answer and then answered
+the line after it, as if it had come later.
+
 Everything the mic hears is also handed to `on_sound`, for the beat of music
 in the room (beat.py). While RMO dances along to that music (`music`) the
 singing in it is speech to Silero, so three things change: a voice no longer
@@ -396,10 +403,15 @@ class Listener:
         return turn.text
 
     @property
+    def talking(self) -> bool:
+        """Someone is in the middle of saying something. (Over music RMO is
+        dancing to, that is mostly the singer, and doesn't count.)"""
+        return self.hearing and not self._music
+
+    @property
     def busy(self) -> bool:
-        """Someone is speaking, or what they said is waiting for the app.
-        (Over music RMO is dancing to, "speaking" is mostly the singer.)"""
-        return (self.hearing and not self._music) or not self._turns.empty()
+        """Someone is speaking, or what they said is waiting for the app."""
+        return self.talking or not self._turns.empty()
 
     @property
     def _music(self) -> bool:
@@ -454,10 +466,12 @@ class Listener:
                 # While RMO's voice is in the air, only a longer run counts, and
                 # it stops RMO first. A timer coming due is the exception:
                 # mic.stop() leaves that line alone, it is said to the end, and
-                # nothing said over it starts a turn.
+                # nothing said over it starts a turn. The same run stops RMO in
+                # the silences of its turn (the turn it is in has started by then).
                 talking = mic.echoing
-                if talking and run >= BARGE_IN_FRAMES and not music and mic.stop():
-                    log.info("someone spoke over RMO: stopped talking")
+                if (talking or mic.answering) and run >= BARGE_IN_FRAMES and not music and mic.stop():
+                    log.info("someone spoke over RMO: stopped talking" if talking else
+                             "someone spoke while RMO was working on its answer: keeping it back")
                     interrupted, talking = True, False
                 if not started:
                     pre.append(frame)

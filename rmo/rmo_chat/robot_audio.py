@@ -16,6 +16,11 @@ calls `stop()`, which empties the speaker within about 50 ms (the SDK's
 sentence that was still being made can't start playing after the interruption.
 A line played with `hold` (a timer coming due) is the exception: `stop()` leaves
 it alone, so it is said to the end whoever talks over it.
+
+RMO's turn begins when the app starts on its answer, not with its first sound:
+while the app is `answering`, the listener calls `stop()` for a voice in a
+silence too (RMO is thinking, making its first sentence, or waiting on a
+search), and `play()` then keeps that answer off the speaker the same way.
 """
 
 from __future__ import annotations
@@ -37,6 +42,8 @@ ECHO_TAIL_S = 0.4
 
 
 class RobotAudio:
+    answering = False  # the app is working on an answer or saying it: set and cleared by the app
+
     def __init__(self, mini: "ReachyMini"):
         self.mini = mini
         self.in_rate = mini.media.get_input_audio_samplerate()

@@ -446,6 +446,10 @@ class _Ears:
     def busy(self) -> bool:
         return any(line[0] <= self.clock() for line in self.lines)
 
+    @property
+    def talking(self) -> bool:
+        return any(line[0] <= self.clock() < line[1] for line in self.lines)
+
     def next_turn(self, stop, or_when=None, until=None):
         while self.clock() < self.until:
             if self.lines and self.lines[0][1] <= self.clock():
@@ -666,7 +670,7 @@ class SaidTwice(_App):
         self.assertEqual(said, ["Do you want a story?", "Armo knows lots.", "Okay!"])
 
     def test_and_one_that_cut_the_answer_off(self):
-        said = self.answers([(5, "Armo, who am I?"), (6.1, "Who am I?", 0.4, True)], ["You are Orin!", "Orin, Orin, Orin!"])
+        said = self.answers([(5, "Armo, who am I?"), (7.2, "Who am I?", 0.4, True)], ["You are Orin!", "Orin, Orin, Orin!"])
         self.assertEqual(said, ["You are Orin!", "Orin, Orin, Orin!"])
 
     def test_another_line_said_meanwhile_is_answered(self):
@@ -695,7 +699,7 @@ class _Listening(unittest.TestCase):
         self.stop = threading.Event()
 
     def listen_to(self, frames: list[float], rmo_talking: bool = False, hold: bool = False,
-                  on_draft=None) -> tuple[int, list]:
+                  on_draft=None, answering: bool = False) -> tuple[int, list]:
         """Run the listener over what the voice detector made of each frame
         (how sure it is of speech). How many times RMO was stopped, and what
         the listener handed over, in order. `on_draft` stands in for the
@@ -704,6 +708,7 @@ class _Listening(unittest.TestCase):
         seen: list[Draft] = []
         mic = RobotAudio.__new__(RobotAudio)  # the real one's stop(), with no robot behind it
         mic.in_rate, mic.hold, mic.stopped, mic.stops = listen_mod.RATE, hold, False, 0
+        mic.answering = answering
         mic._lock, mic._until = threading.Lock(), float("inf") if rmo_talking else 0.0
         mic.mini = mock.MagicMock()
         mic.mini.media.audio.clear_player.side_effect = lambda: setattr(mic, "stops", mic.stops + 1)
@@ -755,6 +760,14 @@ class Hearing(_Listening):
 
     def test_but_a_timer_line_is_said_to_the_end(self):
         self.assertEqual(self.heard_over(hold=True), (0, []))  # not stopped, and nothing said over it is kept
+
+    def test_talking_while_rmo_works_on_its_answer_stops_it_too(self):
+        # The same second and a half into a silence: RMO's turn, or nobody's.
+        for answering in (True, False):
+            with self.subTest(answering=answering):
+                stops, handed = self.listen_to([0.0] * 5 + [0.9] * 45 + [0.0] * 30, answering=answering)
+                turns = [item for item in handed if isinstance(item, Turn)]
+                self.assertEqual((stops, [turn.interrupted for turn in turns]), (int(answering), [answering]))
 
     def test_and_a_finished_line_comes_first(self):
         self.ears._turns.put("what someone said")
