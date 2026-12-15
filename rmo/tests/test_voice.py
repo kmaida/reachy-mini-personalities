@@ -118,6 +118,32 @@ class ALongSentenceWithTheSpeakerSilent(_Case):
         self.assertTrue((played[:LEAD_IN] == 0).all())  # a short lead-in is kept
         self.assertTrue((played[LEAD_IN:] == 0.5).all())  # and every bit of the sound
 
+    def test_fast_generation_saves_one_chunk_without_changing_the_onset(self):
+        for delay, expected, fallback in [(0.0, 2, 2), (0.34, 2, 3), (0.50, 3, 4)]:
+            chunks = starting_after(delay)
+            with mock.patch.object(rmo_tts, "time") as clock:
+                clock.monotonic.side_effect = [0., .21, .335, .46, .585]
+                fast = self.played(chunks)
+                self.assertEqual(self.handed[0], expected)
+                self.assertEqual(self.noted, [10 * CHUNK])
+            with mock.patch.object(rmo_tts, "time") as clock:
+                clock.monotonic.side_effect = [0., .30, .43, .56, .69, .82]
+                slow = self.played(chunks)
+                self.assertEqual(self.handed[0], fallback)
+            np.testing.assert_array_equal(fast, slow)
+
+    def test_one_stall_or_an_incomplete_chunk_keeps_the_normal_wait(self):
+        for times, partial in [([0., .18, .37, .49, .61, .73], False),
+                               ([0., .18, .30, .42, .54, .66], True)]:
+            chunks = starting_after(.50)
+            if partial:
+                chunks[0] = chunks[0][:-1]
+            with mock.patch.object(rmo_tts, "time") as clock:
+                clock.monotonic.side_effect = times
+                self.say(chunks)
+                self.assertEqual(self.handed[0], 4)
+
+    @mock.patch.object(rmo_tts, "time", mock.Mock(monotonic=lambda: 0.0))
     def test_silence_at_the_start_makes_it_wait_for_enough_sound(self):
         self.say(starting_after(0.34))
         self.assertEqual(self.handed[0], 3)  # 0.96 s made is 0.66 s to play; 0.64 s made was 0.34 s

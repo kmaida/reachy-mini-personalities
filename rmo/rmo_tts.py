@@ -141,13 +141,17 @@ FIXED_SENTENCES = frozenset({
 # fresh sentences, against 0.25 s at -40. Nobody has yet judged by ear whether
 # -40 clips anything.
 #
-# MIN_QUEUED_S: a sentence played while it is being made starts once this
+# MIN_QUEUED_S: a sentence played while it is being made normally starts once this
 # much of it is ready to play, after the cut. With less in hand, a slow chunk
 # would leave RMO silent mid-sentence, where someone speaking is no longer
 # taken as talking over it.
 LEAD_IN_S = 0.04
 SILENCE_DB = -50.0
 MIN_QUEUED_S = 0.64
+# Measured first chunk 0.21 s, subsequent 0.125 s (worst 0.24 s).
+# Keep at least one full chunk after trimming, twice the allowed steady gap.
+FAST_FIRST_CHUNK_S = 0.24
+FAST_GAP_S = STREAM_INTERVAL_S / 2
 _WINDOW_S = 0.01
 
 # A pause inside a sentence: PAUSE_S of it more than PAUSE_DB under its loudest
@@ -315,9 +319,15 @@ class RMOVoice:
         best: tuple[float, np.ndarray] | None = None
         for _ in range(MAX_TRIES):
             t0 = time.monotonic()
+            previous = t0
+            fast = True
             chunks = self._chunks(spoken, limit)
             made: list[np.ndarray] = []
             for chunk in chunks:
+                now = time.monotonic()
+                budget = FAST_GAP_S if made else FAST_FIRST_CHUNK_S
+                fast = fast and 0 < now - previous <= budget and chunk.size == int(STREAM_INTERVAL_S * SAMPLE_RATE)
+                previous = now
                 made.append(chunk)
                 left = quiet_in()
                 if short or left > START_AHEAD_S:
@@ -325,9 +335,11 @@ class RMOVoice:
                 audio = np.concatenate(made)
                 seconds = audio.size / SAMPLE_RATE
                 skip = max(0.0, first_sound(audio, SAMPLE_RATE) - LEAD_IN_S) if left <= 0 else 0.0
-                if seconds - skip < MIN_QUEUED_S:
+                # One chunk alone tells us nothing about sustained generation.
+                minimum = STREAM_INTERVAL_S if fast and len(made) >= 2 and left <= 0 else MIN_QUEUED_S
+                if seconds - skip < minimum:
                     continue
-                log.info("voice: first %.2fs of audio in %.2fs: %s", seconds, time.monotonic() - t0, spoken[:60])
+                log.info("voice: first %.2fs of audio in %.2fs: %s", seconds, now - t0, spoken[:60])
                 if skip:
                     log.info("voice: not playing %.2fs of silence at the start", skip)
                 fx = Robotizer(SAMPLE_RATE, self.robot_fx)

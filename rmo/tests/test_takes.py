@@ -145,8 +145,10 @@ class FixedSentences(_Kept):
     def test_miss_streams_before_pitch_check_then_hit_skips_generation(self):
         voice = self.voice(starting_after(0.34, 10))
         stream = voice.say(self.search)
-        first = next(stream)
-        self.assertEqual(self.model.handed, 3)
+        with mock.patch.object(rmo_tts, "time") as clock:
+            clock.monotonic.side_effect = [0., .21, .335, .335]
+            first = next(stream)
+        self.assertEqual(self.model.handed, 2)
         self.pitch.assert_not_called()
         self.assertEqual(list(self.folder.iterdir()), [])
         played = np.concatenate([first, *stream])

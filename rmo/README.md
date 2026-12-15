@@ -931,7 +931,9 @@ The lines are in `logs/rmo.log` from 15:28:35 on 2026-12-08.
 So `RMOVoice.say` now makes every sentence of a reply the same way. It is told how long the speaker still has to play. With time in hand, a sentence is made whole and judged whole, as before. When the speaker has run out, or is within 0.25 seconds of it (`START_AHEAD_S`):
 
 - a sentence of 25 characters or fewer as spoken (`SHORT_CHARS`) is still made whole and judged, which takes 0.5 to 1.1 seconds;
-- a longer one starts playing as soon as 0.64 seconds of it is ready, with no pitch check, and the rest follows as it is made (2.3 times faster than it plays). Its whole-sentence pitch goes to the log afterwards (`voice: played unjudged at 207 Hz`).
+- a longer one normally starts playing as soon as 0.64 seconds of it is ready, with no pitch check, and the rest follows as it is made (2.3 times faster than it plays). Its whole-sentence pitch goes to the log afterwards (`voice: played unjudged at 207 Hz`).
+
+**Adaptive buffering** (2026-12-15). With an empty speaker, two or more full 320 ms chunks can qualify for a 320 ms minimum after trimming. The first must arrive within 240 ms and each next within 160 ms. Otherwise the 640 ms minimum stands. With 340 ms of initial silence the synthetic fast stream starts on chunk two instead of three. An immediate onset still needs two chunks. A later stall could exhaust the smaller buffer. This has not been timed on the robot.
 
 The silence at the start of a sentence is cut whenever the speaker has run out, and kept otherwise, as before. The cut is worked out on what has been made so far, so a sentence that starts on its first 0.64 seconds can still play some of its silence (about one in four of the 240 tries would have); the first sound comes no later for it, since the wait would otherwise be spent making more.
 
