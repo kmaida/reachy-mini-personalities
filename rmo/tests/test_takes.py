@@ -1,4 +1,4 @@
-"""Kept takes of short lines (takes.py, and where `RMOVoice.say` uses them),
+"""Kept takes of short and fixed lines (takes.py, and where `RMOVoice.say` uses them),
 with the made-up voice model of test_voice.py and a folder of their own.
 """
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rmo_tts  # noqa: E402
 from rmo_tts import FRESH_S, KEEP_RANGE, LEAD_IN_S, PITCH_RANGE, SAMPLE_RATE  # noqa: E402
 from takes import Takes, settings_key  # noqa: E402
-from test_voice import LONG, SHORT, SILENT, _Case, starting_after  # noqa: E402
+from test_voice import LONG, SHORT, SILENT, _Case, _Now, starting_after  # noqa: E402
 
 GOOD = (KEEP_RANGE[0] + KEEP_RANGE[1]) // 2
 PLENTY = lambda: FRESH_S + 1.0  # noqa: E731  the speaker has that long still to play: nobody is waiting
@@ -128,6 +128,96 @@ class ALineSaidOften(_Kept):
         self.assertNotEqual(heard[0], 0.4)  # nor the one that was made, and heard, last
 
 
+class FixedSentences(_Kept):
+    search = "Armo is looking that up, one moment!"
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.object(rmo_tts.threading, "Thread", _Now))
+        self.pitch = self.enterContext(mock.patch.object(rmo_tts, "median_pitch", return_value=GOOD))
+
+    def voice(self, *tries):
+        voice = super().voice(*tries)
+        del voice._note_pitch  # run the real post-stream check with the fake pitch
+        voice.takes = self.takes
+        return voice
+
+    def test_miss_streams_before_pitch_check_then_hit_skips_generation(self):
+        voice = self.voice(starting_after(0.34, 10))
+        stream = voice.say(self.search)
+        first = next(stream)
+        self.assertEqual(self.model.handed, 3)
+        self.pitch.assert_not_called()
+        self.assertEqual(list(self.folder.iterdir()), [])
+        played = np.concatenate([first, *stream])
+        self.pitch.assert_called_once()
+        raw, sr = self.pitch.call_args.args
+        self.assertEqual(raw.size, 10 * int(sr * 0.32))
+        self.assertGreater(raw.size, played.size)
+        voice.takes = Takes(self.folder)
+        voice.robot_fx = 0.4
+        again, = voice.say(self.search)
+        np.testing.assert_allclose(again, voice._whole(raw, SILENT), atol=1e-4)
+        self.assertEqual(self.model.made, 1)
+
+    def test_whole_wake_line_builds_variation_and_then_needs_no_generation(self):
+        line = "Beep boop, Armo is awake again! What did I miss?"
+        voice = self.voice(*(take(level) for level in (0.2, 0.3, 0.4) for _ in range(2)))
+        for _ in range(3):
+            voice.line(line)
+        self.assertEqual(self.model.made, 6)
+        first, second = voice.line(line), voice.line(line)
+        self.assertNotEqual(first[0], second[0])
+        self.assertEqual(self.model.made, 6)
+
+    def test_exact_words_and_public_pronunciation_required(self):
+        voice = self.voice(*[take(0.5)] * 4)
+        voice.sentence(self.search + " For Pat!")
+        voice.say_as = lambda: {"moment": "private spelling"}
+        voice.sentence(self.search)
+        voice.say_as = lambda: {"alias": self.search}
+        voice.sentence("Alias")
+        voice.say_as = lambda: {"good": "x", "morning": "y"}
+        voice.sentence("Good morning, good morning!")
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_near_miss_pitch_and_runaway_streams_are_never_kept(self):
+        voice = self.voice(take(0.5), take(0.5, 30))
+        self.pitch.return_value = KEEP_RANGE[1] + 1
+        list(voice.say(self.search))
+        self.pitch.return_value = GOOD
+        list(voice.say(self.search))
+        self.pitch.assert_called_once()
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_interrupted_stream_does_not_seed_cache(self):
+        voice = self.voice(take(0.5))
+        stream = voice.say(self.search)
+        next(stream)
+        voice.cancel = lambda: True
+        self.assertEqual(list(stream), [])
+        self.pitch.assert_not_called()
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_cancellation_during_pitch_check_prevents_keep(self):
+        voice = self.voice(take(0.5))
+
+        def interrupt(audio, sr):
+            voice.cancel = lambda: True
+            return GOOD
+
+        self.pitch.side_effect = interrupt
+        list(voice.say(self.search))
+        self.pitch.assert_called_once()
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_cancelled_hit_plays_nothing(self):
+        voice = self.voice(take(0.5))
+        list(voice.say(self.search))
+        voice.cancel = lambda: True
+        self.assertEqual(list(voice.say(self.search)), [])
+
+
 class TheFolder(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -157,10 +247,12 @@ class TheFolder(unittest.TestCase):
 
     def test_a_take_that_cannot_be_read_is_dropped_and_the_line_made_anew(self):
         takes = Takes(self.folder)
-        takes.keep("Hello!", self.audio)
-        next(self.folder.glob("*.npy")).write_bytes(b"not audio")
-        self.assertIsNone(takes.pick("Hello!"))
-        self.assertEqual((takes.count("Hello!"), list(self.folder.iterdir())), (0, []))
+        for data in (b"not audio", b""):
+            with self.subTest(data=data):
+                takes.keep("Hello!", self.audio)
+                next(self.folder.glob("*.npy")).write_bytes(data)
+                self.assertIsNone(takes.pick("Hello!"))
+                self.assertEqual((takes.count("Hello!"), list(self.folder.iterdir())), (0, []))
 
     def test_a_folder_that_cannot_be_written_keeps_nothing(self):
         takes = Takes(self.folder / "words.txt" / "takes")

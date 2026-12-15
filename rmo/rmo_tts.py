@@ -9,7 +9,7 @@ The same voice as `sohee_voice.py --rmo`, picked by ear on the robot (2026-12-06
   - each sentence made on its own, so the voice can't drift over a long line
   - pitch guard: a sentence whose median pitch left the child range is remade
 
-Two things `sohee_voice.py` doesn't do:
+Three things `sohee_voice.py` doesn't do:
   - A sentence that runs far longer than its text should is remade. Qwen3-TTS
     occasionally runs away and babbles ("the year the year the year..."),
     which the pitch guard can't see.
@@ -17,7 +17,7 @@ Two things `sohee_voice.py` doesn't do:
     it. With time in hand the sentence is made whole and judged whole, as
     `sentence()` does. With none, a short sentence is still made whole first,
     and a longer one plays while it is being made (see SHORT_CHARS).
-  - A short sentence that came out well is kept, and plays again the next
+  - Good takes of short sentences and a few fixed lines can play again the next
     time the same words come up, with nothing to make (takes.py, KEEP_RANGE).
 
 Usage:
@@ -106,6 +106,23 @@ START_AHEAD_S = 0.25
 # them costs nobody a wait. RMO_TAKES=0 turns all of this off.
 KEEP_RANGE = (200, 300)
 FRESH_S = 1.5
+
+# LOOKING in brain.py starts a reply when a search comes before any words.
+# The app waits for the entire greeting, nap or wake line before playing it,
+# so even its second sentence can delay the first sound. Only include the
+# sentences beyond SHORT_CHARS. Check the spelling too: a household "say as"
+# must never put new words or their audio on disk via this list.
+FIXED_SENTENCES = frozenset({
+    "Armo is looking that up, one moment!",
+    "Ooh, let Armo check the internet!",
+    "Beep boop, Armo is searching the web!",
+    "Hello, hello, Armo is awake and ready to talk!",
+    "What shall we talk about today?",
+    "Say Armo, wake up, when you want me back!",
+    "Armo will sleep until someone says Armo, wake up.",
+    "Beep boop, Armo is awake again!",
+    "Good morning, good morning!",
+})
 
 # Qwen3-TTS starts a sentence with silence: a median 0.34 s over 160 first
 # sentences (2026-12-07), about 60 dB under the sentence's loudest part. When
@@ -228,7 +245,7 @@ class RMOVoice:
     # The app sets this to the family's words that have a "say as" spelling,
     # read for each sentence (see `as_spoken`).
     say_as: Callable[[], dict[str, str]] = dict
-    # Short sentences that came out well, kept to play again. None: every
+    # Sentences that came out well, kept to play again. None: every
     # sentence is made anew.
     takes: Takes | None = None
 
@@ -275,18 +292,25 @@ class RMOVoice:
         The sentence is made whole and judged (pitch, running away), and a
         bad one is remade, keeping the closest of MAX_TRIES. But a sentence
         longer than SHORT_CHARS starts playing, unjudged, as soon as the
-        speaker is about to run out and MIN_QUEUED_S of it is ready. And a
-        short one that has a kept take plays that, with nothing made (see
-        KEEP_RANGE)."""
+        speaker is about to run out and MIN_QUEUED_S of it is ready. A kept
+        take can skip generation for short sentences and FIXED_SENTENCES
+        (see KEEP_RANGE)."""
         spoken = as_spoken(text, self.accent, chosen, self.say_as())
         limit = max_duration(spoken)
         short = len(spoken) <= SHORT_CHARS
-        takes = self.takes if short else None
+        eligible = short
+        if text in FIXED_SENTENCES:
+            eligible = spoken == as_spoken(text, self.accent)
+        takes = self.takes if eligible else None
+        if self.cancel():
+            return
         if takes is not None and (kept := takes.count(spoken)) and (kept >= takes.full or quiet_in() < FRESH_S):
             audio = takes.pick(spoken)
             if audio is not None:
                 log.info("voice: a kept take (the line has %d): %s", kept, spoken[:60])
-                yield self._whole(audio, quiet_in)
+                ready = self._whole(audio, quiet_in)
+                if not self.cancel():
+                    yield ready
                 return
         best: tuple[float, np.ndarray] | None = None
         for _ in range(MAX_TRIES):
@@ -315,7 +339,7 @@ class RMOVoice:
                 if audio.size / SAMPLE_RATE >= limit * 0.95:
                     log.warning("sentence ran to the %.1fs limit while playing: %s", limit, spoken[:60])
                 elif not self.cancel():
-                    threading.Thread(target=self._note_pitch, args=(audio, spoken), daemon=True).start()
+                    threading.Thread(target=self._note_pitch, args=(audio, spoken, takes), daemon=True).start()
                 return
             if self.cancel():
                 return
@@ -328,6 +352,8 @@ class RMOVoice:
                 continue
             t1 = time.monotonic()
             f0 = median_pitch(audio, SAMPLE_RATE)
+            if self.cancel():
+                return
             log.info("voice: made %.2fs of audio in %.2fs, pitch %.0f Hz (checked in %.2fs): %s",
                      seconds, t1 - t0, f0, time.monotonic() - t1, spoken[:60])
             if best is None or abs(f0 - PITCH_TARGET) < best[0]:
@@ -374,10 +400,11 @@ class RMOVoice:
                 return
             yield np.array(r.audio, dtype=np.float32)
 
-    @staticmethod
-    def _note_pitch(audio: np.ndarray, spoken: str) -> None:
-        """For the log only: the pitch of a sentence that played unjudged, so
-        the log shows how often one of those was off."""
+    def _note_pitch(self, audio: np.ndarray, spoken: str, takes: Takes | None) -> None:
+        """Log the pitch after streaming. Reuse that check for fixed lines
+        without delaying playback or judging a partial sentence."""
         f0 = median_pitch(audio, SAMPLE_RATE)
         log.info("voice: played unjudged at %.0f Hz%s: %s", f0,
                  "" if PITCH_RANGE[0] <= f0 <= PITCH_RANGE[1] else f" (outside {PITCH_RANGE[0]}-{PITCH_RANGE[1]})", spoken[:60])
+        if takes is not None and KEEP_RANGE[0] <= f0 <= KEEP_RANGE[1] and not self.cancel():
+            takes.keep(spoken, audio)

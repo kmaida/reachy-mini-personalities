@@ -1,4 +1,4 @@
-"""Takes of RMO's short lines that came out well, kept to be played again.
+"""Takes of RMO's short lines and selected fixed sentences that came out well, kept to be played again.
 
 A short line is the one the voice gets wrong (rmo_tts.py's SHORT_CHARS): it is
 made whole before a sound of it plays, about 0.7 s, and remade when its pitch
@@ -84,7 +84,7 @@ class Takes:
             try:
                 audio = np.load(path).astype(np.float32) / 32767.0
                 os.utime(path)  # said just now: the last to be dropped
-            except (OSError, ValueError) as e:
+            except (OSError, ValueError, EOFError) as e:
                 log.warning("can't read a kept take (%s): making the line anew", e)
                 self._drop(key)
                 return None

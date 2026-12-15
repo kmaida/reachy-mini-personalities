@@ -59,7 +59,7 @@ class _Case(unittest.TestCase):
         voice.temperature, voice.language, voice.accent, voice.robot_fx = 0.6, "korean", "lr", 0.0
         voice.cancel = lambda: False
         self.noted: list[int] = []  # the sentences whose pitch went to the log only
-        voice._note_pitch = lambda audio, spoken: self.noted.append(audio.size)
+        voice._note_pitch = lambda audio, spoken, takes: self.noted.append(audio.size)
         return voice
 
     def say(self, *tries: list[np.ndarray], text: str = LONG, pitches=(250,), quiet_in=SILENT) -> list[np.ndarray]:
