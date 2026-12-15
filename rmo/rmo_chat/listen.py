@@ -61,11 +61,10 @@ MUSIC_TURN_S instead of MAX_TURN_S (a verse with no pause in it would hold
 "Armo, stop" back for half a minute), and the singing doesn't count as someone
 speaking (`busy`), which a due timer would otherwise wait out.
 
-Each finished line's sound is measured, for the log only (2026-12-10): how
+Each finished line's sound is measured (2026-12-10): how
 loud its speech was against the room just then, and Whisper's own marks for
 what it wrote. Faint talk from across the house is where Whisper makes words
-up, and until now the log couldn't tell a faint line from a clear one. Nothing
-acts on these numbers yet: see `sound_of` and the README.
+up. A doubtful hinted name gets one local check on the finished turn.
 """
 
 from __future__ import annotations
@@ -156,6 +155,9 @@ class Written(str):
     each time the line was written down (`marks`), for the log."""
 
     tries: tuple[str, ...] = ()
+    score: float | None = None
+    failed = False
+    doubtful_name = False
 
     def __new__(cls, text: str, tries: tuple[str, ...] = ()) -> "Written":
         written = super().__new__(cls, text)
@@ -400,8 +402,25 @@ class Listener:
                 turn.text = turn.draft.text
             else:
                 turn.text = self.transcribe(turn.audio)
+            if (isinstance(turn.text, Written) and turn.text.failed and not turn.interrupted
+                    and turn.name_in is None and not only_name(turn.text)):
+                self._check_name(turn)
             log.info("a line's sound: %s", sound_of(turn))
         return turn.text
+
+    def _check_name(self, turn: Turn) -> None:
+        """Only challenge a hinted prefix. Never substitute new words or commands."""
+        text = turn.text
+        rest = re.sub(r"^(?:armo|reachy(?: mini)?)\b[,!?. ]*", "", text, flags=re.I)
+        if not rest or rest == text or has_name(rest):
+            return
+        try:
+            check = self._write_down(turn.audio, None)
+        except Exception:
+            return  # An optional second listen must never cost the first.
+        text.tries += check.tries
+        text.doubtful_name = (not check.failed and check.score is not None and check.score > text.score
+                              and check.casefold() == rest.casefold())
 
     _possible_speech = False
 
@@ -554,6 +573,8 @@ class Listener:
         if too_many_words(text, seconds):
             log.info("a line came out longer than %.1fs of sound could hold, twice: taken as no words", seconds)
             text = ""
+        if len(tries) == 1 and isinstance(text, Written):
+            return text
         return Written(text, tuple(mark for t in tries for mark in getattr(t, "tries", ())))
 
     @staticmethod
@@ -568,5 +589,10 @@ class Listener:
             initial_prompt=told,
         )
         segments = out.get("segments", [])
-        kept = [s["text"] for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
-        return Written(" ".join(t.strip() for t in kept).strip(), (marks(segments),))
+        kept = [s for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
+        line = Written(" ".join(s["text"].strip() for s in kept).strip(), (marks(segments),))
+        if kept and all("avg_logprob" in s for s in kept):
+            line.score = min(s["avg_logprob"] for s in kept)
+            line.failed = line.score < -1 or any(
+                s.get("temperature", 0) > 0 or s.get("compression_ratio", 0) > 2.4 for s in kept)
+        return line

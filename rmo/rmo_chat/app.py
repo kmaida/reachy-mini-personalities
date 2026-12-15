@@ -346,6 +346,10 @@ class RMOChat(ReachyMiniApp):
             text = listener.words(turn)  # often written down already, during the quiet that ended the turn
             stt_s = time.monotonic() - heard_at
             order = nap_command(text)
+            if (getattr(text, "doubtful_name", False)
+                    and (order or not gate.passes("", turn.started, turn.interrupted))):
+                log.info("unconfirmed name on a doubtful line: not sent")
+                continue
             # Someone who says RMO's name has heard the timer it just said,
             # napping or not: it isn't said again.
             if has_name(text):

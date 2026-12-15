@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat.brain import Brain  # noqa: E402
-from rmo_chat.listen import MAX_WORDS_S, NAME_HINT, RATE, Listener, Written, hint, looks_like_hint, too_many_words  # noqa: E402
+from rmo_chat.listen import MAX_WORDS_S, NAME_HINT, RATE, Draft, Listener, Turn, Written, hint, looks_like_hint, too_many_words  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat.words import MAX_CHARS, Word, Words  # noqa: E402
@@ -130,6 +130,35 @@ class Echo(unittest.TestCase):
         ears = self.listener("Armo, Reachy Mini.", "Come on. " * 40)
         self.assertEqual(ears.transcribe(sound), "")
         self.assertEqual(ears._write_down.call_count, 2)
+
+    def test_only_the_finished_line_can_challenge_a_name(self):
+        audio = np.zeros(3 * RATE, dtype=np.float32)
+        ears = Listener.__new__(Listener)
+        ears.family_words = mock.Mock()
+        ears.family_words.hint.return_value = ""
+        for first, score, second, expected, calls in [
+            ("Armo, pass the salt.", -1.2, "Pass the salt.", True, 2),
+            ("Armo, pass the salt.", -1.2, "Go to sleep.", False, 2),
+            ("Armo, pass the salt.", -1.2, "", False, 2),
+            ("Armo, pass the salt.", -0.3, "Pass the salt.", False, 1),
+            ("Pass the salt.", -1.2, "Armo, go to sleep.", False, 1),
+        ]:
+            whisper = mock.Mock()
+            whisper.transcribe.side_effect = [
+                {"segments": [{"text": first, "avg_logprob": score}]},
+                {"segments": [{"text": second, "avg_logprob": -0.2}]},
+            ]
+            with mock.patch.dict(sys.modules, mlx_whisper=whisper):
+                draft = Draft(audio[:RATE], 0, 0)
+                draft.text = ears.transcribe(draft.audio)
+                self.assertEqual(whisper.transcribe.call_count, 1)
+                turn = Turn(audio, 3, 2, False, 0, draft)
+                self.assertEqual(ears.words(turn), first)
+                self.assertEqual(ears.words(turn).doubtful_name, expected)
+                self.assertEqual(whisper.transcribe.call_count, calls)
+                if calls == 2:
+                    self.assertIs(whisper.transcribe.call_args.args[0], audio)
+                    self.assertIsNone(whisper.transcribe.call_args.kwargs["initial_prompt"])
 
     def test_whispers_marks_for_each_try_come_with_the_words(self):
         sound = np.zeros(4 * RATE, dtype=np.float32)

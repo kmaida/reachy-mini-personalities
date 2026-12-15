@@ -513,6 +513,14 @@ class _App(_Case):
 
 
 class InTheApp(_App):
+    def test_doubtful_name_cannot_open_the_gate_or_order_a_nap(self):
+        line = listen_mod.Written("Armo, go to sleep.")
+        line.doubtful_name = True
+        question = listen_mod.Written("Armo, what time is it?")
+        question.doubtful_name = True
+        self.assertEqual(self.run_app(30, [(5, line), (20, question)], []), [])
+        self.assertEqual(self.ears.head_starts, [True])
+
     def test_said_on_time_and_once_more_when_nobody_answers(self):
         said = self.run_app(120, [(5, "Armo, set a timer for twenty seconds.")], ["Okay, twenty seconds! [timer: 20 | egg]"])
         self.assertEqual([text for _, text in said], ["Okay, twenty seconds!", "Ding ding ding, the egg timer is done!",
