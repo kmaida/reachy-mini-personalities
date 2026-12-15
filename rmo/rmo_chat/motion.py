@@ -318,6 +318,7 @@ class Motion:
         self._following = False  # the daemon's face tracking is on
         self._face_ask_at = 0.0
         self._face_at: float | None = None  # when the daemon last had a face
+        self.notice_until = 0.0
         self.state = STILL
         self._state_at = 0.0
         self._lock = threading.Lock()
@@ -338,6 +339,11 @@ class Motion:
         self._thread = threading.Thread(target=self._loop, name="rmo-motion", daemon=True)
 
     # -- for the app -------------------------------------------------------
+
+    @property
+    def idle(self) -> bool:
+        return (self.state == LISTENING and not self.ready and not self._dancing
+                and self._move is None and self._queued is None)
 
     def start(self) -> "Motion":
         self._thread.start()
@@ -506,6 +512,8 @@ class Motion:
                 state = READY if self.ready else IDLE
             head, antennas, yaw = POSES[state](now)
             ease = EASE
+            if now < self.notice_until and self.idle:
+                antennas[0] += 0.22  # briefly lift one antenna, leaving the head and body alone
             if self._dancing:
                 # In time to the beat, followed as closely as a recording; or listening for one.
                 to_the_beat = self.dance.pose(now)

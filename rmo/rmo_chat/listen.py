@@ -83,6 +83,7 @@ import numpy as np
 
 from audio import resample
 
+from .ambient import Ambient
 from .gate import has_name, only_name, thinking_sound
 from .robot_audio import RobotAudio
 from .words import Words
@@ -343,6 +344,7 @@ class Listener:
     wants_name: Callable[[], bool] | None = None
     # The last opening or draft RMO's name was heard in: when its line began, and its audio.
     _name_in: tuple[float, np.ndarray] | None = None
+    ambient: Ambient | None = None  # receives only idle frames after VAD
     # Handed every chunk the mic hears (mono float32 at RATE), when it arrived
     # (time.monotonic()), and whether RMO's own voice was in the air.
     on_sound: Callable[[np.ndarray, float, bool], None] | None = None
@@ -494,6 +496,10 @@ class Listener:
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
                 power = float(np.mean(np.square(frame)))
+                if self.ambient is not None:
+                    idle = (self.head_start and not music and not mic.echoing and not mic.answering
+                            and not mic.hold and not self.busy and p < QUIET_PROB)
+                    self.ambient.hear(frame if idle else None, now)
                 if p < QUIET_PROB and not mic.echoing:
                     room.append(power)
                 if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing and not music:

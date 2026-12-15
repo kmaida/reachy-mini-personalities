@@ -127,6 +127,7 @@ from reachy_mini.utils.interpolation import distance_between_poses
 from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up
 
 from .again import Again
+from .ambient import Ambient
 from .brain import CITY, Brain, Line
 from .camera import Camera, slow_in_dim_light
 from .daily import Daily
@@ -261,11 +262,14 @@ class RMOChat(ReachyMiniApp):
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
         hum = Hum(load_hums(voice.robot_fx))
         log.info("%d hums for a slow answer%s", len(hum.clips), f", after {hum.after:.1f}s" if hum else ": off")
-        listener.start(mic, stop_event)
+        listener.ambient = Ambient.start(motion)
         try:
+            listener.start(mic, stop_event)
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
                            dance, Again(told=lambda: hint(words.hint())), hum)
         finally:
+            if listener.ambient is not None:
+                listener.ambient.close()
             dance.stop()
             motion.stop()
             camera.close()

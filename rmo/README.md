@@ -692,9 +692,15 @@ Not built: keeping or showing pictures, zooming in on part of the picture, a sec
 
 ### Hearing sounds
 
+**Automatic, on this Mac.** From `rmo/`, build once with `mkdir -p .build && swiftc -O sound.swift -o .build/sound` (macOS 12+ with Swift). RMO starts it automatically if present. Without it, conversation and explicit sound questions work as before. No key or model download is needed for passive listening.
+
+While idle, RMO checks overlapping one-second windows with Apple's built-in SoundAnalysis. A confident knock, doorbell, ringing phone, animal call, thunder or clapping can briefly lift one antenna, at most once every 30 seconds. Speech, playback and its echo, naps, active listening, moves and dancing take priority. The helper returns one bit locally. No audio or events are saved, logged or sent off the Mac. It cannot open the gate, speak or call Astra. A busy helper drops work. Sounds can be missed or mistaken, especially around voices.
+
+**Explicit questions.**
+
 "Armo, what was that sound?" RMO listens back over the last 12 seconds and says what it was: "That sounded like a dog barking!" Built on 2026-12-15 on the branch `astra-ear`, away from the robot. It has not run on the robot.
 
-RMO hears people's words as text, and a knock, a dog or the doorbell never became anything: speech-to-text writes no words for them. Claude takes no sound, so the sound goes to OpenAI's GPT-6.3 Astra, which takes sound and answers in text. Astra says what it hears in one sentence, and Claude answers from that as RMO, in RMO's own voice. The code is `rmo_chat/ear.py`.
+For an explicit sound question, OpenAI's GPT-6.3 Astra takes sound and answers in text. Astra says what it hears in one sentence, and Claude answers from that as RMO, in RMO's own voice. The code is `rmo_chat/ear.py`.
 
 - **Asking.** A line with RMO's name that plainly asks about a sound: "what was that sound?", "what's that noise?", "what is making that noise?", "did you hear that?", "what do you hear?", "listen to this." The phrases are few and exact on purpose, like the ones for looking (`asks_to_listen` in `ear.py`). "Armo, what sound does a cow make?" and "Armo, did you hear that Sam won?" are ordinary lines. Without the name RMO doesn't listen back, even in the ten seconds after it spoke.
 - **The last 12 seconds** of what the mic hears are kept in memory on this Mac (`WINDOW_S`), napping or awake, and nowhere else. Nothing is written to disk. What RMO's own voice and sounds put in the air is left out.

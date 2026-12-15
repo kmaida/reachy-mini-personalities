@@ -6,8 +6,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import numpy as np
+from reachy_mini.media.audio_gstreamer import Gst, GStreamerAudio
 
 from rmo_chat.robot_audio import RobotAudio, _playback_gain
+
+
+# Initialize before other suites load native media libraries.
+Gst.init(None)
 
 
 class Duck(unittest.TestCase):
@@ -37,8 +42,6 @@ class Duck(unittest.TestCase):
         self.assertIsNotNone(mic.play(np.zeros(10), 16000))
 
     def test_already_queued(self):
-        from reachy_mini.media.audio_gstreamer import Gst, GStreamerAudio
-        Gst.init(None)
         audio = GStreamerAudio.__new__(GStreamerAudio)
         audio._head_wobbler = audio._webrtcechoprobe = None
         audio.logger = logging.getLogger()
