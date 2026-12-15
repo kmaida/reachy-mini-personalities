@@ -528,22 +528,38 @@ class RMOChat(ReachyMiniApp):
         answer_logged = False
         claude_start = got_sentence = time.monotonic()
         slow = hum.wait(mic, listener) if hum and named else None
-        reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
-                            see=asks_to_look(text), audio=turn.audio, ended=turn.speech_end, degrees=degrees)
         line: Line | None = None  # taken from the reply and still to be said
+        stopped_by_words = False
+
+        def stopping() -> bool:
+            return stop_event.is_set() or listener.dead
+
+        def interrupted() -> bool:
+            # Also called on this thread while Claude is silent. A real
+            # interruption is consumed once, even if [quiet] is still possible.
+            nonlocal stopped_by_words
+            if mic.stopped and not stopped_by_words:
+                if self._thinking_sound(mic, motion, listener, waiting, stop_event,
+                                        asked=text if began is None else None):
+                    self._say_again(mic, motion, played, gap, making=line)
+                else:
+                    stopped_by_words = True
+            return stopped_by_words
+
+        reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
+                            see=asks_to_look(text), audio=turn.audio, ended=turn.speech_end, degrees=degrees,
+                            interrupted=interrupted, stopping=stopping)
         try:
             while True:
-                if mic.stopped:
-                    # Before RMO has made a sound, the line it is answering said again is no new line.
-                    if not self._thinking_sound(mic, motion, listener, waiting, stop_event,
-                                                asked=text if began is None else None):
-                        break
-                    self._say_again(mic, motion, played, gap, making=line)
+                if stopping() or interrupted():
+                    break
                 if line is None:
                     line = next(reply, None)
                     got_sentence = time.monotonic()
                     if slow is not None:
                         slow.off()  # Claude has begun, or has nothing to say
+                    if stopping():
+                        break
                     if line is None:  # the whole reply is on the speaker
                         while mic.speaking:  # not from the moment someone talks over it
                             time.sleep(0.05)
@@ -563,7 +579,7 @@ class RMOChat(ReachyMiniApp):
                 # one). See `RMOVoice.say`. A sound is a clip, ready as it is.
                 first = began is None
                 answer = "answer" in timing and not answer_logged
-                if played:
+                if played and mic.speaking:  # a gap after silence would hide it from _speak's wait
                     mic.play(gap, SAMPLE_RATE)
                 said = self._speak(mic, motion, voice, line, chosen, sounds,
                                    wait=lambda: self._let_finish(mic, listener, stop_event))
@@ -622,7 +638,11 @@ class RMOChat(ReachyMiniApp):
             mic.answering = False
             if slow is not None:
                 slow.off()
-            reply.close()  # ends Claude's stream if RMO was interrupted
+            reply.close()  # discard any remaining output if RMO was interrupted
+        # A stop before the generator's first pull has no history entry
+        # to cut short. A failed or undecided request grants no follow-up.
+        if stopping() or (not played and mic.stopped and not timing.get("answered")):
+            return None
         if not played and (timing.get("quiet") or not mic.stopped):
             # Nothing played (usually Claude stayed quiet: not for RMO).
             if not timing.get("quiet"):
@@ -668,6 +688,8 @@ class RMOChat(ReachyMiniApp):
         text = listener.words(turn)
         again = asked is not None and same_words(text, asked)
         if text and not thinking_sound(text):
+            if again:
+                turn.interrupted = False  # the answer resumed, and may still be [quiet]
             waiting.append(turn)
             if not again:
                 return False

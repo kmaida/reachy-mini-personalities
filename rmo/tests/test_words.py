@@ -27,7 +27,7 @@ from rmo_chat.memory import Notes  # noqa: E402
 from rmo_chat.timers import Timers  # noqa: E402
 from rmo_chat.words import MAX_CHARS, Word, Words  # noqa: E402
 from rmo_tts import as_spoken  # noqa: E402
-from test_memory import _Claude  # noqa: E402
+from test_memory import _Claude, _Stream  # noqa: E402
 
 BY_HAND = """# our words
 
@@ -192,6 +192,17 @@ class Taught(unittest.TestCase):
         self.assertIn("[say: Saoirse | Seer-sha]", self.brain.history[-1]["content"])  # Claude sees what it tried
         self.brain.take_back()  # "Armo, not you", or nobody heard a word of the reply
         self.assertEqual(self.words.load(), [])
+
+    def test_late_first_chunk_cannot_change_pronunciation_or_history(self):
+        class OneChunk(_Stream):
+            def __iter__(self):
+                yield mock.Mock(type="text", text="[say: Saoirse | Seer-sha] Here is the old answer. ")
+
+        opened = mock.Mock(return_value=OneChunk(""))
+        self.claude.beta.messages.stream = opened
+        self.assertEqual(list(self.brain.reply("Armo?", interrupted=lambda: opened.called)), [])
+        self.assertEqual(self.words.load(), [])
+        self.assertNotIn("old answer", str(self.brain.history))
 
     def test_nothing_is_kept_from_a_reply_with_no_words(self):
         for reply in ("[quiet] [word: snorfle | a sniff]", "[say: Saoirse | Seer-sha]", "[word: snorfle | a sniff]"):

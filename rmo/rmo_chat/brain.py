@@ -124,11 +124,15 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import queue
 import random
 import re
+import threading
 import time
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 
@@ -651,6 +655,84 @@ class _Lines:
         return line
 
 
+class _Interrupted(Exception):
+    """Leave the reply through its history cleanup, before acting on tags."""
+
+
+# One active stream and one abandoned read. Never open a third stream
+# inline: that would block the very thread that handles interruptions.
+_READERS = threading.BoundedSemaphore(2)
+_POLL_S = 0.05
+
+
+def _events(open_stream, check):
+    """Yield (event, None), then (None, final message). While waiting for
+    network I/O, poll the app on the caller's thread.
+    Only the reader touches the SDK stream, even when the app moves on."""
+    if check is None:
+        with open_stream() as stream:
+            for event in stream:
+                yield event, None
+            final = stream.get_final_message()
+        yield None, final
+        return
+
+    readers = _READERS
+    inbox = queue.Queue(maxsize=8)
+    done = threading.Event()
+
+    def send(item):
+        while not done.is_set():
+            try:
+                inbox.put(item, timeout=_POLL_S)
+                return True
+            except queue.Full:
+                pass
+        return False
+
+    def receive():
+        try:
+            with open_stream() as stream:
+                events = iter(stream)
+                while not done.is_set():
+                    event = next(events, None)
+                    if event is None:
+                        break
+                    if not send((event, None)):
+                        return
+                if done.is_set():
+                    return
+                final = stream.get_final_message()
+            send((None, final))
+        except Exception as exc:
+            send(exc)
+        finally:
+            readers.release()
+
+    while not readers.acquire(timeout=_POLL_S):
+        check()  # waiting for a reader, no request sent yet
+    try:
+        check()
+        threading.Thread(target=receive, name="rmo-stream", daemon=True).start()
+    except BaseException:
+        readers.release()
+        raise
+    try:
+        while True:
+            try:
+                item = inbox.get(timeout=_POLL_S)
+            except queue.Empty:
+                check(awaiting_verdict=True)
+                continue
+            if isinstance(item, Exception):
+                raise item
+            yield item
+            if item[1] is not None:
+                return
+    finally:
+        done.set()  # a blocked SDK read exits its context when it returns
+
+
 class Brain:
     def __init__(self, notes: Notes, timers: Timers, faces: Faces | None = None, voices: Voices | None = None,
                  model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
@@ -910,13 +992,18 @@ class Brain:
 
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
               eyes=None, see: bool = False, audio=None, ended: float | None = None,
-              degrees: float | None = None) -> Iterator[Line]:
+              degrees: float | None = None, interrupted: Callable[[], bool] | None = None,
+              stopping: Callable[[], bool] | None = None) -> Iterator[Line]:
         """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
         "answer": seconds from the request to the first search and to the first
         words after it. `interrupting` tells Claude this message cut RMO off;
-        `named` says whether the message had RMO's name in it.
+        `named` says whether the message had RMO's name in it. The optional
+        `interrupted` callback checks for a real interruption on the caller's
+        thread, including during a network wait. `stopping` ends the wait
+        even without a verdict. timing["answered"] tells the gate whether
+        there was an answer to interrupt.
 
         `eyes` is RMO's camera, as the app hands it over (without it RMO sees
         nothing and knows nobody by sight):
@@ -958,27 +1045,46 @@ class Brain:
         picture: bytes | None = None
         lines = _Lines(self.tags, self.sounds)
         in_voice = ""
+
+        def has_answer() -> bool:
+            # Starting a search normally produces a spoken announcement,
+            # even if no text has arrived yet.
+            return bool(said or (not lines.quiet and (lines.decided or lines.look or "search" in timing)))
+
+        def check(*, awaiting_verdict=False):
+            # A shutdown abandons even an undecided request. For speech we
+            # still need to know whether the line stopped an actual answer.
+            if stopping and stopping():
+                raise _Interrupted
+            if interrupted and interrupted() and (not awaiting_verdict or lines.quiet or has_answer()):
+                raise _Interrupted
+
+        poll = check if interrupted or stopping else None
         t0 = time.monotonic()
         try:
+            check()
             speaker, in_voice, whose = self._whose_voice(audio, timing, ended, degrees)
             who = self._who(eyes, timing) + speaker
             if see and eyes is not None:
+                check()
                 picture = self._take(eyes, timing)
                 saw = picture is not None
             final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
-                                         said, timing, t0)
+                                         said, timing, t0, poll)
             if lines.look and saw is None and eyes is not None:
+                check()
                 timing["asked_to_look"] = timing.pop("first_token", time.monotonic() - t0)
                 picture = self._take(eyes, timing)
                 saw, lines = picture is not None, _Lines(self.tags, self.sounds)
                 final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
-                                             said, timing, t0)
+                                             said, timing, t0, poll)
             for line in lines.flush():
                 said.append(line)
                 yield line
             if final is not None and final.stop_reason == "refusal" and not said:
                 said.append(Line("Hmm. Armo can't talk about that one."))
                 yield said[-1]
+            check()
             # Notes, timers and faces change only here: Claude has finished the
             # reply and it has words in it. A quiet turn stores and sets
             # nothing, and neither does a reply whose stream was cut off. If
@@ -1020,9 +1126,12 @@ class Brain:
                     yield said[-1]
             else:
                 self.take_back()  # a [say: ...] that came with no words to hear
+        except _Interrupted:
+            return
         finally:
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
+            timing["answered"] = has_answer()
             # Claude sees its own tags in the history, memory and timer tags
             # included. The picture is not kept: only that RMO looked. Whose
             # voice the message was in is kept, so that a later message from
@@ -1249,13 +1358,14 @@ class Brain:
             {"role": "system", "content": self._context(interrupting, named, saw, who)},
         ]
 
-    def _ask(self, messages: list[dict], lines: _Lines, said: list[Line], timing: dict, t0: float):
+    def _ask(self, messages: list[dict], lines: _Lines, said: list[Line], timing: dict, t0: float, check):
         """One streamed request (carried on if the server pauses it): yields
         each line as it is ready, adding it to `said`, and returns the final
         message."""
         final = None
         for _ in range(1 + MAX_RESUMES):
-            with self.client.beta.messages.stream(
+            open_stream = partial(
+                self.client.beta.messages.stream,
                 model=self.model,
                 max_tokens=MAX_TOKENS,
                 system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
@@ -1264,15 +1374,18 @@ class Brain:
                 output_config={"effort": self.effort},
                 betas=[FALLBACK_BETA],
                 fallbacks="default",
-            ) as stream:
-                for event in stream:
+            )
+            with closing(_events(open_stream, check)) as events:
+                for event, final in events:
+                    if event is None:
+                        break
+                    seen = len(lines.memos)
+                    new = []
                     if event.type == "text":
                         timing.setdefault("first_token", time.monotonic() - t0)
                         if "search" in timing:
                             timing.setdefault("answer", time.monotonic() - t0)
-                        seen = len(lines.memos)
                         new = lines.feed(event.text)
-                        self._respell(lines.memos[seen:])
                     elif event.type == "content_block_start" and event.content_block.type == "server_tool_use":
                         timing.setdefault("search", time.monotonic() - t0)
                         timing.pop("answer", None)  # the answer comes after the last search
@@ -1280,12 +1393,17 @@ class Brain:
                         if not lines.quiet and not any(line.text for line in said + new):
                             # Nothing said yet (a tag alone doesn't count).
                             new = [Line(random.choice(LOOKING), new[0].move if new else None)]
-                    else:
-                        continue
+                    # Classify the event first. A late decision can settle
+                    # the gate without applying a tag or yielding stale words.
+                    if check:
+                        check(awaiting_verdict=True)
+                    if len(lines.memos) > seen:
+                        self._respell(lines.memos[seen:])
                     for line in new:
                         said.append(line)
                         yield line
-                final = stream.get_final_message()
+            if check:
+                check()
             self._log(final, "asked to look" if lines.look else "quiet" if lines.quiet else "")
             if final.stop_reason != "pause_turn":
                 break

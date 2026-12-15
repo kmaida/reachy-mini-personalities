@@ -279,6 +279,29 @@ class Looking(unittest.TestCase):
         self.assertEqual(len(second["messages"]), len(first["messages"]))
         self.assertEqual(self.brain.history[-1]["content"], "The one on your left is bigger!")
 
+    def test_late_look_after_an_interruption_never_takes_a_picture(self):
+        stopped = threading.Event()
+        stream = self.claude.beta.messages.stream
+
+        def late(**request):
+            stopped.set()
+            return stream(**request)
+
+        self.claude.beta.messages.stream = late
+        self.assertEqual(self.turn("Armo, which one is bigger?", "[look]", interrupted=stopped.is_set), "")
+        self.assertEqual((self.look.taken, len(self.claude.sent)), (0, 1))
+
+    def test_interrupted_during_capture_never_sends_the_picture(self):
+        stopped = threading.Event()
+
+        def capture():
+            stopped.set()
+            return b"stand-in"
+
+        self.look.look = capture
+        self.assertEqual(self.turn("Armo, which one is bigger?", "[look]", interrupted=stopped.is_set), "")
+        self.assertEqual(len(self.claude.sent), 1)
+
     def test_one_picture_a_line_at_most(self):
         self.assertEqual(self.turn("Armo, what is this?", "[look]"), "")
         self.assertEqual(self.turn("Armo, which one is bigger?", "[look]", "[look] Hmm."), "")

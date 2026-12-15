@@ -42,7 +42,7 @@ ECHO_TAIL_S = 0.4
 
 
 class RobotAudio:
-    answering = False  # the app is working on an answer or saying it: set and cleared by the app
+    _answering = False
 
     def __init__(self, mini: "ReachyMini"):
         self.mini = mini
@@ -85,20 +85,33 @@ class RobotAudio:
             self._until = start + data.size / self.out_rate
             return start, self._until
 
+    @property
+    def answering(self) -> bool:
+        return self._answering
+
+    @answering.setter
+    def answering(self, value: bool) -> None:
+        # End the answer and accept a stop in a definite order. Otherwise
+        # the listener can mark speech as interrupting after a quiet verdict.
+        with self._lock:
+            self._answering = value
+
     def stop(self) -> bool:
         """Someone interrupted: drop queued playback, and refuse more until
-        resume(). False if nothing was stopped: it already was, or the line
-        that is playing is held."""
+        resume(). Recheck under the lock in case the answer ended since
+        the listener saw speech."""
         with self._lock:
-            if self.stopped or self.hold:
+            if self.stopped or self.hold or not (self.answering or self.echoing):
                 return False
-            self.stopped, self.stopped_at = True, time.monotonic()
+            self.stopped_at = time.monotonic()
+            self.stopped = True
             self.mini.media.audio.clear_player()
             self._until = 0.0
             return True
 
     def resume(self) -> None:
-        self.stopped = False
+        with self._lock:
+            self.stopped = False
 
     def release(self) -> None:
         """The held line is over."""

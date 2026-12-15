@@ -708,8 +708,8 @@ class _Listening(unittest.TestCase):
         seen: list[Draft] = []
         mic = RobotAudio.__new__(RobotAudio)  # the real one's stop(), with no robot behind it
         mic.in_rate, mic.hold, mic.stopped, mic.stops = listen_mod.RATE, hold, False, 0
-        mic.answering = answering
         mic._lock, mic._until = threading.Lock(), float("inf") if rmo_talking else 0.0
+        mic.answering = answering
         mic.mini = mock.MagicMock()
         mic.mini.media.audio.clear_player.side_effect = lambda: setattr(mic, "stops", mic.stops + 1)
 
@@ -768,6 +768,29 @@ class Hearing(_Listening):
                 stops, handed = self.listen_to([0.0] * 5 + [0.9] * 45 + [0.0] * 30, answering=answering)
                 turns = [item for item in handed if isinstance(item, Turn)]
                 self.assertEqual((stops, [turn.interrupted for turn in turns]), (int(answering), [answering]))
+
+    def test_quiet_verdict_wins_before_a_delayed_stop(self):
+        mini = mock.MagicMock()
+        mini.media.get_input_audio_samplerate.return_value = listen_mod.RATE
+        mini.media.get_output_audio_samplerate.return_value = listen_mod.RATE
+        mic = RobotAudio(mini)
+        mic.answering = True
+        self.assertTrue(mic.answering)  # the listener sees enough speech
+        mic.answering = False  # the app finishes before stop gets the lock
+        self.assertFalse(mic.stop())
+        mini.media.audio.clear_player.assert_not_called()
+
+    def test_early_warning_holds_only_new_audio(self):
+        burst = [0.9] * listen_mod.CAUTION_FRAMES
+        for hold in (False, True):
+            self.assertEqual(self.listen_to(burst, rmo_talking=True, answering=True, hold=hold), (0, []))
+            self.assertEqual(self.ears.talking, not hold)
+            self.assertFalse(self.ears.hearing)
+        short = [0.9] * (listen_mod.BARGE_IN_FRAMES - 1)
+        self.assertEqual(self.listen_to(short + [0.0] + short + [0.0], rmo_talking=True, answering=True), (0, []))
+        self.assertFalse(self.ears.talking)
+        stops, _ = self.listen_to(short + [0.9], rmo_talking=True, answering=True)
+        self.assertEqual(stops, 1)
 
     def test_and_a_finished_line_comes_first(self):
         self.ears._turns.put("what someone said")

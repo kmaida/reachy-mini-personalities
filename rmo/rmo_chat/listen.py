@@ -102,6 +102,7 @@ FRAME_S = FRAME / RATE
 
 SPEECH_PROB = 0.5  # a frame above this is voiced
 QUIET_PROB = 0.35  # a frame below this counts toward the end-of-turn silence
+CAUTION_FRAMES = 2  # hold a new sound locally, without starting a turn or stopping playback
 START_FRAMES = 3  # ~0.1 s of voiced frames in a row starts a turn
 BARGE_IN_S = 0.32  # voiced this long in a row, while RMO talks, interrupts it
 END_SILENCE_S = 0.7  # quiet this long ends the turn
@@ -402,11 +403,13 @@ class Listener:
             log.info("a line's sound: %s", sound_of(turn))
         return turn.text
 
+    _possible_speech = False
+
     @property
     def talking(self) -> bool:
         """Someone is in the middle of saying something. (Over music RMO is
         dancing to, that is mostly the singer, and doesn't count.)"""
-        return self.hearing and not self._music
+        return (self.hearing or self._possible_speech) and not self._music
 
     @property
     def busy(self) -> bool:
@@ -463,6 +466,10 @@ class Listener:
                     log.info("speech-like sound for %.2fs while RMO talked: %s", run * FRAME_S,
                              "not stopped, it was saying a timer" if mic.hold else "not enough to stop")
                 run = run + 1 if p >= SPEECH_PROB else 0
+                # Give _let_finish and the waiting hum an early warning, even
+                # during the echo tail. Only the full run below can interrupt.
+                self._possible_speech = (mic.answering and not mic.hold and not music
+                                         and run >= CAUTION_FRAMES)
                 # While RMO's voice is in the air, only a longer run counts, and
                 # it stops RMO first. A timer coming due is the exception:
                 # mic.stop() leaves that line alone, it is said to the end, and
