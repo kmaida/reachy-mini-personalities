@@ -341,7 +341,7 @@ TRIVIA = """
 - When an answer is wrong, say so kindly in a few words and give nothing away. No tag. Give a hint only when someone asks for one: the hint that is listed, in its own words, or if none is listed, a small one of your own that you are sure of.
 - Until the open question is answered or given up on, never say its answer: not when you say which question is open, not when you say the question again, not when someone answers a question from before. Call it "the question", or say it again word for word as it is written.
 - When they give up or ask for the answer, tell it, add the listed sentence, and end with [trivia: answered].
-- When they ask for the next one, another one, or say yes to your offer: a few words and [trivia: next]. If a question was still open, say its answer first in one short sentence.
+- When they ask for the next one, another one, or say yes to your offer, reply only with [trivia: next]. Your voice goes straight to the question. If they are skipping an open question, give its answer in one short sentence before the tag.
 - When they tell you what they want differently (harder, easier, more obscure, another kind of question, "like that last one"), end with [trivia: the same topic | everything they want now]. Put together what the message says they asked for before with what they said now, in a few words. New questions are then thought up, which takes about half a minute, and your voice says so. Do this only when they ask for a change, not after every question. And while a game is on, only for a message with your name in it, or one that answers what you just said about the questions (you asked what they want, or they are putting right what you took them to mean). A remark without your name about what would be nice, or said to someone else, is [quiet]: new questions throw away the ones that are ready and make everyone wait.
 - If someone says you already asked a question, agree in a few words, without saying sorry, and end with [trivia: next].
 - When they want to stop, or move on to something else, end with [trivia: stop].
@@ -984,11 +984,15 @@ class Brain:
             # nothing, and neither does a reply whose stream was cut off. If
             # it then turns out nobody heard a word of it, `cut_short` takes
             # these back. What the camera saw never becomes a note.
-            if any(line.text for line in said):
+            # A lone [trivia: next] supplies its own spoken line from the active
+            # game. No other tag may act without words from Claude.
+            direct_next = (not said and self.trivia is not None and self.trivia.game is not None
+                           and [(k, t.lower()) for k, t in lines.memos] == [("trivia", NEXT)])
+            if direct_next or any(line.text for line in said):
                 memos = [memo for memo in lines.memos if saw is None or memo[0] != "remember"]
                 # A reply that ends by asking the players something ("Want the next one?") waits for their
                 # answer: the voice doesn't start the next question on top of it. The open one is closed.
-                if said[-1].text.rstrip().endswith("?") and ("trivia", NEXT) in [(k, t.lower()) for k, t in memos]:
+                if said and said[-1].text.rstrip().endswith("?") and ("trivia", NEXT) in [(k, t.lower()) for k, t in memos]:
                     log.info("trivia: the reply asked the players something and asked for the next question too:"
                              " waiting for their answer")
                     memos = [("trivia", ANSWERED) if (k, t.lower()) == ("trivia", NEXT) else (k, t) for k, t in memos]
@@ -1008,7 +1012,7 @@ class Brain:
                 for text in self._after:  # a trivia question, in the writer's words
                     said.append(Line(speakable(text)))
                     yield said[-1]
-                if (ask := self._daily_question(whose, said)) is not None:
+                if not direct_next and (ask := self._daily_question(whose, said)) is not None:
                     self.daily.asked()
                     log.info("the daily question for %s goes after this reply", whose)
                     said.append(Line(speakable(ask)))

@@ -308,8 +308,10 @@ class Playing(_Case):
         said = self.turn("Answer aa!", "Yes, that is right! Fact aa. Want the next one? [trivia: answered]", named=False)
         self.assertEqual(said, "Yes, that is right! Fact aa. Want the next one?")
         self.assertEqual((self.trivia.open, self.brain.guessing), (None, False))
-        said = self.turn("Yes please.", "Okay, here it comes! [trivia: next]", named=False)
-        self.assertEqual(said, "Okay, here it comes! Question ab about the Aliens films?")
+        said = self.turn("Yes please.", "[trivia: next]", named=False)
+        self.assertEqual(said, "Question ab about the Aliens films?")
+        self.assertEqual(self.brain.history[-1]["content"],
+                         '[trivia: next] [Your voice then said by itself: "Question ab about the Aliens films?"]')
         said = self.turn("Armo, we give up, and keep them coming.", "It was answer ab! [Trivia: Next]")
         self.assertEqual(said, "It was answer ab! Question ac about the Aliens films?")
         self.turn("Armo, that's enough trivia.", "Okay, that was fun! [trivia: stop]")
@@ -317,6 +319,18 @@ class Playing(_Case):
         self.assertEqual(self.turn("Armo, next.", "Hmm, next what? [trivia: next]"), "Hmm, next what?")  # no game on
         self.assertEqual(self.turn("Armo, trivia.", "About what? [trivia: | hard]"), "About what?")  # no topic
         self.assertIsNone(self.trivia.game)
+
+    def test_only_a_lone_next_tag_can_advance_an_active_game_without_words(self):
+        self.ready()
+        self.assertEqual(self.turn("Next.", "[trivia: next]"), "")
+        self.turn("Armo, give us trivia.", self.START)
+        self.turn("Answer aa!", "Right! Want another? [trivia: answered]")
+        self.assertEqual(self.turn("Yes.", "[trivia: next] [trivia: stop]"), "")
+        question = "Question ab about the Aliens films?"
+        self.assertEqual(self.turn("Yes.", "[Trivia: Next]"), question)
+        self.brain.cut_short("Question ab")
+        self.assertIsNone(self.trivia.open)
+        self.assertEqual(self.turn("Go on.", "[trivia: next]"), question)
 
     def test_a_riddle_ends_the_trivia_game(self):
         self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), Timers(Path(self.dir.name) / "timers.json"),
@@ -494,9 +508,9 @@ class InTheApp(_Case):
         # "Yes, next one" is a late answer to RMO's offer, said while RMO was already asking the next
         # question, and not loud enough to stop it.
         said = self.run_app(200, [(5, "Armo, give us hard Aliens trivia."), (50, "Is it answer aa?"),
-                                  (58, "Yes."), (61, "Yes, next one."), (80, "Is it answer ab?")],
+                                  (58, "Yes."), (60, "Yes, next one."), (80, "Is it answer ab?")],
                             [self.START, "Yes, that is right! Want the next one? [trivia: answered]",
-                             "Okay, here it comes! [trivia: next]", "Yes, right again! [trivia: answered]"])
+                             "[trivia: next]", "Yes, right again! [trivia: answered]"])
         self.assertEqual(self.heard(), ["Armo, give us hard Aliens trivia.", "Is it answer aa?", "Yes.",
                                         "Is it answer ab?"])
         self.assertTrue(any(text.endswith("Question ab about the Aliens films?") for _, text in said), said)
