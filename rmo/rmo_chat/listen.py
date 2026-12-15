@@ -124,6 +124,7 @@ PRE_ROLL_S = 0.3  # audio kept from just before speech started
 BARGE_IN_PRE_ROLL_S = 1.0
 
 BARGE_IN_FRAMES = round(BARGE_IN_S / FRAME_S)
+DUCK_FRAMES = 5  # 160 ms
 NEAR_MISS_FRAMES = 4  # a run this long while RMO talks is logged, to judge BARGE_IN_S by
 PRE_ROLL_FRAMES = round(PRE_ROLL_S / FRAME_S)
 EARLY_FRAMES = round(EARLY_S / FRAME_S)
@@ -513,6 +514,7 @@ class Listener:
                     log.info("someone spoke over RMO: stopped talking" if talking else
                              "someone spoke while RMO was working on its answer: keeping it back")
                     interrupted, talking = True, False
+                mic.duck(self._possible_speech and DUCK_FRAMES <= run < BARGE_IN_FRAMES)
                 if not started:
                     pre.append(frame)
                     if run >= START_FRAMES and not talking:

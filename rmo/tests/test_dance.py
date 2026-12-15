@@ -234,6 +234,9 @@ class _Mic:
         self.frames -= 1
         return np.zeros(FRAME, dtype=np.float32)
 
+    def duck(self, active):
+        assert not active
+
     def stop(self) -> bool:
         self.stopped += 1
         return True

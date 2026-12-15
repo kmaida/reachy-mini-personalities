@@ -1,6 +1,6 @@
 """The robot's mic and speaker, opened once per session.
 
-The SDK (reachy-mini 1.15.1) runs the mic and the speaker in ONE GStreamer
+The SDK (reachy-mini 1.16.0) runs the mic and the speaker in ONE GStreamer
 pipeline: `start_recording()` and `start_playing()` both set it PLAYING, and
 `stop_recording()` / `stop_playing()` both set it to NULL, stopping both
 directions. On this Mac, restarting that pipeline after the first start sent
@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -41,7 +42,30 @@ if TYPE_CHECKING:
 ECHO_TAIL_S = 0.4
 
 
+def _playback_gain(audio):
+    """Control just the SDK appsrc → queue → audiomixer input, before playback starts."""
+    try:
+        queue = audio._appsrc.get_static_pad("src").get_peer().get_parent_element()
+        pad = queue.get_static_pad("src").get_peer()
+        if (queue.get_factory().get_name() != "queue" or pad.get_parent_element() != audio._mixer
+                or pad.props.volume != 1.0 or pad.get_control_binding("volume") is not None):
+            return None
+        import gi
+        gi.require_version("GstController", "1.0")
+        from gi.repository import GstController
+
+        curve = GstController.InterpolationControlSource.new()
+        curve.props.mode = GstController.InterpolationMode.LINEAR
+        binding = GstController.DirectControlBinding.new_absolute(pad, "volume", curve)
+        if pad.add_control_binding(binding):
+            return pad, curve, binding
+    except Exception:
+        return None  # optional, SDK internals and plugins vary
+
+
 class RobotAudio:
+    _gain = None
+    _ducked = False
     _answering = False
 
     def __init__(self, mini: "ReachyMini"):
@@ -59,6 +83,7 @@ class RobotAudio:
     # -- lifecycle -------------------------------------------------------
 
     def open(self) -> "RobotAudio":
+        self._gain = _playback_gain(getattr(self.mini.media, "audio", None))
         self.mini.media.start_recording()
         self.mini.media.start_playing()
         time.sleep(0.3)  # let the pipeline settle before the first push
@@ -66,8 +91,38 @@ class RobotAudio:
 
     def close(self) -> None:
         self.mini.media.stop_playing()  # stops the whole pipeline (mic too)
+        self._remove_gain()
+
+    def _remove_gain(self) -> None:
+        if self._gain is not None:
+            pad, _, binding = self._gain
+            self._gain, self._ducked = None, False
+            with suppress(Exception):
+                pad.remove_control_binding(binding)
+                pad.props.volume = 1.0
 
     # -- speaker -----------------------------------------------------------
+
+    def duck(self, active: bool) -> None:
+        """Schedule a short gain ramp on the mixer clock. No streaming callbacks,
+        sleeps or queue changes. Even a stalled listener leaves a return to unity."""
+        if self._gain is None or active == self._ducked:
+            return
+        with self._lock:
+            if active and (self.hold or self.stopped or not self.answering or not self.speaking):
+                return
+            pad, curve, _ = self._gain
+            try:
+                now = self.mini.media.audio._appsrc.get_current_running_time()
+                curve.unset_all()
+                points = ((40, 0.4), (160, 0.4), (200, 1.0)) if active else ((40, 1.0),)
+                for ms, gain in ((0, pad.props.volume), *points):
+                    if not curve.set(now + ms * 1_000_000, gain):
+                        self._remove_gain()
+                        return
+                self._ducked = active
+            except Exception:
+                self._remove_gain()
 
     def play(self, audio: np.ndarray, sample_rate: int, hold: bool = False) -> tuple[float, float] | None:
         """Queue audio behind what's already queued. Returns when it starts and

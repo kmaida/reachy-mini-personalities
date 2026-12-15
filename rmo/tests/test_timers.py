@@ -800,6 +800,15 @@ class Hearing(_Listening):
         stops, _ = self.listen_to(short + [0.9], rmo_talking=True, answering=True)
         self.assertEqual(stops, 1)
 
+    def test_duck_window_and_false_alarm(self):
+        for hold in (False, True):
+            with mock.patch.object(RobotAudio, "duck") as duck:
+                stops, turns = self.listen_to([.9] * 6 + [0] + [.9] * 10, rmo_talking=True,
+                                              answering=True, hold=hold)
+                active = [i for i, call in enumerate(duck.call_args_list, 1) if call.args[0]]
+                self.assertEqual(active, [] if hold else [5, 6, 12, 13, 14, 15, 16])
+                self.assertEqual((stops, turns), (int(not hold), []))
+
     def test_and_a_finished_line_comes_first(self):
         self.ears._turns.put("what someone said")
         self.assertTrue(self.ears.busy)
