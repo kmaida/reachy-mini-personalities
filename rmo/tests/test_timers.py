@@ -965,6 +965,27 @@ class Unfinished(_Listening):
     PAUSE = [0.0] * 47  # a second and a half: someone thinking
     LONG = math.ceil(listen_mod.UNFINISHED_SILENCE_S / listen_mod.FRAME_S)  # quiet frames that end such a turn
 
+    def test_only_a_ready_question_in_unbroken_quiet_ends_at_544_ms(self):
+        question = "Armo, what time is it?"
+        weak = listen_mod.Written(question)
+        weak.failed = True
+        for text, frames in [(question, 17), (weak, 22), ("What was that about?", 22),
+                             ("Armo, can you tell me?", 22), ("What time is it...?", 22),
+                             ("I think.", 22), ("Hmm?", 22), ("Armo?", self.LONG),
+                             ("What time...", self.LONG), (None, self.LONG)]:
+            with self.subTest(text=text):
+                _, (draft, turn) = self.listen_to(self.SPEECH + [0.] * 70, on_draft=written_as(text))
+                self.assertEqual(turn.audio.size, (30 + frames) * listen_mod.FRAME)
+                self.assertIs(turn.draft, draft)
+
+        for ending, talking in [
+            ([0.] * 18, True),  # interruption
+            ([0.] * 12 + self.SPEECH + [0.] * 18, False),  # earlier pause
+            ([0.] * 12 + [0.4] + [0.] * 6, False),  # soft continuation
+        ]:
+            _, items = self.listen_to(self.SPEECH + ending, rmo_talking=talking, on_draft=written_as(question))
+            self.assertFalse(any(isinstance(item, Turn) for item in items))
+
     def test_what_sounds_unfinished(self):
         for words, sounds_unfinished in [
             ("I think...", True), ("Armo, give us a trivia question about-", True), ("through the", True),

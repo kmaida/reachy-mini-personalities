@@ -1,8 +1,8 @@
 """Hear turns: wait for speech, follow it to the end, turn it into text.
 
 A listener thread reads the robot's mic the whole time and runs Silero VAD on
-it. Speech starts a turn after a few voiced frames in a row and ends it after
-END_SILENCE_S of quiet; finished turns wait on a queue for the app. Text comes
+it. Speech starts a turn after a few voiced frames in a row and normally ends it
+after END_SILENCE_S of quiet. Finished turns wait on a queue for the app. Text comes
 from Whisper (large-v3-turbo) on MLX, the same model Mystery Night uses.
 
 Speech-to-text gets a head start. After EARLY_S of quiet the listener hands
@@ -104,7 +104,8 @@ QUIET_PROB = 0.35  # a frame below this counts toward the end-of-turn silence
 CAUTION_FRAMES = 2  # hold a new sound locally, without starting a turn or stopping playback
 START_FRAMES = 3  # ~0.1 s of voiced frames in a row starts a turn
 BARGE_IN_S = 0.32  # voiced this long in a row, while RMO talks, interrupts it
-END_SILENCE_S = 0.7  # quiet this long ends the turn
+END_SILENCE_S = 0.7  # normal wait
+QUESTION_SILENCE_S = 0.54  # 17 uninterrupted quiet frames (544 ms)
 # Unless its words so far sound unfinished: then this long. In the logs of
 # 2026-12-06 to 09 the pause inside a line cut in two ("Armo, give us a trivia
 # question about-", "The Aliens franchise.") was mostly 1.0 to 2.3 s, as far as
@@ -285,14 +286,27 @@ def sound_of(turn: Turn) -> str:
     return "%.1fs of speech, %s; Whisper: %s" % (turn.voiced_s, loud, "; without the hint: ".join(tries) or "no marks")
 
 
-def quiet_to_end(taken: Draft | None) -> float:
+# Whisper sometimes closes a fragment ("Can you tell me about?").
+_OPEN_END = re.compile(
+    r"\b(?:a|an|the|and|or|but|if|so|about|for|of|on|with|to|from|in|at|my|your|is|are|was|do|does|can|uh|um)\?$", re.I)
+
+
+def quiet_to_end(taken: Draft | None, quick: bool = False) -> float:
     """How much quiet ends a turn, given the draft of it the app took up in
     this quiet (None: it took up none). Longer when the draft's words sound
     unfinished, and while they are still being written down: then the turn
     waits to learn which."""
     if taken is None:
         return END_SILENCE_S
-    return UNFINISHED_SILENCE_S if taken.text is None or unfinished(taken.text) else END_SILENCE_S
+    text = taken.text
+    if text is None or unfinished(text):
+        return UNFINISHED_SILENCE_S
+    if (quick and text.endswith("?") and len(text.split()) >= 4
+            and re.search(r"\b(?:what|when|where|who|why|how)\b", text, re.I)
+            and not re.search(r"\.\.|…|[-,]\?", text) and not _OPEN_END.search(text)
+            and not getattr(text, "failed", False)):
+        return QUESTION_SILENCE_S
+    return END_SILENCE_S
 
 
 class Listener:
@@ -505,6 +519,7 @@ class Listener:
                         started, voiced, quiet, last_voiced = True, run, 0, now
                         loud = sum(float(np.mean(np.square(f))) for f in list(pre)[-run:])
                         calm, draft, taken, opened = 0, None, None, False
+                        paused = False
                         self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
                         began = now - len(frames) * FRAME_S
@@ -513,6 +528,7 @@ class Listener:
                 if p >= SPEECH_PROB:
                     if quiet * FRAME_S >= END_SILENCE_S:  # numbers only: UNFINISHED_SILENCE_S is judged by these
                         log.info("a line went on after %.1fs of quiet: kept as one line", quiet * FRAME_S)
+                    paused |= quiet >= EARLY_FRAMES
                     voiced += 1
                     loud += power
                     quiet = 0
@@ -537,7 +553,8 @@ class Listener:
                     self._turns.put(draft)
                 if draft is not None and draft.writing:
                     taken = draft
-                if quiet * FRAME_S >= quiet_to_end(taken) or len(frames) * FRAME_S >= longest:
+                quick = not (paused or interrupted or music) and calm == quiet and draft is taken
+                if quiet * FRAME_S >= quiet_to_end(taken, quick) or len(frames) * FRAME_S >= longest:
                     if quiet * FRAME_S >= UNFINISHED_SILENCE_S and taken is not None and unfinished(taken.text or ""):
                         log.info("a line sounded unfinished: waited %.1fs for more, and none came", quiet * FRAME_S)
                     if voiced * FRAME_S >= MIN_SPEECH_S:
