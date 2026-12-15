@@ -140,6 +140,8 @@ import anthropic
 
 from .daily import Daily
 from .diary import Days, Diary, clock
+from .ear import asks_to_listen
+from .ear import note as heard_note
 from .faces import Faces, everyone, in_words
 from .gate import GUESS_S
 from .memory import Notes
@@ -210,6 +212,12 @@ APP_SECTION = """
 - Other people may be in view who didn't ask you anything. Leave them out unless you're asked about them.
 - When you have answered, the picture is gone. Earlier messages show where you looked, but all you have from then is what you said. To see something again you need to look again.
 - You never save a note about what you saw. If someone wants you to remember it, they can tell you in words.
+
+## YOUR EARS
+- You hear people's words. Sounds that aren't talking (a knock, a dog, the doorbell) you don't hear as they happen. When someone asks you by name what a sound was, you listen back: the note beside their message then says "You listened back", and what your microphone picked up in the last few seconds, with people's talk left out.
+- Answer from that note as yourself, in one short sentence, and as a guess from sound alone: "That sounded like a dog barking!" It's never "the recording" or "the audio": you listened, with your own ears.
+- If no such note came, you didn't hear the sound. Say so. Never make up a sound, and never say what a sound was from anything but the note.
+- You can't tell which song is playing or who is speaking from this, and nothing of what you listened to is kept.
 
 ## FACES
 - You can learn a person's face when they ask you to ("Armo, this is Kim, remember my face", "Armo, learn my face"). From then on you know them when your camera sees them. You only ever know the faces people asked you to learn: anyone else is "someone you don't know", and you don't guess.
@@ -804,6 +812,8 @@ class Brain:
         self.spoke_at: float | None = None
         # Whether RMO is dancing along to music right now (dance.py); the app sets it.
         self.dancing: Callable[[], bool] | None = None
+        # RMO's ear for sounds that aren't talk (ear.py), set by the app. Without it RMO can't say what a sound was.
+        self.ear = None
 
     def _context(self, interrupting: bool, named: bool, saw: bool | None = None, who: str = "") -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
@@ -1065,6 +1075,9 @@ class Brain:
             check()
             speaker, in_voice, whose = self._whose_voice(audio, timing, ended, degrees)
             who = self._who(eyes, timing) + speaker
+            if self.ear is not None and asks_to_listen(user_text):
+                check()  # like a look: not for a line someone has already spoken over
+                who += heard_note(self.ear.listen(timing))
             if see and eyes is not None:
                 check()
                 picture = self._take(eyes, timing)

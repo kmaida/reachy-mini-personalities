@@ -51,6 +51,8 @@ Each turn:
 
 - **The question once a day** (`rmo_chat/daily.py`, added 2026-12-09): whether it comes after the first reply to the right person, sounds natural tacked onto the end of a reply, and how its household word sounds in the Korean spelling it was given. The log has `the daily question for ... goes after this reply`.
 
+- **Hearing sounds** (`rmo_chat/ear.py`, 2026-12-15): nothing of it has run on the robot. Listen for whether RMO names a real sound in the room when asked by name right after it, how long the wait is, and what it says when there was no sound. The log has `listened back over ...s, ...s of it not talk:` with what came back. See "Hearing sounds".
+
 - **Sounds** (`rmo_chat/sounds.py`, added 2026-12-08): nobody has heard a single clip, on the robot or anywhere else. Two outside listening models named each one correctly, which says it is recognizable, not that it sounds good. Listen for a clip that is too loud or too quiet beside the voice (`VOICE_RMS` and `PEAK`), one that sounds wrong through the robot effect (`ROBOT_FX`; 0 turns it off), and RMO stopping itself in the middle of a sound: the log then says `someone spoke over RMO` with nobody speaking. The mic chip cancels RMO's voice well enough that this never happened with speech, but no clip has been played through it yet. The same goes for RMO's own beeps at a timer, a nap and a wake-up: if the power-up sound cuts off the wake line, that is this.
 
 - **Dancing along** (`rmo_chat/beat.py` and `rmo_chat/dance.py`, added 2026-12-09): it ran on the robot that day with music from the Mac mini's own speaker, and by the log it works (see "Dancing along"), but nobody has watched it. Watch whether the nods land on the beat or a little before or after (`RMO_DANCE_EARLIER_S` moves them), how the four steps look, and how it does with the family's own speaker and songs: the log has `found a beat: 124 a minute (strength 0.38)`, and through the Mac mini's speaker the strength was only just enough.
@@ -688,6 +690,31 @@ Limits:
 
 Not built: keeping or showing pictures, zooming in on part of the picture, a second picture when the first is bad, turning the head to find something, setting the camera's exposure time by hand (RMO only lets the camera choose a longer one), and averaging several frames to smooth the grain.
 
+### Hearing sounds
+
+"Armo, what was that sound?" RMO listens back over the last 12 seconds and says what it was: "That sounded like a dog barking!" Built on 2026-12-15 on the branch `astra-ear`, away from the robot. It has not run on the robot.
+
+RMO hears people's words as text, and a knock, a dog or the doorbell never became anything: speech-to-text writes no words for them. Claude takes no sound, so the sound goes to OpenAI's GPT-6.3 Astra, which takes sound and answers in text. Astra says what it hears in one sentence, and Claude answers from that as RMO, in RMO's own voice. The code is `rmo_chat/ear.py`.
+
+- **Asking.** A line with RMO's name that plainly asks about a sound: "what was that sound?", "what's that noise?", "what is making that noise?", "did you hear that?", "what do you hear?", "listen to this." The phrases are few and exact on purpose, like the ones for looking (`asks_to_listen` in `ear.py`). "Armo, what sound does a cow make?" and "Armo, did you hear that Sam won?" are ordinary lines. Without the name RMO doesn't listen back, even in the ten seconds after it spoke.
+- **The last 12 seconds** of what the mic hears are kept in memory on this Mac (`WINDOW_S`), napping or awake, and nowhere else. Nothing is written to disk. What RMO's own voice and sounds put in the air is left out.
+- **Talk stays home.** Before anything is sent, every stretch the voice detector takes for speech is cut out and left silent, with a tenth of a second on either side, the question itself included (`without_speech`). A line without RMO's name never leaves this Mac as words, and it doesn't leave it as sound here either. If talk is all there was, nothing is sent, and RMO says it heard nothing but people talking.
+- **What leaves the Mac:** up to 12 seconds of room sound with the talk silenced, to OpenAI, once for each such question. This is the first thing of RMO's that sends sound from the room anywhere. It needs `OPENAI_API_KEY` in `personalities/.env`; without it RMO has no ear, and nothing changes.
+- **What Claude gets** is a note beside the message: "You listened back: ... your microphone picked up this in the last 12 seconds", with Astra's sentence; or that there was nothing besides people talking; or that RMO tried and couldn't (no network, a slow answer: it gives up after 8 seconds). Claude is told to answer from the note alone and never make up a sound ("YOUR EARS" in `brain.py`).
+- **Tried before it was built** (2026-12-15, the rule written down first: at least 12 of 16 named, at most 1 of 4 made up). 16 clips, each one of RMO's own sound clips 10 dB under a Mac voice asking what it was, over faint room noise, and 4 with the question and no sound. Astra named 14 of 16 and made up none; footsteps came back as knocking on a door and the clock as "a few short, raspy clicks".
+- **The built ear, on fresh clips of the same kind** (same day): the real voice detector and the real request, a quarter of the clips with two sentences of table talk before the sound. 14 of 16 named, none made up, and of the talk's sound nothing was left in what was sent (0.0% of its energy, in all 20). A baby's laugh, a cat and a whistle got through the voice detector as sounds. Listening back took 2.6 seconds typically (1.9 to 6.1; the slowest was the first after starting).
+- **Real animals** (same day, the rule written down first: at least 6 of 8 dogs, 6 of 8 cats and 2 of 3 howls named). Recordings of real animals from the public ESC-50 set and one wolf howl from Wikimedia Commons, through the built ear the same way: all 8 dogs (barks, growls, a whine), all 8 cats and all 3 howls were named, the howls as dogs howling, not wolves. Of four kinds of farm animal, two each, 6 of 8: one rooster came back as a creaky door and one cow as a dog growling. The voice detector took part of some barks for talk and cut it out (79% of one half-second bark, 43% of another clip, 0 to 13% of the rest; almost nothing of the cats and at most 19% of a howl), and what was left was still enough each time.
+- **Checked** in `tests/test_ear.py`, with no robot, no Claude and no OpenAI: which lines ask and that they need the name, that only the last seconds are kept and RMO's voice is not among them, that talk is silenced with its edges and nothing is sent when talk is all there was, that a failed request is "couldn't" and not silence, that the note reaches Claude only for a line that asked, and that RMO doesn't listen back for a line someone has already spoken over (the same check that comes before a look). Ten ways of breaking it each made a test fail.
+
+Limits:
+
+- **Slower.** Such a turn waits for the listening first, so RMO's first word comes about two and a half seconds later than usual; the "hmm" for a slow answer covers it.
+- **Ask right away.** A sound more than 12 seconds old is gone.
+- **A sound under someone's talk is lost with it**, and so is anything the voice detector takes for speech: singing, a voice on the TV.
+- **Only the exact phrases.** Asked another way, RMO gets no note and says it didn't hear. Claude can't ask to listen back by itself, as it can ask to look.
+- **Made-up clips only.** RMO's sound clips are clean and the voices were Mac voices; nothing has come through the robot's mic, across a real room.
+- **Not songs.** Asked to name 12 well-known songs from 12 seconds each, Astra named 7 and said it didn't know the rest. RMO isn't told which song is playing.
+
 ### Faces
 
 RMO's head follows the nearest face while it is awake, and it knows the people who asked it to learn their face. Added on 2026-12-06, the same evening as "Seeing", at the owner's request; it changes two things that section first promised (the camera was read only for a picture, and RMO knew nobody by sight).
@@ -1135,6 +1162,7 @@ RMO_SEARCH_TOOL=web_search_20250305
 RMO_TRIVIA_MODEL=claude-opus-5-5   # the model that writes trivia questions (see "Trivia")
 RMO_TRIVIA_EFFORT=high
 RMO_DANCE_EARLIER_S=0         # dancing to music: 0.05 if RMO nods a little late, -0.05 if early (see "Dancing along")
+RMO_EAR_MODEL=gpt-6.3-astra   # the model that says what a sound was; it needs OPENAI_API_KEY (see "Hearing sounds")
 ```
 
 ## Files
@@ -1143,6 +1171,7 @@ RMO_DANCE_EARLIER_S=0         # dancing to music: 0.05 if RMO nods a little late
 - `rmo_tts.py`: RMO's voice as a library, used by the app and by `sohee_voice.py`. Sentences are made in chunks so the app can cancel one when RMO is interrupted; the audio is the same as making it in one pass.
 - `rmo_chat/`: the conversation app. `app.py` runs the loop; `listen.py` hears turns on its own thread and stops RMO when someone talks over it; `gate.py` decides on the Mac what reaches Claude, and spots the nap phrases; `brain.py` talks to Claude; `numbers.py` writes numbers out as words for the voice; `memory.py` keeps RMO's notes about the family; `timers.py` keeps its timers and reminders and builds the line it says when one is due; `riddles.py` reads the riddle bank, picks the next one of each kind and keeps what was told; `trivia.py` has trivia questions written by a stronger model on a thread of its own and keeps what was asked; `weather.py` reads the forecast for home; `camera.py` reads the camera, lets it slow down in dim light and takes one picture when RMO is asked to look; `faces.py` knows the faces RMO was asked to learn, `voices.py` the voices, and `people.py` keeps the file they are in; `motion.py` moves the head and antennas; `moves.py` lists the tags and the recordings each one plays; `sounds.py` reads the clips a reply can ask for and makes each ready to play; `robot_audio.py` keeps the robot's mic and speaker open for the whole session (restarting them sends sound to the Mac's speakers) and can empty the speaker at once.
 - `rmo_chat/again.py`: keeps the sound of a line RMO asked to hear again, in `logs/say_again/` (see "The sound of a line RMO asks to hear again"). Gitignored with the rest of `logs/`.
+- `rmo_chat/ear.py`: what a sound in the room was, when RMO is asked by name (see "Hearing sounds").
 - `rmo_chat/beat.py` and `rmo_chat/dance.py`: the beat of music in the room, and the dance to it (see "Dancing along").
 - `sounds/`: the clips RMO plays, one `.wav` per sound (see "Sounds").
 - `make_sounds.py`: makes those clips, from a description or from a few tones in code.

@@ -134,6 +134,7 @@ from .diary import Diarist, Days, Diary, write_entry
 from .dance import LINES as DANCE_LINES
 from .dance import STOPPED as DANCE_STOPPED
 from .dance import DanceAlong
+from .ear import Ear
 from .faces import Faces
 from .gate import (Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
@@ -251,6 +252,9 @@ class RMOChat(ReachyMiniApp):
                         dance=dance).start()
         listener.on_name, listener.wants_name = motion.attend, lambda: not motion.ready
         listener.on_sound, listener.music = dance.heard, lambda: dance.on
+        ear = Ear.from_env()  # what a sound was, when asked by name (ear.py); None without an OpenAI key
+        if ear is not None:
+            listener.on_sound, brain.ear = ear.along(dance.heard), ear
         eyes = Eyes(camera, motion, mic)
         camera.open()
         slow_in_dim_light()
