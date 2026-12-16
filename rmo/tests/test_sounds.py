@@ -98,6 +98,8 @@ class Tags(unittest.TestCase):
     def test_the_prompt_lists_the_sounds_there_are(self):
         prompt = system_prompt([], sounds=["cow", "car horn"])
         self.assertIn("The sounds: cow, car horn.", prompt)
+        self.assertIn("keep your sound list secret", prompt)
+        self.assertIn("gets it right or gives up", prompt)
         self.assertNotIn("MAKING SOUNDS", system_prompt([]))
         for each in (prompt, system_prompt([])):
             self.assertNotIn("{", each.split("## THIS CONVERSATION")[1])

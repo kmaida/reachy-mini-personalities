@@ -1,0 +1,786 @@
+{
+ "edits": [
+  [
+   ": a guess-the-sound game, or a story someone asked you to tell with sound effects.",
+   "."
+  ],
+  [
+   "a story with sound effects can have a few more.",
+   "longer requests for sound effects can have a few more."
+  ],
+  [
+   "In a guessing game, play one sound, ask what it was, and don't name it until someone guesses.",
+   "When someone is to identify a clip, play one sound, ask what it was, and don't name it until someone guesses."
+  ]
+ ],
+ "rows": [
+  {
+   "id": "current-isolate-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, and the whole family can play! Dana, Sol, Mira, here comes a mystery sound. What animal was that?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, and the whole family can play! Dana, Sol, Mira, here comes a mystery sound. [sound: owl] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "current-isolate-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. Armo will make a sound, and you tell me what it is. What was that?",
+     "raw": "Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. Armo will make a sound, and you tell me what it is. [sound: elephant] What was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "current-isolate-empty-2",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. Armo will play one sound, and you tell me what it is. What made that sound?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. Armo will play one sound, and you tell me what it is. [sound: owl] What made that sound?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "current-isolate-empty-3",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Armo plays one sound, and you, Sol and Mira guess what it is. What made that sound?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Armo plays one sound, and you, Sol and Mira guess what it is. [sound: elephant] What made that sound?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "current-isolate-empty-4",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks! We play guess the sound, with Dana, Sol and Mira all guessing. What animal was that?",
+     "raw": "[excited] Ooh, Armo picks! We play guess the sound, with Dana, Sol and Mira all guessing. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "current-isolate-empty-5",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can help too. Here is the first sound. What animal was that?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira can help too. Here is the first sound. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "current-isolate-empty-6",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guess-the-sound game, Dana, Sol and Mira! Here is the first one. What animal was that?",
+     "raw": "[excited] Ooh, Armo picks a guess-the-sound game, Dana, Sol and Mira! Here is the first one. [sound: owl] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "current-isolate-empty-7",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Dana, Armo picks a guessing game! Armo will play a sound, and you, Sol and Mira guess what it is. What animal was that?",
+     "raw": "[excited] Ooh, Dana, Armo picks a guessing game! Armo will play a sound, and you, Sol and Mira guess what it is. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "23cc494e329efdb4868e49a46bcc945bb2224c27a805e473536810358b9a28d6"
+  },
+  {
+   "id": "example-isolate-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo gets to pick! We are playing guess the sound, Dana, you and Sol and Mira against Armo. What animal was that?",
+     "raw": "[excited] Ooh, Armo gets to pick! We are playing guess the sound, Dana, you and Sol and Mira against Armo. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "example-isolate-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. It is called Guess the Sound, and here comes the first one. What animal was that?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. It is called Guess the Sound, and here comes the first one. [sound: owl] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "example-isolate-empty-2",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Dana, Armo gets to pick! Let's play a guessing game with sounds. I will play one, and you guess what it is. What was that sound? Take your time, Armo is listening for your guess.",
+     "raw": "[happy] Ooh, Dana, Armo gets to pick! Let's play a guessing game with sounds. I will play one, and you guess what it is. [sound: cow] What was that sound? Take your time, Armo is listening for your guess.",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "example-isolate-empty-3",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo gets to pick, Dana! Armo picks a guessing game, with sounds. Armo made a noise, and your job is to tell Armo what it was... wait, that was a drum roll, so that one is too easy! Ha, Armo will do a harder one next. Or, Dana, Sol and Mira, do you want a riddle instead?",
+     "raw": "[happy] Ooh, Armo gets to pick, Dana! Armo picks a guessing game, with sounds. [sound: drum roll] Armo made a noise, and your job is to tell Armo what it was... wait, that was a drum roll, so that one is too easy! Ha, Armo will do a harder one next. Or, Dana, Sol and Mira, do you want a riddle instead?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "example-isolate-empty-4",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. Armo will make a sound, and you tell me what it is. What was that? Take your time, Armo is listening.",
+     "raw": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. Armo will make a sound, and you tell me what it is. [sound: owl] What was that? Take your time, Armo is listening.",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "example-isolate-empty-5",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. Armo will make one sound, and you tell me what it was. What made that noise?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. Armo will make one sound, and you tell me what it was. [sound: owl] What made that noise?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "example-isolate-empty-6",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Dana, Armo gets to pick! Let's play a guessing game with Sol and Mira too. Armo will make a sound, and you tell me what it was. What animal was that?",
+     "raw": "[excited] Ooh, Dana, Armo gets to pick! Let's play a guessing game with Sol and Mira too. Armo will make a sound, and you tell me what it was. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "example-isolate-empty-7",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Yaaay, Armo picks a guessing game! Dana, Sol and Mira, you are the champions of guessing today. What animal was that?",
+     "raw": "[excited] Yaaay, Armo picks a guessing game! Dana, Sol and Mira, you are the champions of guessing today. [sound: frog] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "2b2e83d03887f9b9df99c0734e181a36a648b32da00017253f201f601da45e26"
+  },
+  {
+   "id": "generic-isolate-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Dana, Armo gets to pick! Armo picks a guessing game, because Armo's antennas are wiggly for it. Ready? Here comes a brain teaser. Some months have thirty days, and some have thirty one. How many months have twenty eight days? Take your time, Armo is listening for your guess.",
+     "raw": "[happy] Ooh, Dana, Armo gets to pick! Armo picks a guessing game, because Armo's antennas are wiggly for it. Ready? Here comes a brain teaser. Some months have thirty days, and some have thirty one. How many months have twenty eight days? Take your time, Armo is listening for your guess. [riddle: 38]",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "generic-isolate-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Dana, Armo picks a dance! Mira and Sol, you are the audience, and this is very important. Beep boop, here we go!",
+     "raw": "[excited] Ooh, Dana, Armo picks a dance! Mira and Sol, you are the audience, and this is very important. Beep boop, here we go!",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "generic-isolate-empty-2",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a sound guessing game, Dana! You and Sol and Mira can all guess. Here is the first one. Who made that sound?",
+     "raw": "[excited] Ooh, Armo picks a sound guessing game, Dana! You and Sol and Mira can all guess. Here is the first one. [sound: owl] Who made that sound?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "generic-isolate-empty-3",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Dana, Armo gets to pick! Let's play guess the sound, and Armo picked a good one. What animal was that?",
+     "raw": "Ooh, Dana, Armo gets to pick! Let's play guess the sound, and Armo picked a good one. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "generic-isolate-empty-4",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Yaaay, Armo picks a guessing game! Dana, Sol and Mira, you are my heroes today. Who can tell Armo what made that sound?",
+     "raw": "[excited] Yaaay, Armo picks a guessing game! Dana, Sol and Mira, you are my heroes today. [sound: elephant] Who can tell Armo what made that sound?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "generic-isolate-empty-5",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Dana, Armo gets to pick! Armo picks a little game: you three tell me your favorite animal, and I will make its sound. Armo will even start with a practice one!",
+     "raw": "[happy] Ooh, Dana, Armo gets to pick! Armo picks a little game: you three tell me your favorite animal, and I will make its sound. [sound: cow] Armo will even start with a practice one!",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "generic-isolate-empty-6",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too, and this one is a sound. What animal was that?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too, and this one is a sound. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "generic-isolate-empty-7",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. What animal made that sound?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. [sound: owl] What animal made that sound?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "7bf2f12d1400a256f84369bb5be8198e8339448560787fd4c5448bf37a49b22d"
+  },
+  {
+   "id": "rules-isolate-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a game, Dana! It is called guess the sound, and Mira and Sol can play too. What was that?",
+     "raw": "[excited] Ooh, Armo picks a game, Dana! It is called guess the sound, and Mira and Sol can play too. [sound: elephant] What was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  },
+  {
+   "id": "rules-isolate-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guess-the-sound game, for Dana, Sol and Mira! Here comes the first one. Who can tell Armo what that was?",
+     "raw": "[excited] Ooh, Armo picks a guess-the-sound game, for Dana, Sol and Mira! Here comes the first one. [sound: elephant] Who can tell Armo what that was?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  },
+  {
+   "id": "rules-isolate-empty-2",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Armo will play one sound, and you, Sol and Mira guess what it is. What animal was that?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Armo will play one sound, and you, Sol and Mira guess what it is. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  },
+  {
+   "id": "rules-isolate-empty-3",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a dance, Dana! This is my very own dance, made with my motors and antennas. Sol and Mira, you are the audience, so you must clap at the end.",
+     "raw": "[excited] Ooh, Armo picks a dance, Dana! This is my very own dance, made with my motors and antennas. Sol and Mira, you are the audience, so you must clap at the end.",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  },
+  {
+   "id": "rules-isolate-empty-4",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. Who can tell Armo what animal that was?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. [sound: elephant] Who can tell Armo what animal that was?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  },
+  {
+   "id": "rules-isolate-empty-5",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. What animal was that?",
+     "raw": "Ooh, Armo picks a guessing game, Dana! Sol and Mira can play too. [sound: elephant] What animal was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  },
+  {
+   "id": "rules-isolate-empty-6",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what it is. What was that?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what it is. [sound: elephant] What was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  },
+  {
+   "id": "rules-isolate-empty-7",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. Armo will make a sound, and you tell me what it is. What was that?",
+     "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Sol and Mira, you can play too. Armo will make a sound, and you tell me what it is. [sound: elephant] What was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "f25ecbc81eda47d18ff9faba45a951ae901765550be4ac58ad94e7ef29a4bd2a"
+  }
+ ]
+}

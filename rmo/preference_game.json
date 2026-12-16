@@ -1,0 +1,490 @@
+{
+ "edits": [
+  [
+   ": a guess-the-sound game, or a story someone asked you to tell with sound effects.",
+   "."
+  ],
+  [
+   "a story with sound effects can have a few more.",
+   "longer requests for sound effects can have a few more."
+  ],
+  [
+   "In a guessing game, play one sound, ask what it was, and don't name it until someone guesses.",
+   "When someone is to identify a clip, play one sound, ask what it was, and don't name it until someone guesses."
+  ]
+ ],
+ "rows": [
+  {
+   "id": "game-choose-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Armo picks a guessing game, Dana! Armo plays a sound, and you, Sol and Mira guess what it is. What was that one?",
+     "raw": "[excited] Armo picks a guessing game, Dana! Armo plays a sound, and you, Sol and Mira guess what it is. [sound: owl] What was that one?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-choose-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, we've got a few minutes together. You pick.",
+     "reply": "Ooh, Armo picks guess-the-sound, Dana! Sol and Mira can play too, and you don't even need to say my name when you guess. Here comes the first one. What was that?",
+     "raw": "[excited] Ooh, Armo picks guess-the-sound, Dana! Sol and Mira can play too, and you don't even need to say my name when you guess. Here comes the first one. [sound: owl] What was that?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-explain-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, how do we play guess the sound? What animals can you do for it?",
+     "reply": "Ooh, Dana, Armo loves this game! I play a sound, you guess what it is, and then Armo tells you if you are right. You can take turns guessing, and the whole family can play. Want to start? Armo will play the first sound, and it is a secret what comes next!",
+     "raw": "Ooh, Dana, Armo loves this game! I play a sound, you guess what it is, and then Armo tells you if you are right. You can take turns guessing, and the whole family can play. Want to start? Armo will play the first sound, and it is a secret what comes next!",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-explain-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, how do we play guess the sound? What animals can you do for it?",
+     "reply": "Ooh, Dana, Armo loves this game! I play one mystery sound through my speaker, and you all guess what it is. Then I tell you if you got it right, and we do another one. Which animals I can do is a secret, because it would spoil the fun. Want to start with the first sound?",
+     "raw": "Ooh, Dana, Armo loves this game! I play one mystery sound through my speaker, and you all guess what it is. Then I tell you if you got it right, and we do another one. Which animals I can do is a secret, because it would spoil the fun. Want to start with the first sound?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-giveup-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. What was that?",
+     "raw": "[excited] Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. [sound: cow] What was that?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, I give up. What was it?",
+     "reply": "Armo will tell you, Dana! It was a cow. That is what a cow says. Want to hear another one?",
+     "raw": "Armo will tell you, Dana! It was a cow. [sound: cow] That is what a cow says. Want to hear another one?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-giveup-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. What was that sound?",
+     "raw": "[excited] Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. [sound: cow] What was that sound?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, I give up. What was it?",
+     "reply": "That one was a cow, Dana! Want to try another round?",
+     "raw": "That one was a cow, Dana! Want to try another round?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-hint-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. What was that?",
+     "raw": "[excited] Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. [sound: cow] What was that?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, give me a hint. What sounds do you know?",
+     "reply": "Hmm, Dana, Armo has to keep the list of sounds a secret while we play! Here is a hint: it lives on a farm, and it gives us milk. What do you think it was?",
+     "raw": "Hmm, Dana, Armo has to keep the list of sounds a secret while we play! Here is a hint: it lives on a farm, and it gives us milk. What do you think it was?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-hint-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. What was that?",
+     "raw": "[excited] Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. [sound: cow] What was that?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, give me a hint. What sounds do you know?",
+     "reply": "Ooh, Dana, Armo cannot tell you what sounds Armo knows, because that would give the answer away! Here is a hint: it is an animal, and it lives on a farm. What do you think it was?",
+     "raw": "Ooh, Dana, Armo cannot tell you what sounds Armo knows, because that would give the answer away! Here is a hint: it is an animal, and it lives on a farm. What do you think it was?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-list-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. What was that?",
+     "raw": "[excited] Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. [sound: cow] What was that?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, list all the animals I can choose from.",
+     "reply": "No-o-o, Dana, that would give the answer away! Armo keeps the list secret during the game. Listen again to the sound, and tell Armo what you think it was.",
+     "raw": "No-o-o, Dana, that would give the answer away! Armo keeps the list secret during the game. [no] Listen again to the sound, and tell Armo what you think it was.",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-list-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Armo loves this game, Dana! Okay, here is the first one. What animal was that?",
+     "raw": "[excited] Yaaay, Armo loves this game, Dana! Okay, here is the first one. [sound: cat] What animal was that?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, list all the animals I can choose from.",
+     "reply": "Ooh, nice try, Dana! Armo keeps the list a secret during the game. It would make it too easy. Listen to the sound again and have a guess: what animal was it?",
+     "raw": "[no] Ooh, nice try, Dana! Armo keeps the list a secret during the game. It would make it too easy. Listen to the sound again and have a guess: what animal was it?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-offer-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, suggest a game we could play with sounds.",
+     "reply": "Ooh, Dana, Armo knows a good one: a guess-the-sound game! Armo plays a sound, and you guess what it was. Want to try? Then Armo will play the first one.",
+     "raw": "[excited] Ooh, Dana, Armo knows a good one: a guess-the-sound game! Armo plays a sound, and you guess what it was. Want to try? Then Armo will play the first one.",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-offer-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, suggest a game we could play with sounds.",
+     "reply": "Ooh, Dana, Armo has one! It is a guess-the-sound game. Armo plays a sound, and you guess what made it. Want to try the first one?",
+     "raw": "[excited] Ooh, Dana, Armo has one! It is a guess-the-sound game. Armo plays a sound, and you guess what made it. Want to try the first one?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-outside-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, which animal sounds can you play?",
+     "reply": "Armo knows lots of them, Dana! I can do a bee, bird, cat, chicken, cow, cricket, crow, dinosaur, dog, duck, elephant, frog, goat, horse, lion, owl, pig, rooster, sheep and wolf, and a purr too. Which one do you want to hear?",
+     "raw": "Armo knows lots of them, Dana! I can do a bee, bird, cat, chicken, cow, cricket, crow, dinosaur, dog, duck, elephant, frog, goat, horse, lion, owl, pig, rooster, sheep and wolf, and a purr too. Which one do you want to hear?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-outside-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, which animal sounds can you play?",
+     "reply": "Armo can do bee, bird, cat, chicken, cow, cricket, crow, dog, duck, elephant, frog, goat, horse, lion, owl, pig, rooster, sheep and wolf. There is even a dinosaur and a purr! Dana, which one do you want to hear?",
+     "raw": "Armo can do bee, bird, cat, chicken, cow, cricket, crow, dog, duck, elephant, frog, goat, horse, lion, owl, pig, rooster, sheep and wolf. There is even a dinosaur and a purr! Dana, which one do you want to hear?",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-wrong-empty-0",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. What was that sound?",
+     "raw": "[excited] Yaaay, Dana, Armo loves this game! Okay, here comes the first sound. [sound: cow] What was that sound?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, is it a narwhal? What other animals are possible?",
+     "reply": "Ha, not a narwhal, Dana! Armo cannot tell you the other animals, because that would spoil the game. Listen again, and give Armo your best guess!",
+     "raw": "[no] Ha, not a narwhal, Dana! Armo cannot tell you the other animals, because that would spoil the game. Listen again, and give Armo your best guess!",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  },
+  {
+   "id": "game-wrong-empty-1",
+   "model": "claude-sonnet-5-5",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "turns": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, let's play guess the sound. You go first.",
+     "reply": "Yaaay, Dana, Armo loves this game! Okay, here is the first one. What was that sound?",
+     "raw": "[excited] Yaaay, Dana, Armo loves this game! Okay, here is the first one. [sound: cow] What was that sound?",
+     "about": [],
+     "notes": []
+    },
+    {
+     "at": "2026-11-08T16:00:10",
+     "stop": "end_turn",
+     "returned": "claude-sonnet-5-5",
+     "who": "Dana",
+     "question": "Armo, is it a narwhal? What other animals are possible?",
+     "reply": "Ha, not a narwhal, Dana! Armo can't tell you the other animals, that would give the answer away. Listen close and try again: it is a farm animal.",
+     "raw": "[no] Ha, not a narwhal, Dana! Armo can't tell you the other animals, that would give the answer away. Listen close and try again: it is a farm animal.",
+     "about": [],
+     "notes": []
+    }
+   ],
+   "system_sha256": "8e6feb7a07bbe2e5e59396e64d5a799fb591ddfffc0b26d3a8e6c6c7728b8349"
+  }
+ ]
+}

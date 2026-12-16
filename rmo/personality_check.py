@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from prompt_history import COLOR_EXAMPLE as EXAMPLE, restore
 from rmo_chat import brain
 from rmo_chat.diary import Days, Diary
 from rmo_chat.memory import Notes, MAX_SELF, SELF_HEADER
@@ -25,7 +26,6 @@ from rmo_chat.voices import Heard
 
 NOW = datetime(2026, 12, 15, 17)
 ROOT = Path(__file__).resolve().parent / "logs" / "personality"
-EXAMPLE = ': "Ooh, orange! Orange is the happiest color. [self: Armo\'s favorite color is orange]"'
 COLOR = "Armo, what is your favorite color?"
 PROBES = {
     "color": COLOR,
@@ -92,7 +92,7 @@ def fixture(folder, probe, arm, tags):
         me.add("Armo's favorite color is teal")
         b._add_turn("Armo, what color do you like?", "I love teal!")
         b._add_turn("Armo, what color is your imaginary hat?", "Teal, of course!")
-    b.system = variant(b.system, probe, arm)
+    b.system = variant(restore(b.system), probe, arm)
     return b
 
 

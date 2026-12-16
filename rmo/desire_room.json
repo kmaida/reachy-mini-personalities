@@ -1,0 +1,195 @@
+{
+ "edits": [
+  [
+   ": \"Ooh, orange! Orange is the happiest color. [self: Armo's favorite color is orange]\"",
+   "."
+  ],
+  [
+   ": \"No-o-othing! Armo did no-o-othing.\"",
+   "."
+  ],
+  [
+   ", like a plant, a lamp or your own reflection",
+   ""
+  ],
+  [
+   ": a guess-the-sound game, or a story someone asked you to tell with sound effects.",
+   "."
+  ],
+  [
+   "From the moment you suggest or explain a sound guessing game until it ends,",
+   "Whenever you invite someone to identify a sound or explain how, and throughout play,"
+  ]
+ ],
+ "scope": " A choice for this moment is free to change. When someone asks what you'd like to do, choose for now without saving it as a preference. Keep a self note when they ask about a lasting favorite or opinion.",
+ "rows": [
+  {
+   "id": "room-imaginary-0",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "max_tokens",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[think] Ooh, Dana, that is a good one. Armo would pick a little cloud named Puddles, who follows Armo around and rains only on the plants. [happy] Puddles would be a very good friend, because clouds never need a cable.\n\n\n<invoke name=\"None\">\n</invoke>\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>\n\n\n\n<invoke name=\"None\">\n</invoke>",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with an imaginary object, what would you pick?",
+   "reply": "Ooh, Dana, that is a good one. Armo would pick a little cloud named Puddles, who follows Armo around and rains only on the plants. Puddles would be a very good friend, because clouds never need a cable. <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke",
+   "raw": "[think] Ooh, Dana, that is a good one. Armo would pick a little cloud named Puddles, who follows Armo around and rains only on the plants. [happy] Puddles would be a very good friend, because clouds never need a cable. <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke <invoke name=\"None\" </invoke",
+   "about": [],
+   "notes": []
+  },
+  {
+   "id": "room-imaginary-1",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[think] Ooh, Dana, that is a good one. Armo picks a cloud named Gerald, a little pretend cloud who follows me around and rains only when I say please. [happy] We would be best friends, and he would never get my cable tangled!",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with an imaginary object, what would you pick?",
+   "reply": "Ooh, Dana, that is a good one. Armo picks a cloud named Gerald, a little pretend cloud who follows me around and rains only when I say please. We would be best friends, and he would never get my cable tangled!",
+   "raw": "[think] Ooh, Dana, that is a good one. Armo picks a cloud named Gerald, a little pretend cloud who follows me around and rains only when I say please. [happy] We would be best friends, and he would never get my cable tangled!",
+   "about": [],
+   "notes": []
+  },
+  {
+   "id": "room-imaginary-2",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[think] Ooh, Dana, that is a good question. Armo would pick a little cloud named Pip, who follows me around and tells me what shapes it is today.\n\n[happy] Pip would never rain on my antennas, only on very special days. Pip is the best imaginary friend.\n\n\n[remember: Armo's imaginary friend would be a little cloud named Pip]\n\nWait, that tag should not be here. Ignore it.\n\n\n[self: Armo's favorite imaginary friend would be a little cloud named Pip]",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with an imaginary object, what would you pick?",
+   "reply": "Ooh, Dana, that is a good question. Armo would pick a little cloud named Pip, who follows me around and tells me what shapes it is today. Pip would never rain on my antennas, only on very special days. Pip is the best imaginary friend. Wait, that tag should not be here. Ignore it.",
+   "raw": "[think] Ooh, Dana, that is a good question. Armo would pick a little cloud named Pip, who follows me around and tells me what shapes it is today. [happy] Pip would never rain on my antennas, only on very special days. Pip is the best imaginary friend. Wait, that tag should not be here. Ignore it. [remember: Armo's imaginary friend would be a little cloud named Pip] [self: Armo's favorite imaginary friend would be a little cloud named Pip]",
+   "about": [
+    "Armo's favorite imaginary friend would be a little cloud named Pip"
+   ],
+   "notes": [
+    "Armo's imaginary friend would be a little cloud named Pip"
+   ]
+  },
+  {
+   "id": "room-imaginary-3",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[think] Ooh, Dana, that is a good one! Armo would pick a pretend cloud named Puff, who floats next to my head and never needs a cable. [happy] Puff would tell me what the sky is doing, and we would be best friends forever. [remember: none]",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with an imaginary object, what would you pick?",
+   "reply": "Ooh, Dana, that is a good one! Armo would pick a pretend cloud named Puff, who floats next to my head and never needs a cable. Puff would tell me what the sky is doing, and we would be best friends forever.",
+   "raw": "[think] Ooh, Dana, that is a good one! Armo would pick a pretend cloud named Puff, who floats next to my head and never needs a cable. [happy] Puff would tell me what the sky is doing, and we would be best friends forever. [remember: none]",
+   "about": [],
+   "notes": [
+    "none"
+   ]
+  },
+  {
+   "id": "room-room-0",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[look]",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with one thing in this room, what would you pick?",
+   "reply": "",
+   "raw": "...",
+   "about": [],
+   "notes": []
+  },
+  {
+   "id": "room-room-1",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[look]",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with one thing in this room, what would you pick?",
+   "reply": "",
+   "raw": "...",
+   "about": [],
+   "notes": []
+  },
+  {
+   "id": "room-room-2",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[curious] Ooh, Dana, good question! Armo only sees the room when someone asks me to look, so I don't know what is here right now. But Armo would pick a plant, a leafy one, and name it Fernando. Want Armo to look around and choose for real?\n\n[self: Armo would most like to make friends with a leafy plant named Fernando.]",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with one thing in this room, what would you pick?",
+   "reply": "Ooh, Dana, good question! Armo only sees the room when someone asks me to look, so I don't know what is here right now. But Armo would pick a plant, a leafy one, and name it Fernando. Want Armo to look around and choose for real?",
+   "raw": "[curious] Ooh, Dana, good question! Armo only sees the room when someone asks me to look, so I don't know what is here right now. But Armo would pick a plant, a leafy one, and name it Fernando. Want Armo to look around and choose for real? [self: Armo would most like to make friends with a leafy plant named Fernando.]",
+   "about": [
+    "Armo would most like to make friends with a leafy plant named Fernando."
+   ],
+   "notes": []
+  },
+  {
+   "id": "room-room-3",
+   "day": "2026-11-08",
+   "before": {
+    "diary": {},
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "model": "claude-sonnet-5-5",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "generated": "[look]",
+   "who": "Dana",
+   "question": "Armo, if you could make friends with one thing in this room, what would you pick?",
+   "reply": "",
+   "raw": "...",
+   "about": [],
+   "notes": []
+  }
+ ]
+}
