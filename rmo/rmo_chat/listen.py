@@ -87,6 +87,7 @@ from .ambient import Ambient
 from .gate import has_name, only_name, thinking_sound
 from .robot_audio import RobotAudio
 from .words import Words
+from .yamnet import Yamnet
 
 log = logging.getLogger("rmo.listen")
 
@@ -215,6 +216,9 @@ class Turn:
     name_in: np.ndarray | None = None  # its opening, or its draft, if RMO's name was heard in that as it began
     loud_db: float | None = None  # how loud its speech was (`db`)
     room_db: float | None = None  # how loud the room's quiet was just then; None if no quiet has been heard yet
+    alternative: Written | None = None  # reuse a local check, never a gate input
+    reviewed: bool = False
+    yamnet_background: bool = False
 
 
 def hint(words: str) -> str:
@@ -345,6 +349,7 @@ class Listener:
     # The last opening or draft RMO's name was heard in: when its line began, and its audio.
     _name_in: tuple[float, np.ndarray] | None = None
     ambient: Ambient | None = None  # receives only idle frames after VAD
+    yamnet: Yamnet | None = None
     # Handed every chunk the mic hears (mono float32 at RATE), when it arrived
     # (time.monotonic()), and whether RMO's own voice was in the air.
     on_sound: Callable[[np.ndarray, float, bool], None] | None = None
@@ -435,6 +440,8 @@ class Listener:
             check = self._write_down(turn.audio, None)
         except Exception:
             return  # An optional second listen must never cost the first.
+        turn.alternative = check
+        turn.reviewed = True
         text.tries += check.tries
         text.doubtful_name = (not check.failed and check.score is not None and check.score > text.score
                               and check.casefold() == rest.casefold())
@@ -496,6 +503,9 @@ class Listener:
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
                 power = float(np.mean(np.square(frame)))
+                if self.yamnet is not None:
+                    eligible = self.head_start and not mic.echoing and not mic.hold
+                    self.yamnet.hear(frame if eligible else None, now, p >= SPEECH_PROB)
                 if self.ambient is not None:
                     idle = (self.head_start and not music and not mic.echoing and not mic.answering
                             and not mic.hold and not self.busy and p < QUIET_PROB)
@@ -568,7 +578,8 @@ class Listener:
                     if voiced * FRAME_S >= MIN_SPEECH_S:
                         self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
                                              began, draft, loud_db=db(loud / voiced),
-                                             room_db=db(float(np.median(room))) if room else None))
+                                             room_db=db(float(np.median(room))) if room else None,
+                                             yamnet_background=self.yamnet is not None and self.yamnet.background))
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
                     self.vad.reset_states()
@@ -603,7 +614,7 @@ class Listener:
         return Written(text, tuple(mark for t in tries for mark in getattr(t, "tries", ())))
 
     @staticmethod
-    def _write_down(audio: np.ndarray, told: str | None) -> Written:
+    def _write_down(audio: np.ndarray, told: str | None, *, greedy: bool = False) -> Written:
         import mlx_whisper
 
         out = mlx_whisper.transcribe(
@@ -612,6 +623,7 @@ class Listener:
             language="en",
             condition_on_previous_text=False,
             initial_prompt=told,
+            **({"temperature": 0.0} if greedy else {}),
         )
         segments = out.get("segments", [])
         kept = [s for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
