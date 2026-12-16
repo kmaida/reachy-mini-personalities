@@ -1106,6 +1106,10 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         if self.conversation:
             names = self.voices.names() if self.voices and not named else ()
             self.conversation.begin(user_text, whose, face, social, named, interrupting, names)
+            # A public app update needs a fresh voice match on this directed turn.
+            # Never use the conversational anchor or a name inherited from a prior turn.
+            if whose and self.conversation.direct and not (social.silent or social.restrained):
+                timing["update_recipient"] = whose
         if not social.continuing or social.silent or social.restrained:
             self.history.clear()
         if not social.continuing or kind == "decline" or (social.silent and not social.restrained):

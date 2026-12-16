@@ -124,7 +124,7 @@ from reachy_mini.reachy_mini import (INIT_ANTENNAS_JOINT_POSITIONS, INIT_HEAD_PO
                                      SLEEP_HEAD_POSE)
 from reachy_mini.utils.interpolation import distance_between_poses
 
-from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up
+from rmo_tts import SAMPLE_RATE, SENTENCE_GAP_S, RMOVoice, pick_up, split_sentences
 
 from .again import Again
 from .ambient import Ambient
@@ -144,7 +144,7 @@ from .hum import Hum
 from .hum import load as load_hums
 from .listen import Listener, Turn, hint
 from .memory import MAX_SELF, SELF_HEADER, SELF_PATH, Notes
-from .messages import Messages
+from .messages import PATH as MESSAGES_PATH, Messages
 from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import ALONG, Moves
 from .riddles import Riddles
@@ -238,6 +238,8 @@ class RMOChat(ReachyMiniApp):
         riddles = Riddles()
         # The writer's persistent cache includes previous players' wishes.
         trial = Social.configured()
+        # Separate public release announcements from the private family mailbox.
+        self.updates = Messages(MESSAGES_PATH.with_name("app_updates.json")) if trial else None
         trivia = SessionTrivia(stopping=stop_event.is_set) if trial else Trivia()
         dance = DanceAlong()
         days, diary = Days(), Diary()
@@ -814,9 +816,42 @@ class RMOChat(ReachyMiniApp):
             heard = heard_before(played, mic.stopped_at)
             brain.cut_short(heard)
             log.info("interrupted; got as far as: %s", heard or "(nothing)")
+        elif played and not waiting and timing.get("update_recipient") and getattr(self, "updates", None):
+            self._app_update(timing["update_recipient"], mic, motion, voice, listener, stopping)
         brain.spoke_at = time.monotonic()
         # Its first sound, or the moment it was cut off before making one.
         return mic.stopped_at if began is None else began
+
+    def _app_update(self, recipient, mic, motion, voice, listener, stopping):
+        """Speak one local update after the answer. Interruptions leave it pending."""
+        try:
+            note = next((m for m in self.updates.waiting() if m.to.casefold() == recipient.casefold()), None)
+            if not note or stopping() or listener.busy or mic.stopped:
+                return
+            # Start with the first sentence instead of waiting for the entire update.
+            sentences = split_sentences(note.text)
+            if not sentences:
+                return
+            for i, sentence in enumerate(sentences):
+                if stopping() or listener.busy or mic.stopped:
+                    return
+                audio = voice.line(sentence)
+                if not audio.size or stopping() or listener.busy or mic.stopped:
+                    return
+                if i and mic.speaking:
+                    mic.play(np.zeros(int(SAMPLE_RATE * SENTENCE_GAP_S), dtype=np.float32), SAMPLE_RATE)
+                motion.set(SPEAKING)
+                if mic.play(audio, SAMPLE_RATE) is None:
+                    return
+            while mic.speaking:
+                if stopping() or mic.stopped:
+                    return
+                time.sleep(.05)
+            if not stopping() and not mic.stopped:
+                self.updates.pass_on(str(note.id))
+                log.info("local app update played")
+        except Exception:
+            log.warning("local app update unavailable")
 
     @staticmethod
     def _thinking_sound(mic, motion, listener, waiting: deque, stop_event, asked: str | None = None) -> bool:
