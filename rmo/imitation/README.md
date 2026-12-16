@@ -13,7 +13,9 @@ The spoken commands use the household wake and follow-up rules. They are shared 
 
 ## Deployment history
 
-The household app loaded release `df6458b` on December 16 at 15:09 EST. Calibrated gestures, teaching, preview and saving are enabled. At 15:14 EST the app restarted with physical replay enabled for nods, shakes and tilts. Each replay requires confirmation in Movement Studio. The first in-room demonstration and physical replay remain unverified. The previous household source is committed at `d257302`.
+The household app loaded release `df6458b` on December 16 at 15:09 EST. Calibrated gestures, teaching, preview and saving are enabled. At 15:14 EST the app restarted with physical replay enabled for nods, shakes and tilts. That release required confirmation in Movement Studio. The previous household source is committed at `d257302`.
+
+On December 16, release `e988566` enabled voice teaching, naming, saving and replay confirmation on the household app. Startup checks confirmed the voice listener and all three replay directions. The first in-room demonstration and physical replay remain unverified.
 
 ## Try the offline demo
 
