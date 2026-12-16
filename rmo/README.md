@@ -548,6 +548,26 @@ Limits:
 - **Nobody has listened yet** to how the lines sound, or watched the move: the checks above read the log.
 - **Family voices are untested**, as for the name gate. People were talking near the robot during these checks, and their words ran into the Mac voice's lines more than once.
 
+### Messages to pass on
+
+Someone in the family can leave a message for RMO to give to someone else, without saying it to the robot. Added on 2026-12-15, after a message for Orin went in as a note: RMO said it, Orin doubted it, and RMO answered that it "did not hear Mom say that" and told him to ignore it. A note has no sender and is gone once it has been said, so RMO had nothing to stand on.
+
+- **Leaving one** is typed on the Mac, from `personalities/rmo`. `--from` is Kim unless given, and `--to` is the name RMO knows the person under:
+
+  ```sh
+  .venv/bin/python -m rmo_chat.messages leave --to Orin "Dinner is at six. Please feed the dogs first."
+  .venv/bin/python -m rmo_chat.messages list
+  .venv/bin/python -m rmo_chat.messages drop 3
+  ```
+
+- **No restart is needed.** `memory/messages.json` is read again for every message RMO gets, like the notes.
+- **RMO passes it on** the next time the person it is for talks to it, going by the voice and the camera as for anything else. It answers them first, then says who put the message in its memory and the message in its own words: "Orin, Mom programmed a message into Armo's memory for you, so that Armo would say it: ..." The reply ends with `[passed on: 3]`, never spoken, which marks it as said.
+- **RMO stands by it.** A message said stays listed for a week with its sender, so when someone asks "did Mom really say that?" RMO says yes: she didn't say it out loud, she programmed it into Armo's memory so that Armo would say it.
+- **A reply nobody heard** marks nothing, as for a note: the message is still waiting and RMO says it again.
+- **"Mom" comes from the notes.** RMO calls the sender what the listener calls them, which it can only do if a note says who is whose parent ("Kim is Orin's mom").
+- **At most ten wait at once**, each of at most 400 characters. The text goes to Claude and, once said, into the log, like everything RMO says.
+- **Tried on 2026-12-15 against Claude only**, on a copy of the memory folder with no robot: both messages were said to the right person with the sender named, and doubted three ways ("did my mom really say that?", "are you sure you're not making that up?", "did Kim call you?") RMO stood by them each time. A long message that repeated RMO's own lead-in lost its first sentence, so write a message as what RMO should say after "... so that Armo would say it:". Nobody has heard one on the robot yet.
+
 ### Riddles and brain teasers
 
 "Armo, tell me a riddle." "Armo, give me a brain teaser." "Armo, a hard one." RMO tells one from its own bank, waits for guesses, gives a hint when asked, and tells the answer when someone gives up.
@@ -1193,6 +1213,8 @@ RMO_EAR_MODEL=gpt-6.3-astra   # the model that says what a sound was; it needs O
 - `memory/daily.json`: the question RMO asks one person once a day, written by hand, and the day it last asked (see "A question once a day"). Gitignored.
 - `memory/notes.md`: what RMO remembers (see "Memory"). Gitignored; it appears when the first note is saved.
 - `memory/timers.json`: the timers and reminders that are waiting (see "Timers and reminders"). Gitignored too.
+- `rmo_chat/messages.py`: the messages the family leaves for RMO to pass on, and the command that leaves one (see "Messages to pass on").
+- `memory/messages.json`: those messages, waiting and said, each with who it is from. Gitignored too.
 - `memory/people.json`: one record per person RMO was asked to learn, with a few signatures of their face (see "Faces") and of their voice (see "Voices"). Gitignored too.
 - `camera_dim.c`: the small program that tells the camera it may slow down in dim light (see "Seeing"). The built `camera_dim` beside it is not in git.
 - `tests/`: checks that need no robot, for the moves (see "Moving"), for the sounds (see "Sounds"), for the name gate and nap phrases, for the memory, for the timers and reminders, for the riddles, for trivia, for the forecast and cut-off replies, for seeing, for faces, for voices, and for the voice check's scoring.

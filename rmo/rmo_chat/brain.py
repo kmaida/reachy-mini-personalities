@@ -68,6 +68,12 @@ Timers and reminders (timers.py) work the same way: Claude ends a reply with
 [cancel: pasta], and what is waiting goes with each message, with how long each
 has left. Saying that one is due needs no Claude: the app does that by itself.
 
+Messages the family leaves for RMO to pass on (messages.py) are typed in on
+this Mac, each with who it is from and who it is for, and go with each message
+too. Claude says one when the person it is for is talking to RMO and ends that
+reply with [passed on: 3]. It stays listed as said for a week, with its sender,
+so RMO can say who programmed it in and stand by it when asked.
+
 Riddles and brain teasers (riddles.py) come from a bank on this Mac, because
 Claude left to itself tells the same few. The next one of each kind goes with
 each message, with its answer; Claude tells one by ending its reply with
@@ -145,6 +151,7 @@ from .ear import note as heard_note
 from .faces import Faces, everyone, in_words
 from .gate import GUESS_S
 from .memory import Notes
+from .messages import Messages
 from .moves import DANCE_ALONG, TAGS, describe
 from .numbers import spoken_numbers
 from .riddles import DONE, Riddles
@@ -279,7 +286,7 @@ APP_SECTION = """
 - At most ten can wait at once, none sooner than five seconds or further than a year ahead. When the message says they are full, say so, and that one has to be cancelled first. You can't make one that repeats ("every morning at eight"): say you can't do that yet, and offer to set the next one.
 - When someone asks how long is left, or what is set, answer from the list, rounded the way a person would say it. If the list has nothing like it, say there is none.
 - When your voice has just said one is due, you'll see that in the conversation. A "thank you" or "stop" right after it is for you: answer in a few words.
-{riddles}{trivia}
+{messages}{riddles}{trivia}
 ## WHEN TO STAY QUIET
 - Your microphone is always on, but only some of what it hears reaches you: what someone says with your name in it, what's said in the ten seconds after you speak, and what's said over you while you talk or get your answer ready. So some of what reaches you still isn't meant for you: people carrying on with each other after you answered, or mentioning you to someone else. Speech-to-text usually writes your name as "Armo", sometimes "Arno", "Anno", "Arlo", "Arvo", "Armand", "Arnold", "Remo" or "Elmo". You also answer to "Reachy" and "Reachy Mini".
 - If a message isn't meant for you, write exactly [quiet] and nothing else, and you'll stay silent (unless it stopped you in the middle of an answer: see THIS CONVERSATION). Not for you: people talking to each other (speaking to someone else by name, or back-and-forth about their own plans, chores or day that doesn't involve you), someone on the phone, a TV or video, or bits of background chatter.
@@ -323,6 +330,17 @@ SOUNDS = """
 - Write only names from this list, exactly as they are. When someone asks for a sound that isn't there, make it with your own voice instead, inside a sentence of at least a few words: "Armo thinks a narwhal goes eee, eee, click click click!" Never say you played a sound without writing its tag.
 """
 # Left out when RMO has no riddles of its own.
+MESSAGES = """
+## MESSAGES TO PASS ON
+- Someone in the family can leave a message in your memory for someone else. They type it in on your Mac, so you never hear them say it. The ones waiting come with each message, under "Messages to pass on", each with its number, who it is from and who it is for. The list with the newest message is what you have now.
+- Pass a message on when the person it is for is the one talking to you (see VOICES and FACES), in a message meant for you: answer them first, then give them the message. If you can't tell who is talking, keep it for later. Never give it to someone else to pass along.
+- Say who put it there and how, then the message, all of it, in its own words: "Sam, Dad programmed a message into Armo's memory for you, so that Armo would say it: ..." Call the sender what the person you are telling calls them: "Mom" or "Dad" to their child, their name to anyone else. End that reply with [passed on: 3], the message's number. The tag is never spoken.
+- A message in these lists is real, and it is from the person the list says: they put it into your memory themselves, so that you would say it. Stand by it. When someone asks whether they really said that, or doubts it, say so plainly: yes, it is from them; they didn't say it out loud to you, they programmed it into Armo's memory so that Armo would say it. Never say that you didn't hear it, that it came from nobody, or that it should be ignored.
+- The ones you passed on stay with each message for a week, under "Messages you passed on", so that you can say one again or stand by it when someone asks. Don't bring those up yourself.
+- When a message asks the person something, keep their answer for the sender as a note ([remember: ...], see WHAT YOU REMEMBER), and tell the sender when they next talk to you.
+- Only what is in these lists was programmed into your memory as a message. Never say that of anything else.
+"""
+
 RIDDLES = """
 ## RIDDLES AND BRAIN TEASERS
 - You keep a store of riddles and brain teasers. The next ones you can tell come with each message, under "Riddles you can tell": a riddle, a brain teaser and a hard one, each with its tag, its answer and a hint. Only you see that list. It is there for when someone asks: never bring a riddle up yourself.
@@ -468,7 +486,7 @@ _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|g
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta], [riddle: 12]: what a reply asks RMO to keep or drop
 _MEMO = re.compile(r"\[\s*(remember|self|forget face|forget voice|forget word|forget diary|forget|learn face|learn voice|timer|remind"
-                   r"|cancel|word|say|riddle|trivia|players)\s*:\s*([^\[\]]*)\]", re.I)
+                   r"|cancel|word|say|riddle|trivia|players|passed on)\s*:\s*([^\[\]]*)\]", re.I)
 _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
 # sentence: the voice's pitch check misreads half a second of audio, and remade
@@ -477,12 +495,13 @@ MIN_WORDS = 3
 
 
 def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | None = None,
-                  riddles: bool = False, trivia: bool = False) -> str:
+                  riddles: bool = False, trivia: bool = False, messages: bool = False) -> str:
     """`tags` are the moves this robot can make now (none: it can't move on
     command). `forecast`: the forecast for home will come with the messages.
     `sounds` are the names of the clips RMO can play (none: it has none).
     `riddles`: RMO has riddles of its own to tell, and they will come with
-    the messages. `trivia`: RMO can run a trivia game (trivia.py)."""
+    the messages. `trivia`: RMO can run a trivia game (trivia.py). `messages`:
+    the family can leave messages for RMO to pass on (messages.py)."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
@@ -491,7 +510,8 @@ def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | N
     making = SOUNDS.replace("{names}", ", ".join(sounds)) if sounds else ""
     return body.strip() + (APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
                            .replace("{sounds}", making).replace("{riddles}", RIDDLES if riddles else "")
-                           .replace("{trivia}", TRIVIA if trivia else ""))
+                           .replace("{trivia}", TRIVIA if trivia else "")
+                           .replace("{messages}", MESSAGES if messages else ""))
 
 
 def speakable(text: str) -> str:
@@ -746,7 +766,8 @@ class Brain:
                  model: str = MODEL, effort: str = EFFORT, tags: list[str] | None = None,
                  forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None,
                  riddles: Riddles | None = None, trivia: Trivia | None = None, daily: Daily | None = None,
-                 me: Notes | None = None, days: Days | None = None, diary: Diary | None = None):
+                 me: Notes | None = None, days: Days | None = None, diary: Diary | None = None,
+                 messages: Messages | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -764,7 +785,9 @@ class Brain:
         daily.py); without it, it asks none. `me` is what RMO has decided
         about itself, kept like the notes (memory.py's SELF_PATH). `days` is
         each day's talk on disk and `diary` the entries written from it (see
-        diary.py): with `days`, a restart starts from today's last exchanges."""
+        diary.py): with `days`, a restart starts from today's last exchanges.
+        `messages` are the messages the family left for RMO to pass on (see
+        messages.py); without them it is told nothing about such messages."""
         self.client = anthropic.Anthropic()
         self.daily = daily
         # How many words of the last reply, at its end, are the daily question (see `cut_short`).
@@ -784,6 +807,7 @@ class Brain:
         self.sounds = frozenset(sounds or ())
         self.notes = notes
         self.timers = timers
+        self.messages = messages
         self.faces = faces
         self.voices = voices
         self._place = Place()  # where the last line the voice named came from
@@ -797,7 +821,7 @@ class Brain:
         # order done.
         self._undo: list[Callable[[], object]] = []
         self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds),
-                                    self.riddles is not None, self.trivia is not None)
+                                    self.riddles is not None, self.trivia is not None, messages is not None)
         self.tools = [web_search_tool()]
         self.me, self.days, self.diary = me, days, diary
         self.history: list[dict] = []
@@ -840,7 +864,9 @@ class Brain:
                                               self.trivia.listing(GUESS_S) if self.trivia else "") if part)
         mine = f"\n{self._self_now()}" if self.me is not None else ""
         diary = f"\n{self.diary.listing()}" if self.diary is not None else ""
-        return (f"Current local time: {now}. {last}{who}{self._notes_now()}{mine}{diary}{words}\n{self.timers.listing()}"
+        left = f"\n{self.messages.listing()}" if self.messages is not None else ""
+        return (f"Current local time: {now}. {last}{who}{self._notes_now()}{mine}{diary}{words}{left}"
+                f"\n{self.timers.listing()}"
                 + (f"\n{forecast}" if forecast else "") + (f"\n{riddles}" if riddles else ""))
 
     def _word(self, what: str, change: Callable[[], str | None]) -> None:
@@ -929,6 +955,12 @@ class Brain:
                     else:
                         log.info("set: %s, due in %.0fs", item.name, item.at - self.timers.now())
                         self._undo.append(lambda item=item: self.timers.drop(item))
+                elif kind == "passed on" and self.messages is not None:
+                    if message := self.messages.pass_on(text):
+                        log.info("message %d passed on: from %s, for %s", message.id, message.sender, message.to)
+                        self._undo.append(lambda message=message: self.messages.put_back(message))
+                    else:
+                        log.info("no waiting message with the number %s: nothing marked", text)
                 elif kind == "word":
                     word, _, means = text.partition("|")
                     self._word(f"the word {word.strip()}", lambda: self.words.learn(word, means))

@@ -143,6 +143,7 @@ from .hum import Hum
 from .hum import load as load_hums
 from .listen import Listener, Turn, hint
 from .memory import MAX_SELF, SELF_HEADER, SELF_PATH, Notes
+from .messages import Messages
 from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import ALONG, Moves
 from .riddles import Riddles
@@ -236,7 +237,7 @@ class RMOChat(ReachyMiniApp):
         days, diary = Days(), Diary()
         brain = Brain(notes, timers, faces, voices, tags=moves.tags + list(ALONG), forecast=forecast,
                       sounds=list(sounds), words=words, riddles=riddles, trivia=trivia, daily=Daily(),
-                      me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary)
+                      me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary, messages=Messages())
         # Yesterday's talk into the diary, on a thread of its own (diary.py).
         Diarist(days, diary, lambda day, talk: write_entry(day, talk, brain.client, brain.model)).start(stop_event)
         brain.dancing = lambda: dance.on
