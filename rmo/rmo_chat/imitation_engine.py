@@ -26,7 +26,8 @@ from scipy.spatial.transform import Rotation
 
 _AXES = {"shake": "z", "nod": "y", "tilt": "x"}
 PEAK_DEGREES = 7.
-MAX_REPLAY_SECONDS = 9.  # Leaves time for settling and release within the 14 s session.
+MAX_REPLAY_SECONDS = 9.
+MAX_DANCE_SECONDS = 15.  # Extra time for several beats without raising speed.
 _REST = .4
 _MAX_ENTRIES = 64
 
@@ -35,7 +36,17 @@ _MAX_ENTRIES = 64
 class Curve:
     gesture: str
     duration: float
-    shape: tuple[float, ...]
+    shape: tuple[float, ...] | tuple[tuple[float, float, float], ...]
+
+    @property
+    def limit(self):
+        return MAX_DANCE_SECONDS if self.gesture == "dance" else MAX_REPLAY_SECONDS
+
+    @property
+    def axes(self):
+        if self.gesture != "dance":
+            return {self.gesture}
+        return {name for name, column in zip(_AXES, zip(*self.shape)) if any(column)}
 
 
 def _number(value):
@@ -76,7 +87,7 @@ def _strength(gesture, signal):
         raise ValueError("A shake needs both directions.")
 
 
-def observe(samples) -> Curve:
+def observe(samples, *, combined=False) -> Curve:
     """Validate every observation before resampling. Preserve both endpoints."""
     if not isinstance(samples, (tuple, list)) or not 20 <= len(samples) <= 62:
         raise ValueError("Capture 2 to 6 seconds at 10 Hz.")
@@ -112,8 +123,21 @@ def observe(samples) -> Curve:
     smooth = (raw[:, :-2] + 2 * raw[:, 1:-1] + raw[:, 2:]) / 4
     size = np.max(abs(smooth), axis=1)
     axis = int(size.argmax())
+    if combined and size[axis] >= .09:
+        # Suppress incidental drift. Keep the relative size and phase of
+        # every sustained axis, including a one-sided turn within a dance.
+        tracks = np.pad(smooth, ((0, 0), (1, 1))).T
+        pause = math.ceil(_REST / grid[1] - 1e-8) + 1
+        tracks[:pause] = tracks[-pause:] = 0.
+        active = (size >= max(.06, .28 * size[axis])) & ((abs(tracks) >= .045).sum(axis=0) >= 3)
+        if active.sum() >= 2:
+            tracks[:, ~active] = 0.
+            tracks /= np.linalg.norm(tracks, axis=1).max()
+            curve = Curve("dance", duration, tuple(map(tuple, tracks.tolist())))
+            minimum = compile_move(curve).minimum_seconds
+            return retime(curve, minimum) if minimum > duration else curve
     if size[axis] < .09 or np.partition(size, 1)[1] > .55 * size[axis]:
-        raise ValueError("Make one clear movement on a single axis.")
+        raise ValueError("Make a clearer movement, then face forward.")
     signal = np.pad(smooth[axis], 1)
     pause = math.ceil(_REST / grid[1] - 1e-8) + 1
     signal[:pause] = signal[-pause:] = 0.
@@ -133,11 +157,18 @@ class _Move:
     retime_hint: str
     minimum_seconds: float
 
-    def degrees(self, t: float) -> float:
-        return float(self._spline(min(self.duration, max(0., _number(t)))))
+    def degrees(self, t: float):
+        value = self._spline(min(self.duration, max(0., _number(t))))
+        return value.tolist() if self._axis == "dance" else float(value)
 
     def evaluate(self, t: float):
         head = np.eye(4)
+        if self._axis == "dance":
+            yaw, pitch, roll = self.degrees(t)
+            vector = np.array([roll, pitch, yaw])
+            head[:3, :3] = Rotation.from_rotvec(vector, degrees=True).as_matrix()
+            spread = .6 + .026 * pitch
+            return head, np.array([-spread + .02 * roll, spread + .02 * roll]), math.radians(.35 * yaw)
         head[:3, :3] = Rotation.from_euler(self._axis, self.degrees(t), degrees=True).as_matrix()
         # Hold the gentle idle antenna spread throughout playback.
         return head, np.array([-.6, .6]), 0.
@@ -146,16 +177,34 @@ class _Move:
 def compile_move(curve: Curve, *, replay=False) -> _Move:
     """Interpolate without overshoot or retiming. Reject excessive rates."""
     if (not isinstance(curve, Curve) or type(curve.gesture) is not str
-            or curve.gesture not in _AXES or not 2 <= _number(curve.duration) <= MAX_REPLAY_SECONDS
+            or curve.gesture not in (*_AXES, "dance") or not 2 <= _number(curve.duration) <= curve.limit
             or type(curve.shape) is not tuple or not 21 <= len(curve.shape) <= 61):
         raise ValueError("Invalid demonstration.")
-    signal = np.array([_number(v) for v in curve.shape])
+    dance = curve.gesture == "dance"
+    if dance:
+        if not all(type(row) is tuple and len(row) == 3 for row in curve.shape):
+            raise ValueError("Invalid dance.")
+        signal = np.array([[_number(v) for v in row] for row in curve.shape])
+        size = np.linalg.norm(signal, axis=1)
+        if len(curve.axes) < 2 or not math.isclose(size.max(), 1., abs_tol=1e-10):
+            raise ValueError("Expected a combined movement.")
+        _strength("dance", size)
+        axis = "dance"
+    else:
+        signal = np.array([_number(v) for v in curve.shape])
+        if abs(signal).max() != 1:
+            raise ValueError("Expected a normalized movement.")
+        _strength(curve.gesture, signal)
+        axis = _AXES[curve.gesture]
     pause = math.ceil(_REST * (len(signal) - 1) / curve.duration - 1e-8) + 1
-    if abs(signal).max() != 1 or np.any(signal[:pause]) or np.any(signal[-pause:]):
-        raise ValueError("Expected a normalized movement with neutral endpoints.")
-    _strength(curve.gesture, signal)
-    axis = _AXES[curve.gesture]
+    if np.any(signal[:pause]) or np.any(signal[-pause:]):
+        raise ValueError("Expected neutral endpoints.")
     t = np.linspace(0., curve.duration, len(signal))
+    if dance:
+        # One scale across the recording keeps all directions and derivatives
+        # continuous. Each component stays between its two adjacent samples.
+        bounds = np.maximum(abs(signal[1:]), abs(signal[:-1]))
+        signal /= np.linalg.norm(bounds, axis=1).max()
     spline = PchipInterpolator(t, PEAK_DEGREES * signal)
     # On each cubic interval acceleration is linear. Speed can peak only at
     # an endpoint or where acceleration crosses zero. Check both sides of knots.
@@ -163,8 +212,24 @@ def compile_move(curve: Curve, *, replay=False) -> _Move:
     h = np.diff(t)
     # These are preflight limits in degrees/s and degrees/s². The final
     # motion loop still has its own limits and transition checks.
+    if dance:
+        h = h[:, None]
     vertex = np.divide(-b, 3 * a, out=np.zeros_like(a), where=a != 0).clip(0, h)
-    peak_speed = max(np.max(abs((3 * a * x + 2 * b) * x + c)) for x in (0., vertex, h))
+    speeds = np.maximum.reduce([abs((3 * a * x + 2 * b) * x + c) for x in (0., vertex, h)])
+    if dance:
+        # Norm of per-component maxima bounds the full vector on each
+        # interval. Allow margin for the rotating frame and stop on one tick.
+        speed = np.linalg.norm(speeds, axis=1).max()
+        accel = np.linalg.norm(np.maximum(abs(2*b), abs(6*a*h + 2*b)), axis=1).max()
+        factor = max(speed / 12.5, math.sqrt(accel / 600))
+        seconds = math.ceil(10 * curve.duration * factor) / 10 if factor > 1 else curve.duration
+        if seconds > curve.limit:
+            raise ValueError("Try a slower or shorter dance.")
+        hint = f"Retime to at least {seconds:.1f} seconds for replay." if factor > 1 else ""
+        if replay and hint:
+            raise ValueError(hint)
+        return _Move(curve.duration, axis, spline, hint, seconds)
+    peak_speed = speeds.max()
     if np.max(abs(2 * b)) > 650 or np.max(abs(6 * a * h + 2 * b)) > 650 or peak_speed > 40:
         raise ValueError("Too fast or abrupt. Try a slower, smoother movement.")
     # An interruption can remove the full velocity in one 50 Hz tick.
@@ -235,11 +300,11 @@ class Store:
     def list(self) -> list[Entry]:
         try:
             with self.path.open("rb") as stream:
-                raw = stream.read(256_001)
+                raw = stream.read(512_001)
         except FileNotFoundError:
             return []
         try:
-            if len(raw) > 256_000:
+            if len(raw) > 512_000:
                 raise ValueError
             data = json.loads(raw.decode("utf8"), object_pairs_hook=_unique)
             if (set(data) != {"version", "entries"} or type(data["version"]) is not int
@@ -251,7 +316,7 @@ class Store:
                 curve = item["curve"]
                 if type(curve["shape"]) is not list:
                     raise ValueError
-                curve["shape"] = tuple(curve["shape"])
+                curve["shape"] = tuple(tuple(v) if isinstance(v, list) else v for v in curve["shape"])
                 item["curve"] = Curve(**curve)
                 entry = Entry(**item)
                 compile_move(entry.curve)

@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation
 
 from phase1b.motion_validation import Track, IK, HZ, margin
 from rmo_chat.motion import Motion, angle_between, create_head_pose, _turned
-from rmo_chat.imitation_engine import compile_move, retime
+from rmo_chat.imitation_engine import Curve, compile_move, retime
 from rmo_chat.teach import example
 
 
@@ -29,11 +29,22 @@ class Fixture:
         return [self.pose[2]], self.pose[1]
 
 
+def dance_example():
+    # Simultaneous yaw, nod and tilt, with peaks at different times.
+    t = np.linspace(0., 6., 61)
+    tracks = np.stack([np.sin(np.pi * np.clip((t - start)/2.8, 0., 1.))**2
+                       for start in (.6, 1.6, 2.6)], axis=1)
+    tracks[abs(tracks) < 1e-10] = 0.
+    tracks /= np.linalg.norm(tracks, axis=1).max()
+    return Curve("dance", 6., tuple(map(tuple, tracks.tolist())))
+
+
 def audit(lengths=(6., 7.5, 9.), cuts=(None, .226, .33, .375, .60, .65, .75)):
     counts, warnings, extrema = Counter(), Counter(), {}
-    for tag in ("nod", "shake", "tilt"):
-        for length in lengths:
-            move = compile_move(retime(example(tag), length), replay=True)
+    for tag in ("nod", "shake", "tilt", "dance"):
+        for length in ((*lengths, 15.) if tag == "dance" else lengths):
+            curve = dance_example() if tag == "dance" else example(tag)
+            move = compile_move(retime(curve, length), replay=True)
             for yaw, pitch, roll in ((0,0,0), (28,7,-5), (-33,-9,4), (48,0,0)):
                 for cut in cuts:
                     track = Track()
@@ -50,7 +61,7 @@ def audit(lengths=(6., 7.5, 9.), cuts=(None, .226, .33, .375, .60, .65, .75)):
                     win = body.reserve_lesson(move, 100.)
                     # Track.tick checks exactly the pose written to the fake SDK.
                     sink = SimpleNamespace(gentle=True, step=lambda *args: fixture.pose)
-                    for frame in range(14 * HZ):
+                    for frame in range(math.ceil((win.deadline - 100) * HZ)):
                         now = 100 + frame / HZ
                         if win.ready and win.started is None:
                             win.start(now)
@@ -77,14 +88,14 @@ def audit(lengths=(6., 7.5, 9.), cuts=(None, .226, .33, .375, .60, .65, .75)):
                                 rotation = Rotation.from_matrix(fixture.pose[0][:3, :3])
                                 angles.append(rotation.as_rotvec(degrees=True))
                             assert math.degrees(angle_between(target[0], fixture.pose[0])) < .01
-                            assert fixture.pose[2] == 0. and margin(fixture.pose[0]) >= 0
+                            assert abs(fixture.pose[2] - target[2]) < 1e-8 and margin(fixture.pose[0]) >= 0
                             np.testing.assert_allclose(target[1], fixture.pose[1], atol=1e-8)
                         counts['ticks'] += 1
                         if win.finished:
                             span = float(np.ptp(angles, axis=0).max())
                             key = f"min_{tag}_range_deg"
                             extrema[key] = min(extrema.get(key, span), span)
-                            if span < (13.95 if tag == "shake" else 6.98):
+                            if span < {"shake": 13.95, "dance": 6.}.get(tag, 6.98):
                                 warnings["small_range"] += 1
                             counts['complete'] += 1
                             break

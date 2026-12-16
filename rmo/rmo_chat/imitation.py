@@ -76,12 +76,12 @@ def landmarks(detector, frame):
     return [result]
 
 
-def capture(camera, detector, checkpoint, clock=time.monotonic):
+def capture(camera, detector, checkpoint, seconds=CAPTURE_SECONDS, clock=time.monotonic):
     samples = []
     start = clock()
     previous = None
     try:
-        for i in range(round(CAPTURE_SECONDS * 10) + 1):
+        for i in range(round(seconds * 10) + 1):
             checkpoint(start + i / 10)
             stamp, frame = camera.teaching_frame()
             try:
@@ -95,7 +95,7 @@ def capture(camera, detector, checkpoint, clock=time.monotonic):
             finally:
                 del frame
         checkpoint(clock())
-        curve = observe(samples)
+        curve = observe(samples, combined=True)
         compile_move(curve)
         return curve
     finally:
@@ -192,7 +192,7 @@ class Teaching:
             entry = self.store.get(req["id"])
             if fingerprint(entry) != req["digest"] or entry.revision != req["revision"]:
                 raise ValueError("Movement changed. Preview again.")
-            if entry.curve.gesture not in self.allowed:
+            if not entry.curve.axes <= self.allowed:
                 raise ValueError("Physical replay is disabled for this gesture.")
             move = compile_move(entry.curve, replay=True)
         else:
@@ -226,7 +226,8 @@ class Teaching:
                     checkpoint(start)
                 if not window.ready:
                     raise Cancelled
-                curve = capture(self.camera, self.detector, checkpoint)
+                seconds = 5.8 if req.get("dance") else CAPTURE_SECONDS
+                curve = capture(self.camera, self.detector, checkpoint, seconds)
                 checkpoint(time.monotonic())
                 notify(state="review", curve=asdict(curve))
                 return curve

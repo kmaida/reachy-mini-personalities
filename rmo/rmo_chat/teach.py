@@ -8,7 +8,7 @@ import tempfile
 import time
 
 from .imitation import DIRECTORY, LIBRARY, SOCKET, exclusive, fingerprint, packet, private_directory
-from .imitation_engine import MAX_REPLAY_SECONDS, PEAK_DEGREES, Curve, Store, compile_move, retime
+from .imitation_engine import PEAK_DEGREES, Curve, Store, compile_move, retime
 
 
 class Review:
@@ -73,12 +73,15 @@ def draw(canvas, curve, move, t):
     """A front view, with positive yaw toward the viewer's right."""
     canvas.delete("all")
     ink, teal = "#163a45", "#08766f"
-    span = PEAK_DEGREES * (max(curve.shape) - min(curve.shape))
+    dance = curve.gesture == "dance"
+    columns = list(zip(*curve.shape)) if dance else [curve.shape]
+    span = PEAK_DEGREES * max(max(c) - min(c) for c in columns)
     canvas.create_text(24, 23, text=f"{curve.gesture.title()}    {curve.duration:.1f} s    {span:.1f}° range", anchor="w",
                        fill=ink, font=("Helvetica", 16, "bold"))
     deg = move.degrees(t)
-    canvas.create_text(508, 23, text=f"{deg:+.1f}°", anchor="e", fill=teal, font=("Helvetica", 15))
-    roll, pitch, yaw = [math.radians(deg) if curve.gesture == k else 0. for k in ("tilt", "nod", "shake")]
+    label = " / ".join(f"{v:+.1f}°" for v in deg) if dance else f"{deg:+.1f}°"
+    canvas.create_text(508, 23, text=label, anchor="e", fill=teal, font=("Helvetica", 15))
+    roll, pitch, yaw = map(math.radians, reversed(deg)) if dance else [math.radians(deg) if curve.gesture == k else 0. for k in ("tilt", "nod", "shake")]
 
     def point(x, y, z=0.):
         xx = x*math.cos(yaw) + z*math.sin(yaw)
@@ -95,10 +98,11 @@ def draw(canvas, curve, move, t):
         canvas.create_oval(x-7, y-12, x+1, y-4, fill="white", outline="")
     canvas.create_line(*point(0, 7, 60), *point(0, 23, 122), width=6, fill=teal)
     canvas.create_text(266, 207, text={"nod": "Pitch  ·  positive down", "tilt": "Roll  ·  positive left on screen",
-                                      "shake": "Yaw  ·  positive right on screen"}[curve.gesture], fill=ink)
+                                      "dance": "Yaw (teal), pitch (blue), roll (red)", "shake": "Yaw  ·  positive right on screen"}[curve.gesture], fill=ink)
     canvas.create_line(28, 279, 504, 279, fill="#92a8ab")
-    points = [(28+476*i/200, 279-6*move.degrees(curve.duration*i/200)) for i in range(201)]
-    canvas.create_line(*points, fill=teal, width=3)
+    values = [move.degrees(curve.duration*i/200) for i in range(201)]
+    for track, color in zip(zip(*values) if dance else [values], (teal, "#3259cc", "#ba3729")):
+        canvas.create_line([(28+476*i/200, 279-6*v) for i, v in enumerate(track)], fill=color, width=3)
     x = 28+476*t/curve.duration
     canvas.create_line(x, 229, x, 329, fill="#ba5b29", width=2)
     for i in range(5):
@@ -210,7 +214,7 @@ class Desk:
         try:
             duration = float(self.seconds.get())
         except ValueError:
-            raise ValueError(f"Enter a duration from 2 to {MAX_REPLAY_SECONDS:g} seconds.") from None
+            raise ValueError(f"Enter a duration from 2 to {r.curve.limit:g} seconds.") from None
         r.stage(retime(r.curve, duration), r.entry)
         self.preview()
 
@@ -294,10 +298,12 @@ class Desk:
                 self.deadline = now + 14.
                 self.status.set("Settling. Wait for the countdown.")
             elif state in ("countdown", "playing"):
+                if state == "playing":
+                    self.deadline = msg["start"] + msg["duration"] + 1.
                 self.progress = (state, msg["start"], msg["duration"])
             elif state == "review":
                 row = msg["curve"]
-                curve = Curve(row["gesture"], row["duration"], tuple(row["shape"]))
+                curve = Curve(row["gesture"], row["duration"], tuple(tuple(v) if isinstance(v, list) else v for v in row["shape"]))
                 self.review.stage(curve, self.replace)
                 self.disconnect()
                 self.show()

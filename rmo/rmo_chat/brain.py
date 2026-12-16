@@ -615,6 +615,7 @@ class _Lines:
         self.buf = ""
         self.held = ""
         self.move: str | None = None  # the tag waiting for its line
+        self.joke = False
         self.memos: list[tuple[str, str]] = []  # ("remember", the note), ("timer", "300 | pasta")
         self.decided = False
         self.quiet = False  # the reply is the quiet marker: the message wasn't for RMO
@@ -695,6 +696,8 @@ class _Lines:
         """A piece of the reply as the voice should read it, joined to any
         short line held before it. Its tag, if it has one, is noted."""
         for tag in _TAG.findall(raw):
+            if tag.lower() == "joke":
+                self.joke = True
             if self.move is None and tag.lower() in self.tags:
                 self.move = tag.lower()
         return f"{self.held} {speakable(raw)}".strip()
@@ -865,6 +868,7 @@ class Brain:
         self.dancing: Callable[[], bool] | None = None
         # RMO's ear for sounds that aren't talk (ear.py), set by the app. Without it RMO can't say what a sound was.
         self.ear = None
+        self.mark_jokes = False
 
     def _enable_conversation(self):
         if self.social and not self.conversation and os.getenv("RMO_PHASE_1B1") == "1":
@@ -901,6 +905,9 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
             # Never expose the mixed legacy diary, notes, messages or timers.
             current = f" Speaking with {self.social.person}." if self.social.person else " Audience uncertain."
             context = [forecast]
+            if self.mark_jokes:
+                context.append("When actually telling a joke, mark its punchline with [joke]. "
+                               "Omit the tag for requests, refusals and explanations.")
             if self.conversation:
                 context.append(self.conversation.context())
             if self.social.person and not self.social.restrained:
@@ -1355,6 +1362,8 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
             quiet = lines.quiet and not said
             timing["quiet"] = quiet
             timing["answered"] = has_answer()
+            if self.mark_jokes and complete and lines.joke and not local_only and said:
+                timing["told_joke"] = True
             # Claude sees its own tags in the history, memory and timer tags
             # included. The picture is not kept: only that RMO looked. Whose
             # voice the message was in is kept, so that a later message from

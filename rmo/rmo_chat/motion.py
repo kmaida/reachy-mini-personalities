@@ -401,7 +401,9 @@ class Motion:
                     or self._stop.is_set() or now < self.notice_until):
                 raise ValueError("RMO is busy. Try again after the conversation.")
             self._expression = None
-            self._lesson = Window(move, now + 14.)
+            # Five seconds for approach, settling and neutral release.
+            timeout = max(14., move.duration + 5.) if move is not None else 14.
+            self._lesson = Window(move, now + timeout)
             return self._lesson
 
     def release_lesson(self, window):

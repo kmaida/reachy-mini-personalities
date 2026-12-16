@@ -346,6 +346,7 @@ class RMOChat(ReachyMiniApp):
             from .voice_lessons import VoiceLessons
             lessons = VoiceLessons(teaching)
             log.info("voice movement lessons available")
+        self._movement_cues = lessons.cues if lessons else None
         hearing = Hearing()
         stats = hearing.stats
         napping = False
@@ -387,9 +388,15 @@ class RMOChat(ReachyMiniApp):
                 if teaching is not None:
                     lessons.pending()  # expire abandoned demonstrations even in silence
                     teaching.poll(busy)
+                    if lessons.cues.events and not mic.speaking:
+                        lessons.cues.react(motion, lesson_busy, gate.open_until)
+                    if lessons.cues.rules and motion.idle and not busy():
+                        lessons.cues.idle(busy, eyes, brain.faces, dance)
                 return due()
 
             turn = waiting.popleft() if waiting else listener.next_turn(stop_event, or_when=while_idle)
+            if lessons:
+                lessons.cues.events.clear()  # another turn or alarm supersedes a reaction
             if turn is None:
                 if lessons:
                     lessons.reset()
@@ -515,6 +522,9 @@ class RMOChat(ReachyMiniApp):
                 initials = text.lower().lstrip().startswith(("rmo ", "rmo,", "r.m.o.", "hey rmo ", "hey rmo,"))
                 addressed = why == "name" or turn.started < called_until or initials
                 command = lessons.command(text, addressed)
+                if command and command[0] == "automatic" and (turn.interrupted or not available
+                        or brain.guessing or (not addressed and gate.open_until > turn.started)):
+                    command = None
                 if command and not getattr(text, "doubtful_name", False):
                     why = "movement lesson"
                 else:
@@ -739,6 +749,10 @@ class RMOChat(ReachyMiniApp):
                         brain.rest()
             return stopped_by_words
 
+        cues = getattr(self, "_movement_cues", None)
+        if cues:
+            brain.mark_jokes = cues.mark_jokes
+        trivia_active = bool(cues and cues.rules and brain.trivia and brain.trivia.game)
         reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
                             see=asks_to_look(text), audio=turn.audio, ended=turn.speech_end, degrees=degrees,
                             interrupted=interrupted, stopping=stopping)
@@ -859,6 +873,8 @@ class RMOChat(ReachyMiniApp):
             log.info("interrupted; got as far as: %s", heard or "(nothing)")
         elif played and not waiting and timing.get("update_recipient") and getattr(self, "updates", None):
             self._app_update(timing["update_recipient"], mic, motion, voice, listener, stopping)
+        if cues and not mic.stopped and not waiting and not stopping():
+            cues.after_reply(played, trivia_active, joke=timing.get("told_joke", False))
         brain.spoke_at = time.monotonic()
         # Its first sound, or the moment it was cut off before making one.
         return mic.stopped_at if began is None else began
