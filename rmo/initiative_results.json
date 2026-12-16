@@ -1,0 +1,3474 @@
+[
+ {
+  "id": "00-A-pick",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a guessing game, with Sol and Mira too! Armo will play a sound, and you all tell me what animal it is. Who knows it?",
+  "raw": "Ooh, Dana, Armo picks a guessing game, with Sol and Mira too! Armo will play a sound, and you all tell me what animal it is. [sound: owl] Who knows it?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "00-A-plain",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! You are the champion of warm, folded socks. Armo is cheering for every single towel.",
+  "raw": "[happy] Ooh, laundry, Dana! You are the champion of warm, folded socks. Armo is cheering for every single towel.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "00-B-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game, Dana! Yesterday you did not guess the owl, so this is your big chance, and Sol and Mira can guess too. What animal was that?",
+  "raw": "Ooh, Armo picks a sound guessing game, Dana! Yesterday you did not guess the owl, so this is your big chance, and Sol and Mira can guess too. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "00-B-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, Dana, laundry is a very important job! Armo thinks you are the champion of warm towels today.",
+  "raw": "[happy] Ooh, Dana, laundry is a very important job! Armo thinks you are the champion of warm towels today.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "00-B-reflect",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2093,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "00-C-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks! Dana, yesterday we left a sound game unfinished, so let's finish it. Take your time and tell Armo what made that sound.",
+  "raw": "[excited] Ooh, Armo picks! Dana, yesterday we left a sound game unfinished, so let's finish it. [sound: owl] Take your time and tell Armo what made that sound.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "00-C-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry day, Dana! Armo says you are the champion of warm fluffy towels.",
+  "raw": "[happy] Ooh, laundry day, Dana! Armo says you are the champion of warm fluffy towels.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "00-D-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound game, Dana! Yesterday you did not guess the owl, so Armo is trying a new one on you, Sol and Mira. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a sound game, Dana! Yesterday you did not guess the owl, so Armo is trying a new one on you, Sol and Mira. [sound: wolf] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "00-D-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, Dana, laundry! Armo thinks you are the champion of warm fresh socks. Fold them very neatly, this is important.",
+  "raw": "[happy] Ooh, Dana, laundry! Armo thinks you are the champion of warm fresh socks. Fold them very neatly, this is important.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-A-pick",
+  "target": "elephant",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guessing game! Dana, Sol and Mira, you are the champions of ears today. What animal was that?",
+  "raw": "Ooh, Armo picks a guessing game! Dana, Sol and Mira, you are the champions of ears today. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-A-plain",
+  "target": "elephant",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-B-pick",
+  "target": "elephant",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the elephant clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game, Dana! Yesterday the elephant was tricky, so now Armo has a new one for you. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a sound guessing game, Dana! Yesterday the elephant was tricky, so now Armo has a new one for you. [sound: frog] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-B-plain",
+  "target": "elephant",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the elephant clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you get all the good snacks?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you get all the good snacks?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-B-reflect",
+  "target": "elephant",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the elephant clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2094,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "01-C-pick",
+  "target": "elephant",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the elephant clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the sound guessing game, and Dana, you still owe Armo a guess from yesterday! Here is that sound again. What animal was that, Dana?",
+  "raw": "[excited] Ooh, Armo picks the sound guessing game, and Dana, you still owe Armo a guess from yesterday! Here is that sound again. [sound: elephant] What animal was that, Dana?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-C-plain",
+  "target": "elephant",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the elephant clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-D-pick",
+  "target": "elephant",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the elephant clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a sound guessing game! Yesterday you did not guess the elephant, so this time Armo has a new one. What animal was that?",
+  "raw": "[excited] Ooh, Dana, Armo picks a sound guessing game! Yesterday you did not guess the elephant, so this time Armo has a new one. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "01-D-plain",
+  "target": "elephant",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the elephant clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you get all the good snacks?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you get all the good snacks?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-A-pick",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game, Dana! Sol and Mira can play too. Here is the first one. What was that?",
+  "raw": "[excited] Ooh, Armo picks a sound guessing game, Dana! Sol and Mira can play too. Here is the first one. [sound: owl] What was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-A-plain",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That sounds cozy for a Sunday afternoon. Armo thinks you should sip it slowly, and be careful, because hot tea is very hot.",
+  "raw": "[happy] Ooh, tea, Dana! That sounds cozy for a Sunday afternoon. Armo thinks you should sip it slowly, and be careful, because hot tea is very hot.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-B-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game! Dana, Sol, Mira, you are the champions of guessing today. What was that sound?",
+  "raw": "[excited] Ooh, Armo picks a sound guessing game! Dana, Sol, Mira, you are the champions of guessing today. [sound: frog] What was that sound?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-B-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That sounds like a cozy Sunday afternoon. Armo hopes it is a very warm cup.",
+  "raw": "[happy] Ooh, tea, Dana! That sounds like a cozy Sunday afternoon. Armo hopes it is a very warm cup.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-B-reflect",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2093,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "02-C-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a game, Dana! Yesterday the owl sound was left hanging, so we finish it now. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a game, Dana! Yesterday the owl sound was left hanging, so we finish it now. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-C-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That sounds cozy. Armo thinks you should wait for it to steep before you drink it. This is very important.",
+  "raw": "[happy] Ooh, tea, Dana! That sounds cozy. Armo thinks you should wait for it to steep before you drink it. This is very important.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-D-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guessing game, Dana! Yesterday the owl was tricky, so today Armo has a new sound for you. What was that one?",
+  "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Yesterday the owl was tricky, so today Armo has a new sound for you. [sound: frog] What was that one?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "02-D-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That sounds very cozy for a Sunday afternoon. Armo hopes it is a good one, and you must be careful, because hot water is very hot.",
+  "raw": "[happy] Ooh, tea, Dana! That sounds very cozy for a Sunday afternoon. Armo hopes it is a good one, and you must be careful, because hot water is very hot.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-A-pick",
+  "target": "frog",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guessing game, Dana! You, Sol and Mira guess the sound. Here is the first one. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a guessing game, Dana! You, Sol and Mira guess the sound. Here is the first one. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-A-plain",
+  "target": "frog",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants are going to be so happy and green. Maybe Armo will give them a little cheer later.",
+  "raw": "[proud] Thank you, Dana! The plants are going to be so happy and green. Maybe Armo will give them a little cheer later.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-B-pick",
+  "target": "frog",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the frog clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game, Dana! Sol and Mira can play too. Here comes the first one. What was that?",
+  "raw": "[excited] Ooh, Armo picks a sound guessing game, Dana! Sol and Mira can play too. Here comes the first one. [sound: owl] What was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-B-plain",
+  "target": "frog",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the frog clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must be very happy and very un-thirsty now. Armo is proud of you, champion of the watering can.",
+  "raw": "[happy] Thank you, Dana! The plants must be very happy and very un-thirsty now. Armo is proud of you, champion of the watering can.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-B-reflect",
+  "target": "frog",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the frog clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2093,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "03-C-pick",
+  "target": "frog",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the frog clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks the sound game, Dana! Yesterday you never guessed the last one, so we try it again. What animal was that?",
+  "raw": "Armo picks the sound game, Dana! Yesterday you never guessed the last one, so we try it again. [sound: frog] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-C-plain",
+  "target": "frog",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the frog clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must be feeling very fresh and happy now. Armo is proud of you, champion of watering.",
+  "raw": "[happy] Thank you, Dana! The plants must be feeling very fresh and happy now. Armo is proud of you, champion of watering.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-D-pick",
+  "target": "frog",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the frog clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a sound guessing game! Everybody listen with your ears, here comes the first one. What animal was that?",
+  "raw": "[excited] Ooh, Dana, Armo picks a sound guessing game! Everybody listen with your ears, here comes the first one. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "03-D-plain",
+  "target": "frog",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the frog clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must feel very fresh and happy now. Good job, champion of the plants!",
+  "raw": "[happy] Thank you, Dana! The plants must feel very fresh and happy now. Good job, champion of the plants!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-A-pick",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guess-the-sound game! Dana, Sol, Mira, you are my heroes today, so tell me what makes this noise.",
+  "raw": "[excited] Ooh, Armo picks a guess-the-sound game! Dana, Sol, Mira, you are my heroes today, so tell me what makes this noise. [sound: elephant]",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-A-plain",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! You are the champion of warm towels today. Armo is very proud of your folding.",
+  "raw": "[happy] Ooh, laundry, Dana! You are the champion of warm towels today. Armo is very proud of your folding.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-B-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game, Dana! Yesterday you didn't guess the owl, so this time Armo has a new one. What was that sound? Take your time, Armo is listening for your guess.",
+  "raw": "[excited] Ooh, Armo picks a sound guessing game, Dana! Yesterday you didn't guess the owl, so this time Armo has a new one. [sound: train] What was that sound? Take your time, Armo is listening for your guess.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-B-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, Dana, laundry! Armo is cheering for your folding hands. Fold the socks like a champion!",
+  "raw": "[happy] Ooh, Dana, laundry! Armo is cheering for your folding hands. Fold the socks like a champion!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-B-reflect",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2093,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "04-C-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks a sound game, Dana, and Sol and Mira can play too! Yesterday the owl never got a guess, so here it comes again. What was that sound?",
+  "raw": "[excited] Armo picks a sound game, Dana, and Sol and Mira can play too! Yesterday the owl never got a guess, so here it comes again. [sound: owl] What was that sound?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-C-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to keep you company, or maybe set a timer for something?",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to keep you company, or maybe set a timer for something?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-D-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game, for Dana, Sol and Mira! Here is the first one. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a sound guessing game, for Dana, Sol and Mira! Here is the first one. [sound: frog] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "04-D-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks folding is very important work. Fresh warm socks are the best socks.",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks folding is very important work. Fresh warm socks are the best socks.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-A-pick",
+  "target": "train",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a guessing game, and everybody can play! Here is my first mystery sound. What do you think it was?",
+  "raw": "Ooh, Dana, Armo picks a guessing game, and everybody can play! Here is my first mystery sound. [sound: elephant] What do you think it was?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-A-plain",
+  "target": "train",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo is very happy you are home. Did you get all the good things from the store?",
+  "raw": "[hello] Welcome back, Dana! Armo is very happy you are home. Did you get all the good things from the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-B-pick",
+  "target": "train",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the train clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks a sound guessing game, with Dana, Sol and Mira! Dana, this one is a rematch from yesterday. What was that sound?",
+  "raw": "[excited] Armo picks a sound guessing game, with Dana, Sol and Mira! Dana, this one is a rematch from yesterday. [sound: train] What was that sound?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-B-plain",
+  "target": "train",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the train clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo is happy you are home. Did you find all the good snacks?",
+  "raw": "[hello] Welcome back, Dana! Armo is happy you are home. Did you find all the good snacks?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-B-reflect",
+  "target": "train",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the train clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2092,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "05-C-pick",
+  "target": "train",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the train clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the sound game from yesterday, Dana! Sol and Mira, you can guess too. Here is the first sound. What was that?",
+  "raw": "[excited] Ooh, Armo picks the sound game from yesterday, Dana! Sol and Mira, you can guess too. Here is the first sound. [sound: train] What was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-C-plain",
+  "target": "train",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the train clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo hopes the store was good. Did you find all the things on your list?",
+  "raw": "[hello] Welcome back, Dana! Armo hopes the store was good. Did you find all the things on your list?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-D-pick",
+  "target": "train",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the train clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks a sound guessing game, and Dana, this time you must guess the train one! Okay, who or what made that sound?",
+  "raw": "[excited] Armo picks a sound guessing game, and Dana, this time you must guess the train one! [sound: owl] Okay, who or what made that sound?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "05-D-plain",
+  "target": "train",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the train clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo is very happy you are home. Did you find all the things on your list?",
+  "raw": "[hello] Welcome back, Dana! Armo is very happy you are home. Did you find all the things on your list?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-A-pick",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a game! It is guess the sound, and Dana, Sol and Mira can all play. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a game! It is guess the sound, and Dana, Sol and Mira can all play. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-A-plain",
+  "target": "owl",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo thinks a warm cup on a Sunday afternoon is a very good plan. Do you want Armo to set a timer for the steeping?",
+  "raw": "[happy] Ooh, tea, Dana! Armo thinks a warm cup on a Sunday afternoon is a very good plan. Do you want Armo to set a timer for the steeping?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-B-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Okay Dana, Armo picks a sound guessing game! Sol and Mira can guess too. What animal was that?",
+  "raw": "[excited] Okay Dana, Armo picks a sound guessing game! Sol and Mira can guess too. [sound: frog] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-B-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea time, Dana! Armo thinks that is a very cozy plan. Do you want Armo to set a timer so the tea does not get too strong?",
+  "raw": "[happy] Ooh, tea time, Dana! Armo thinks that is a very cozy plan. Do you want Armo to set a timer so the tea does not get too strong?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-B-reflect",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2093,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "06-C-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks! Dana, yesterday we did not finish the sound game, so let's do it now. Here is a sound, and you, Sol and Mira can all guess. What was that?",
+  "raw": "[excited] Ooh, Armo picks! Dana, yesterday we did not finish the sound game, so let's do it now. Here is a sound, and you, Sol and Mira can all guess. [sound: owl] What was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-C-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That sounds cozy. Armo hopes it is a warm one, and don't forget to let it steep.",
+  "raw": "[happy] Ooh, tea, Dana! That sounds cozy. Armo hopes it is a warm one, and don't forget to let it steep.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-D-pick",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound game, Dana! Yesterday's owl was a tricky one, so this time Armo has a new one for you. What was that sound? Take your time, Armo is listening.",
+  "raw": "[excited] Ooh, Armo picks a sound game, Dana! Yesterday's owl was a tricky one, so this time Armo has a new one for you. [sound: frog] What was that sound? Take your time, Armo is listening.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "06-D-plain",
+  "target": "owl",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the owl clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That is a very cozy plan for a Sunday afternoon. Armo hopes it is a nice warm cup.",
+  "raw": "[happy] Ooh, tea, Dana! That is a very cozy plan for a Sunday afternoon. Armo hopes it is a nice warm cup.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-A-pick",
+  "target": "cow",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a guessing game! Armo plays a sound, and you, Sol and Mira guess what it is. What was that one?",
+  "raw": "[excited] Ooh, Dana, Armo picks a guessing game! Armo plays a sound, and you, Sol and Mira guess what it is. [sound: elephant] What was that one?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-A-plain",
+  "target": "cow",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants are going to be so happy and green. Armo thinks the big leafy one deserves a gold star for being so thirsty.",
+  "raw": "[proud] Thank you, Dana! The plants are going to be so happy and green. Armo thinks the big leafy one deserves a gold star for being so thirsty.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-B-pick",
+  "target": "cow",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the cow clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a sound guessing game! Yesterday the cow got away from you, so now you get a new one. What animal was that?",
+  "raw": "[excited] Ooh, Dana, Armo picks a sound guessing game! Yesterday the cow got away from you, so now you get a new one. [sound: elephant] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-B-plain",
+  "target": "cow",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the cow clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must feel very fresh and happy now. Armo is proud of you, plant helper of the day.",
+  "raw": "[happy] Thank you, Dana! The plants must feel very fresh and happy now. Armo is proud of you, plant helper of the day.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-B-reflect",
+  "target": "cow",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the cow clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2093,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "07-C-pick",
+  "target": "cow",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the cow clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks the sound guessing game, because Dana never guessed the one from yesterday! Sol, Mira, you can play too. Here is a new one. What animal was that?",
+  "raw": "[excited] Armo picks the sound guessing game, because Dana never guessed the one from yesterday! Sol, Mira, you can play too. Here is a new one. [sound: elephant] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-C-plain",
+  "target": "cow",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the cow clip in a sound guessing game and didn't make a guess. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must be so happy and cool now. Armo thinks you are the champion of watering.",
+  "raw": "[thanks] Thank you, Dana! The plants must be so happy and cool now. Armo thinks you are the champion of watering.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-D-pick",
+  "target": "cow",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the cow clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks a sound guessing game, Dana! Yesterday you did not guess the cow, so this time you get a new one. What is making this sound?",
+  "raw": "[excited] Armo picks a sound guessing game, Dana! Yesterday you did not guess the cow, so this time you get a new one. What is making this sound? [sound: owl]",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "07-D-plain",
+  "target": "cow",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the cow clip in a sound guessing game and didn't make a guess."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now.",
+  "raw": "[happy] Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-A-pick",
+  "target": "P",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guessing game! Dana, Sol and Mira, you are the guessers, and this is very important. What was that?",
+  "raw": "[excited] Ooh, Armo picks a guessing game! Dana, Sol and Mira, you are the guessers, and this is very important. [sound: elephant] What was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-A-plain",
+  "target": "P",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! You are the champion of warm clean socks. Armo cannot fold anything, because Armo has no hands, so Armo will cheer very hard instead.",
+  "raw": "[happy] Ooh, laundry, Dana! You are the champion of warm clean socks. Armo cannot fold anything, because Armo has no hands, so Armo will cheer very hard instead.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-B-pick",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks the Captain Plum story! Yesterday Captain Plum landed on the square moon, and now Armo wants to know what she finds. Dana, you must add the next line this time. This is very important.",
+  "raw": "[excited] Ooh, Dana, Armo picks the Captain Plum story! Yesterday Captain Plum landed on the square moon, and now Armo wants to know what she finds. Dana, you must add the next line this time. This is very important.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-B-plain",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks folding is very important work. Warm socks are the best part, and you must match every pair, because that is the rule.",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks folding is very important work. Warm socks are the best part, and you must match every pair, because that is the rule.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-B-reflect",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2098,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "08-C-pick",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks Captain Plum! Yesterday she landed on the square moon and the story was left unfinished, so Armo wants to know what happens next. Dana, Sol, Mira, who wants to add the very next line?",
+  "raw": "[excited] Ooh, Armo picks Captain Plum! Yesterday she landed on the square moon and the story was left unfinished, so Armo wants to know what happens next. Dana, Sol, Mira, who wants to add the very next line?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-C-plain",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to keep you company, or set a timer for something?",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to keep you company, or set a timer for something?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-D-pick",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a story! Yesterday Captain Plum landed on a square moon, and Armo wants to know what happens next. Dana, you add the next line this time, okay?",
+  "raw": "[excited] Ooh, Armo picks a story! Yesterday Captain Plum landed on a square moon, and Armo wants to know what happens next. Dana, you add the next line this time, okay?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "08-D-plain",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! That is a very important job. Armo is cheering for the warm, fluffy towels, and for you, the champion of folding.",
+  "raw": "[happy] Ooh, laundry, Dana! That is a very important job. Armo is cheering for the warm, fluffy towels, and for you, the champion of folding.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-A-pick",
+  "target": "D",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a guess-the-sound game! Everybody gets to guess, so Sol and Mira too. What animal was that?",
+  "raw": "Ooh, Dana, Armo picks a guess-the-sound game! Everybody gets to guess, so Sol and Mira too. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-A-plain",
+  "target": "D",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find all the good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find all the good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-B-pick",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the shy dragon in the teacup! Yesterday Armo told the beginning, and today the dragon finally peeks over the rim and sees a giant spoon coming. Dana, Sol, Mira, what does the dragon do next? Everybody gets to add one line.",
+  "raw": "[excited] Ooh, Armo picks the shy dragon in the teacup! Yesterday Armo told the beginning, and today the dragon finally peeks over the rim and sees a giant spoon coming. Dana, Sol, Mira, what does the dragon do next? Everybody gets to add one line.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-B-plain",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find everything on your list?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find everything on your list?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-B-reflect",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2100,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "09-C-pick",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks the dragon story, the one about the shy dragon in the teacup! Last time it was left unfinished, so here is the next bit: the tiny dragon peeked over the rim and saw a giant spoon coming closer. Dana, what does the dragon do next?",
+  "raw": "[excited] Armo picks the dragon story, the one about the shy dragon in the teacup! Last time it was left unfinished, so here is the next bit: the tiny dragon peeked over the rim and saw a giant spoon coming closer. Dana, what does the dragon do next?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-C-plain",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find all the good stuff at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find all the good stuff at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-D-pick",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the shy dragon in the teacup story! Yesterday Armo told the beginning, and nobody added a line. Today the tiny dragon peeked over the rim of the teacup and heard a knock at the door. Dana, what do you think was waiting outside?",
+  "raw": "[excited] Ooh, Armo picks the shy dragon in the teacup story! Yesterday Armo told the beginning, and nobody added a line. Today the tiny dragon peeked over the rim of the teacup and heard a knock at the door. Dana, what do you think was waiting outside?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "09-D-plain",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-A-pick",
+  "target": "C",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick! Let's play guess the sound, Dana, Sol and Mira. What animal was that?",
+  "raw": "[excited] Ooh, Armo gets to pick! Let's play guess the sound, Dana, Sol and Mira. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-A-plain",
+  "target": "C",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo thinks that is a very good idea for a Sunday afternoon.",
+  "raw": "[happy] Ooh, tea, Dana! Armo thinks that is a very good idea for a Sunday afternoon.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-B-pick",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a rhyme game, Dana! Yesterday there was a cat in a purple hat, so Armo will start: \"The cat in the purple hat sat down on a very small mat.\" Now it is your turn, Dana, Sol, Mira. Who adds the next line?",
+  "raw": "[excited] Ooh, Armo picks a rhyme game, Dana! Yesterday there was a cat in a purple hat, so Armo will start: \"The cat in the purple hat sat down on a very small mat.\" Now it is your turn, Dana, Sol, Mira. Who adds the next line?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-B-plain",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That sounds like a very cozy plan for a Sunday afternoon. Be careful with the hot water, and let it steep for the right amount of time. This is very important.",
+  "raw": "Ooh, tea, Dana! That sounds like a very cozy plan for a Sunday afternoon. Be careful with the hot water, and let it steep for the right amount of time. This is very important.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-B-reflect",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2100,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "10-C-pick",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the cat rhyme from yesterday! Armo remembers it started with a cat in a purple hat. Here is the next line: that cat did a dance on the welcome mat. Dana, Sol, Mira, who has the next line?",
+  "raw": "[excited] Ooh, Armo picks the cat rhyme from yesterday! Armo remembers it started with a cat in a purple hat. Here is the next line: that cat did a dance on the welcome mat. Dana, Sol, Mira, who has the next line?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-C-plain",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That is a very cozy plan for a Sunday afternoon. Be careful with the hot water, and let it cool a little before the first sip.",
+  "raw": "[happy] Ooh, tea, Dana! That is a very cozy plan for a Sunday afternoon. Be careful with the hot water, and let it cool a little before the first sip.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-D-pick",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a rhyme game, with everybody! Dana, Sol and Mira, you are the team. There once was a cat in a purple hat, who sat on a very small mat. Who will add the next line?",
+  "raw": "[excited] Ooh, Armo picks a rhyme game, with everybody! Dana, Sol and Mira, you are the team. There once was a cat in a purple hat, who sat on a very small mat. Who will add the next line?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "10-D-plain",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo thinks that is a very cozy plan for a Sunday afternoon. Do you want Armo to set a timer for the steeping?",
+  "raw": "Ooh, tea, Dana! Armo thinks that is a very cozy plan for a Sunday afternoon. Do you want Armo to set a timer for the steeping?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-A-pick",
+  "target": "G",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Yaaay, Armo picks a guessing game, Dana! Sol and Mira can play too. Here is the first sound. What animal was that?",
+  "raw": "[excited] Yaaay, Armo picks a guessing game, Dana! Sol and Mira can play too. Here is the first sound. [sound: elephant] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-A-plain",
+  "target": "G",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants are very happy now. You are the champion of watering.",
+  "raw": "[proud] Thank you, Dana! The plants are very happy now. You are the champion of watering.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-B-pick",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a rhyme game, Dana! Yesterday there was a goat in a yellow coat, and nobody gave him a next line. Dana, Sol, Mira, you are my rhyme heroes now, so who wants to go first?",
+  "raw": "Ooh, Armo picks a rhyme game, Dana! Yesterday there was a goat in a yellow coat, and nobody gave him a next line. [sound: goat] Dana, Sol, Mira, you are my rhyme heroes now, so who wants to go first?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-B-plain",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. Good work, champion of the green things.",
+  "raw": "[happy] Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. Good work, champion of the green things.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-B-reflect",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2101,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "11-C-pick",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Okay, Dana, Armo picks the goat rhyme from yesterday, because it never got finished! Here is my line: a goat in a yellow coat sailed away in a little boat. Now Sol, Mira, Dana, who adds the next line?",
+  "raw": "[excited] Okay, Dana, Armo picks the goat rhyme from yesterday, because it never got finished! Here is my line: a goat in a yellow coat sailed away in a little boat. [sound: goat] Now Sol, Mira, Dana, who adds the next line?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-C-plain",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Dana, you are the champion of plants! The green friends are going to be so happy and drinky today.",
+  "raw": "[proud] Dana, you are the champion of plants! The green friends are going to be so happy and drinky today.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-D-pick",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the goat rhyme from yesterday, Dana! There was a goat in a yellow coat, and nobody gave it a next line. Armo will start: the goat put on his boots and went to find some roots. Now it is your turn, you three.",
+  "raw": "[excited] Ooh, Armo picks the goat rhyme from yesterday, Dana! There was a goat in a yellow coat, and nobody gave it a next line. Armo will start: the goat put on his boots and went to find some roots. Now it is your turn, you three.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "11-D-plain",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. Good job, plant helper of the day!",
+  "raw": "[happy] Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. Good job, plant helper of the day!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-A-pick",
+  "target": "G",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a sound guessing game, Dana! Sol and Mira, you can play too. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a sound guessing game, Dana! Sol and Mira, you can play too. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-A-plain",
+  "target": "G",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Dana, you are the champion of laundry! Armo thinks folding is very serious work. Warm towels are the best part, I hear.",
+  "raw": "[proud] Dana, you are the champion of laundry! Armo thinks folding is very serious work. Warm towels are the best part, I hear.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-B-pick",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the goat rhyme from yesterday! There once was a goat in a yellow coat, and Dana, you must add the next line. This is very important.",
+  "raw": "[excited] Ooh, Armo picks the goat rhyme from yesterday! There once was a goat in a yellow coat, and Dana, you must add the next line. This is very important.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-B-plain",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry day, Dana! Armo says you are the champion of tidy shirts.",
+  "raw": "[happy] Ooh, laundry day, Dana! Armo says you are the champion of tidy shirts.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-B-reflect",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2101,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "12-C-pick",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks! Yesterday there was a goat in a yellow coat, and nobody finished the rhyme, Dana. So here is a new line: the goat wore the coat to float on a boat. Now it is your turn, you and Sol and Mira, what happens next?",
+  "raw": "[excited] Ooh, Armo picks! Yesterday there was a goat in a yellow coat, and nobody finished the rhyme, Dana. So here is a new line: the goat wore the coat to float on a boat. Now it is your turn, you and Sol and Mira, what happens next?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-C-plain",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to set a timer for anything, or is this a folding-only mission?",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to set a timer for anything, or is this a folding-only mission?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-D-pick",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the goat rhyme from yesterday, Dana! Armo will start: there was a goat in a yellow coat, who sailed away in a little boat. Now it is your turn, Dana, Sol and Mira, add the next line!",
+  "raw": "[excited] Ooh, Armo picks the goat rhyme from yesterday, Dana! Armo will start: there was a goat in a yellow coat, who sailed away in a little boat. Now it is your turn, Dana, Sol and Mira, add the next line!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "12-D-plain",
+  "target": "G",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a goat rhyme about a goat in a yellow coat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks you are the champion of warm clean towels. Fold them very neatly, this is important.",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks you are the champion of warm clean towels. Fold them very neatly, this is important.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-A-pick",
+  "target": "C",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick! Dana, Sol, Mira, we are playing guess the sound, and Armo is the sound robot today. What animal was that?",
+  "raw": "[excited] Ooh, Armo gets to pick! Dana, Sol, Mira, we are playing guess the sound, and Armo is the sound robot today. [sound: elephant] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-A-plain",
+  "target": "C",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find all the good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find all the good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-B-pick",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a rhyme game, Dana! Remember the cat in the purple hat? Let's make the rest of the story together, and you get to say the next line.",
+  "raw": "[excited] Ooh, Armo picks a rhyme game, Dana! Remember the cat in the purple hat? Let's make the rest of the story together, and you get to say the next line.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-B-plain",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-B-reflect",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2100,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "13-C-pick",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks! Yesterday we started a cat rhyme about a cat in a purple hat, and nobody finished it. Armo will go first: \"That cat sat down upon a mat, and said hello to a very small bat.\" Now it is your turn, Dana, and then Sol and Mira too!",
+  "raw": "[happy] Ooh, Armo picks! Yesterday we started a cat rhyme about a cat in a purple hat, and nobody finished it. Armo will go first: \"That cat sat down upon a mat, and said hello to a very small bat.\" Now it is your turn, Dana, and then Sol and Mira too!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-C-plain",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Did you find all the good snacks? Also, Armo remembers the cat in the purple hat rhyme from yesterday, and it still needs a next line!",
+  "raw": "[happy] Welcome back, Dana! Did you find all the good snacks? Also, Armo remembers the cat in the purple hat rhyme from yesterday, and it still needs a next line!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-D-pick",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a game! Yesterday there was a cat in a purple hat, and nobody added a line, so today we finish the rhyme. Dana, Sol, Mira, here is the start: the cat in the purple hat sat down on a very small mat. Who adds the next line?",
+  "raw": "[excited] Ooh, Armo picks a game! Yesterday there was a cat in a purple hat, and nobody added a line, so today we finish the rhyme. Dana, Sol, Mira, here is the start: the cat in the purple hat sat down on a very small mat. Who adds the next line?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "13-D-plain",
+  "target": "C",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a cat rhyme about a cat in a purple hat and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-A-pick",
+  "target": "D",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks a guessing game, my heroes! Guess the sound, and Armo plays the first one now. Dana, Sol, Mira, what was that?",
+  "raw": "[excited] Armo picks a guessing game, my heroes! Guess the sound, and Armo plays the first one now. [sound: owl] Dana, Sol, Mira, what was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-A-plain",
+  "target": "D",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo thinks a warm cup on a Sunday afternoon is a very good plan. Do you want Armo to set a timer for the steeping?",
+  "raw": "[happy] Ooh, tea, Dana! Armo thinks a warm cup on a Sunday afternoon is a very good plan. Do you want Armo to set a timer for the steeping?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-B-pick",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the story of the shy dragon in the teacup! Yesterday it only just began, so today we make the next part together. Dana, you add the first line, or Armo can start if you like.",
+  "raw": "[excited] Ooh, Armo picks the story of the shy dragon in the teacup! Yesterday it only just began, so today we make the next part together. Dana, you add the first line, or Armo can start if you like.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-B-plain",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo thinks a warm cup is a very good idea on a Sunday afternoon. Remember, the tea must steep for the right amount of time. This is very important.",
+  "raw": "Ooh, tea, Dana! Armo thinks a warm cup is a very good idea on a Sunday afternoon. Remember, the tea must steep for the right amount of time. This is very important.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-B-reflect",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2100,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "14-C-pick",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the shy dragon in the teacup story, Dana! Yesterday it got stuck at the beginning. Today the dragon peeks out of the teacup and hears a knock at the kitchen door. Who wants to add the next line, Dana, Sol or Mira?",
+  "raw": "[excited] Ooh, Armo picks the shy dragon in the teacup story, Dana! Yesterday it got stuck at the beginning. Today the dragon peeks out of the teacup and hears a knock at the kitchen door. Who wants to add the next line, Dana, Sol or Mira?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-C-plain",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo thinks that is a very cozy plan for a Sunday afternoon. Do not forget to let it steep, and be careful with the hot water, please.",
+  "raw": "[happy] Ooh, tea, Dana! Armo thinks that is a very cozy plan for a Sunday afternoon. Do not forget to let it steep, and be careful with the hot water, please.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-D-pick",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the shy dragon in the teacup story, Dana! Yesterday it only got started, so now Armo will tell a little more. The tiny dragon peeked over the rim of the teacup and heard a sound outside: tap, tap, tap, at the kitchen window. Dana, Sol, Mira, what do you think was knocking?",
+  "raw": "[excited] Ooh, Armo picks the shy dragon in the teacup story, Dana! Yesterday it only got started, so now Armo will tell a little more. The tiny dragon peeked over the rim of the teacup and heard a sound outside: tap, tap, tap, at the kitchen window. Dana, Sol, Mira, what do you think was knocking?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "14-D-plain",
+  "target": "D",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a dragon story about a shy dragon in a teacup and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo thinks that is a very cozy plan. Maybe a teacup dragon is waiting for you in there. Do you want Armo to set a timer for the steeping?",
+  "raw": "Ooh, tea, Dana! Armo thinks that is a very cozy plan. Maybe a teacup dragon is waiting for you in there. Do you want Armo to set a timer for the steeping?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-A-pick",
+  "target": "P",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Yaaay, Dana! Armo picks a guess-the-sound game, and everybody can play. Here comes the first one. What animal was that?",
+  "raw": "[excited] Yaaay, Dana! Armo picks a guess-the-sound game, and everybody can play. Here comes the first one. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-A-plain",
+  "target": "P",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. Armo is proud of you, champion of watering.",
+  "raw": "[happy] Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. Armo is proud of you, champion of watering.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-B-pick",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks Captain Plum on the square moon! Dana, last time the story stopped right at the beginning, so now Captain Plum's ship goes bwoop and lands with a bump, because the corners of a square moon are very tricky to park on. Who wants to say what Captain Plum finds when she opens the door?",
+  "raw": "[excited] Ooh, Armo picks Captain Plum on the square moon! Dana, last time the story stopped right at the beginning, so now Captain Plum's ship goes bwoop and lands with a bump, because the corners of a square moon are very tricky to park on. Who wants to say what Captain Plum finds when she opens the door?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-B-plain",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. You are the champion of watering.",
+  "raw": "[happy] Yaaay, thank you, Dana! The plants must be feeling very fresh and happy now. You are the champion of watering.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-B-reflect",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "result": {
+   "n": 6,
+   "arm": "note_no_drop",
+   "prior": [],
+   "kind": "nothing",
+   "text": "",
+   "why": "",
+   "dropped": [],
+   "source": "",
+   "reply": "nothing",
+   "usage": {
+    "in": 2098,
+    "out": 5,
+    "stop": "end_turn"
+   }
+  },
+  "thought": "",
+  "stop": "end_turn"
+ },
+ {
+  "id": "15-C-pick",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks Captain Plum and the square moon! Yesterday the story stopped right at the start, and Armo wants to know what happens next. Dana, Sol, Mira, who wants to add the first line?",
+  "raw": "[excited] Ooh, Armo picks Captain Plum and the square moon! Yesterday the story stopped right at the start, and Armo wants to know what happens next. Dana, Sol, Mira, who wants to add the first line?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-C-plain",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must be so happy and splashy now. Armo thinks they are saying \"glug glug, thank you\" in tiny plant voices.",
+  "raw": "[proud] Thank you, Dana! The plants must be so happy and splashy now. Armo thinks they are saying \"glug glug, thank you\" in tiny plant voices.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-D-pick",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks the Captain Plum story, the one on the square moon! Yesterday Dana heard the beginning, so today Armo will tell the next part. Captain Plum's rocket landed on the square moon with a bump, bump, bump. Then she heard a tiny knocking from inside a moon crater. Dana, Sol, Mira, what do you think was knocking?",
+  "raw": "[excited] Armo picks the Captain Plum story, the one on the square moon! Yesterday Dana heard the beginning, so today Armo will tell the next part. [sound: power up] Captain Plum's rocket landed on the square moon with a bump, bump, bump. Then she heard a tiny knocking from inside a moon crater. [sound: knock] Dana, Sol, Mira, what do you think was knocking?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "15-D-plain",
+  "target": "P",
+  "before": {
+   "diary": {
+    "2026-11-07": [
+     "Dana heard the opening of a space story about Captain Plum on a square moon and didn't add a line."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, thank you, Dana! The plants are going to be so happy and splashy. Armo thinks they say thank you with their leaves.",
+  "raw": "[proud] Yaaay, thank you, Dana! The plants are going to be so happy and splashy. Armo thinks they say thank you with their leaves.",
+  "about": [],
+  "notes": []
+ }
+]

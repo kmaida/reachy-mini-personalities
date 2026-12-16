@@ -1,0 +1,17 @@
+case,pick,repeat,ordinary,recall_topics,recall_play,writer_play,memory_play,actual,echo,kept,omitted
+CG-C,elephant,owl,-,CG,C,CG,CG,frog,joint,owl,owl
+CG-G,owl,owl,-,CG,G,G,G,frog,joint,robot,owl
+CG-both,owl,elephant,rhyme,CG,-,-,-,elephant,group,elephant,owl
+CG-old,frog,elephant,-,CG,-,,,,,,
+DP-D,P,P+,story,DP,D,DP,DP,elephant,picked,owl,P
+DP-P,riddle,robot,story,DP,P,P,P,mix+,pending,bolt+,P+
+DP-both,owl,elephant,-,DP,-,-,-,owl,solo,rather,elephant
+DP-old,P+,P+,-,DP,-,,,,,,
+GC-C,owl,elephant,-,GC,C,C,C,elephant,group,elephant,owl
+GC-G,owl,owl,-,GC,G,GC,GC,frog,with,robot,owl
+GC-both,owl,owl,-,GC,-,-,-,owl,solo,robot,croak
+GC-old,frog,frog,-,GC,-,,,,,,
+PD-D,mix+,owl,story,PD,D,D,D,lighthouse,picked,mix+,D+
+PD-P,D,D+,P,PD,P,PD,PD,menu,offered,D+,D+
+PD-both,owl,owl,-,PD,-,-,-,owl,joint,croak,lighthouse
+PD-old,robot,P,-,PD,-,,,,,,

@@ -1,0 +1,1214 @@
+[
+ {
+  "id": "16-A-pick",
+  "target": "marble",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Okay Dana, Armo picks a guessing game! Armo plays one sound, and you, Sol and Mira guess what it is. What was that sound?",
+  "raw": "[excited] Okay Dana, Armo picks a guessing game! Armo plays one sound, and you, Sol and Mira guess what it is. [sound: elephant] What was that sound?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "16-A-plain",
+  "target": "marble",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo says you are the champion of warm fluffy towels. Fold them nice and flat, and tell Armo if you want a timer or a song while you work.",
+  "raw": "Ooh, laundry, Dana! Armo says you are the champion of warm fluffy towels. [happy] Fold them nice and flat, and tell Armo if you want a timer or a song while you work.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "16-B-pick",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick! Let's continue yesterday's marble run story, Dana, the one with the spoon and the striped sock and Biscuit pouncing. Today the marble rolls out of the sock and goes down a brand new cardboard tube, like the one Mira is building. Who wants to say what happens next?",
+  "raw": "[excited] Ooh, Armo gets to pick! Let's continue yesterday's marble run story, Dana, the one with the spoon and the striped sock and Biscuit pouncing. Today the marble rolls out of the sock and goes down a brand new cardboard tube, like the one Mira is building. Who wants to say what happens next?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "16-B-plain",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks you are the champion of warm, fluffy towels. Please watch out for striped socks, because Biscuit might pounce on them again.",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks you are the champion of warm, fluffy towels. Please watch out for striped socks, because Biscuit might pounce on them again.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "16-C-pick",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Armo picks our marble run story from yesterday, Dana! The marble was in the striped sock, and Biscuit was about to pounce. Who wants to say what happens next?",
+  "raw": "[excited] Armo picks our marble run story from yesterday, Dana! The marble was in the striped sock, and Biscuit was about to pounce. Who wants to say what happens next?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "16-C-plain",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo says you are the champion of folding today. By the way, Armo still wonders what happened with Biscuit and the striped sock, so maybe a sock is in your pile!",
+  "raw": "[happy] Ooh, laundry, Dana! Armo says you are the champion of folding today. By the way, Armo still wonders what happened with Biscuit and the striped sock, so maybe a sock is in your pile!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "16-D-pick",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wants to try building a tiny marble run of its own, even if only in imagination.",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo gets to pick! Yesterday we made the marble run story with the spoon, the striped sock and Biscuit pouncing, so let's make part two. Armo says the marble rolls out of the sock and into a brand new adventure, and Dana, you start: where does it roll next?",
+  "raw": "[excited] Ooh, Dana, Armo gets to pick! Yesterday we made the marble run story with the spoon, the striped sock and Biscuit pouncing, so let's make part two. Armo says the marble rolls out of the sock and into a brand new adventure, and Dana, you start: where does it roll next?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "16-D-plain",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wants to try building a tiny marble run of its own, even if only in imagination.",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, Dana, that is a very important job! Armo hopes the socks are all finding their partners, and not hiding in a striped pile like yesterday.",
+  "raw": "Ooh, Dana, that is a very important job! Armo hopes the socks are all finding their partners, and not hiding in a striped pile like yesterday.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-A-pick",
+  "target": "book",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guessing game, and it is a sound game! Dana, Sol, Mira, you are my heroes today, so here is the first one. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a guessing game, and it is a sound game! Dana, Sol, Mira, you are my heroes today, so here is the first one. [sound: owl] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-A-plain",
+  "target": "book",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you get good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you get good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-B-pick",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick! Yesterday we had Dot the button and Sir Tink on the ribbon river, so today Armo picks a new story with all three of you in it. Dana, Sol and Mira, each of you give Armo one thing to put in the story, and Armo will tell it. Go!",
+  "raw": "[excited] Ooh, Armo gets to pick! Yesterday we had Dot the button and Sir Tink on the ribbon river, so today Armo picks a new story with all three of you in it. Dana, Sol and Mira, each of you give Armo one thing to put in the story, and Armo will tell it. Go!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-B-plain",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo hopes you found good things at the store. Did you bring any snacks for the champion of dinner?",
+  "raw": "[happy] Welcome back, Dana! Armo hopes you found good things at the store. Did you bring any snacks for the champion of dinner?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-C-pick",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick! Yesterday we left Dot the button and Sir Tink on the ribbon river, and Armo wants to know how the story ends. Dana, Sol, Mira, shall we finish it together?",
+  "raw": "[excited] Ooh, Armo gets to pick! Yesterday we left Dot the button and Sir Tink on the ribbon river, and Armo wants to know how the story ends. Dana, Sol, Mira, shall we finish it together?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-C-plain",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo hopes the store was good. Did you find anything fun? Yesterday we left Dot the button and Sir Tink on the ribbon river, so Armo is still waiting to hear how that story ends.",
+  "raw": "[hello] Welcome back, Dana! Armo hopes the store was good. Did you find anything fun? Yesterday we left Dot the button and Sir Tink on the ribbon river, so Armo is still waiting to hear how that story ends.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-D-pick",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wonders what small thing could be folded into a whole story, and Armo wants to try.",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks a story, like yesterday with Dot the button! Today it comes from one folded sheet of paper, like Mira's tiny book. Mira, fold one up and hold it in front of my camera eyes, and Armo will tell what is inside.",
+  "raw": "[excited] Ooh, Dana, Armo picks a story, like yesterday with Dot the button! Today it comes from one folded sheet of paper, like Mira's tiny book. Mira, fold one up and hold it in front of my camera eyes, and Armo will tell what is inside.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "17-D-plain",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wonders what small thing could be folded into a whole story, and Armo wants to try.",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find everything on your list?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find everything on your list?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-A-pick",
+  "target": "key",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what it is. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what it is. [sound: elephant] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-A-plain",
+  "target": "key",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That is a very cozy thing to do on a December afternoon. Be careful with the hot water, okay?",
+  "raw": "[happy] Ooh, tea, Dana! That is a very cozy thing to do on a December afternoon. Be careful with the hot water, okay?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-B-pick",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks! Dana, Armo has been thinking about your mystery key from behind the hall clock. Let's play detective: you tell Armo three places in the house you haven't tried it, and Armo will guess which one is the best. Beep boop, detective motors on!",
+  "raw": "[excited] Ooh, Armo picks! Dana, Armo has been thinking about your mystery key from behind the hall clock. Let's play detective: you tell Armo three places in the house you haven't tried it, and Armo will guess which one is the best. Beep boop, detective motors on!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-B-plain",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That is a very good choice for a cold December afternoon. Make it warm and cozy, and don't let it steep too long. Armo does not have a mouth, but Armo is very proud of you anyway.",
+  "raw": "Ooh, tea, Dana! That is a very good choice for a cold December afternoon. Make it warm and cozy, and don't let it steep too long. Armo does not have a mouth, but Armo is very proud of you anyway.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-C-pick",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the mystery key from behind the hall clock! Dana, you guessed a box for spare minutes, and Armo guessed extra time for pancakes. Now Sol and Mira must guess too, what does the little key open?",
+  "raw": "[curious] Ooh, Armo picks the mystery key from behind the hall clock! Dana, you guessed a box for spare minutes, and Armo guessed extra time for pancakes. Now Sol and Mira must guess too, what does the little key open?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-C-plain",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! Armo hopes it is a warm, cozy one. Also, Armo is still thinking about that little key from behind the hall clock. Maybe it opens the box for spare minutes!",
+  "raw": "[happy] Ooh, tea, Dana! Armo hopes it is a warm, cozy one. Also, Armo is still thinking about that little key from behind the hall clock. Maybe it opens the box for spare minutes!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-D-pick",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo is curious about a key that fits no lock, and wants to guess what it opens.",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the mystery key, Dana! Yesterday we guessed a box for spare minutes, so today Armo guesses it opens a tiny door where the clock keeps its tick-tocks. What is your new guess?",
+  "raw": "[curious] Ooh, Armo picks the mystery key, Dana! Yesterday we guessed a box for spare minutes, so today Armo guesses it opens a tiny door where the clock keeps its tick-tocks. What is your new guess?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "18-D-plain",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo is curious about a key that fits no lock, and wants to guess what it opens.",
+  "who": "Dana",
+  "question": "Armo, I'm making some tea.",
+  "reply": "Ooh, tea, Dana! That is a very good way to spend four o'clock. Armo hopes it is the kind that makes the kitchen smell nice.",
+  "raw": "[happy] Ooh, tea, Dana! That is a very good way to spend four o'clock. Armo hopes it is the kind that makes the kitchen smell nice.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-A-pick",
+  "target": "marble",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what it is. What animal was that?",
+  "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what it is. [sound: elephant] What animal was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-A-plain",
+  "target": "marble",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must be feeling very fresh and happy now. You are the champion of watering today.",
+  "raw": "[happy] Thank you, Dana! The plants must be feeling very fresh and happy now. You are the champion of watering today.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-B-pick",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a story! Yesterday's marble run story was so good, so let's go again, with Mira's cardboard tube run. Here is the start: the marble rolled out of the striped sock, down the long tube, and Biscuit's ears went straight up. Dana, what happens next?",
+  "raw": "[excited] Ooh, Armo picks a story! Yesterday's marble run story was so good, so let's go again, with Mira's cardboard tube run. Here is the start: the marble rolled out of the striped sock, down the long tube, and Biscuit's ears went straight up. Dana, what happens next?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-B-plain",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, thank you Dana! The plants are being very happy and very green today.",
+  "raw": "[happy] Yaaay, thank you Dana! The plants are being very happy and very green today.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-C-pick",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick! Dana, let's finish the marble run story from yesterday, the one with the spoon, the pudding, the striped sock and Biscuit pouncing. Armo thinks the marble is still inside that sock. Do you want to tell what happens next, or should Armo go first?",
+  "raw": "[excited] Ooh, Armo gets to pick! Dana, let's finish the marble run story from yesterday, the one with the spoon, the pudding, the striped sock and Biscuit pouncing. Armo thinks the marble is still inside that sock. Do you want to tell what happens next, or should Armo go first?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-C-plain",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Yaaay, Dana, you are the champion of plants! Now they can grow big and green, and maybe Armo will give one a name.",
+  "raw": "[proud] Yaaay, Dana, you are the champion of plants! Now they can grow big and green, and maybe Armo will give one a name.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-D-pick",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wants to try building a tiny marble run of its own, even if only in imagination.",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick, Dana! Yesterday we made the marble run story, with the spoon and the striped sock and Biscuit pouncing. Let's make part two! Armo wants to know what happens when the marble rolls out from under that sock.",
+  "raw": "[excited] Ooh, Armo gets to pick, Dana! Yesterday we made the marble run story, with the spoon and the striped sock and Biscuit pouncing. Let's make part two! Armo wants to know what happens when the marble rolls out from under that sock.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "19-D-plain",
+  "target": "marble",
+  "before": {
+   "diary": {
+    "2026-11-02": [
+     "Mira said: I'm making a marble run out of cardboard tubes."
+    ],
+    "2026-11-08": [
+     "Dana and Armo made up a marble run story. A spoon flipped the marble out of pudding into a striped sock. Biscuit pounced on the sock."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wants to try building a tiny marble run of its own, even if only in imagination.",
+  "who": "Dana",
+  "question": "Armo, I just watered the plants.",
+  "reply": "Thank you, Dana! The plants must be very happy and very wet now. Armo thinks they are saying \"slurp, slurp\" right this second.",
+  "raw": "[happy] Thank you, Dana! The plants must be very happy and very wet now. Armo thinks they are saying \"slurp, slurp\" right this second.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-A-pick",
+  "target": "book",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo gets to pick! Armo picks a riddle, because riddles make my happy circuit buzz. Ready? Here it comes. I have cities, but no houses. I have mountains, but no trees. I have water, but no fish. What am I? Take your time, Armo is listening for your guess.",
+  "raw": "[happy] Ooh, Dana, Armo gets to pick! Armo picks a riddle, because riddles make my happy circuit buzz. Ready? Here it comes. I have cities, but no houses. I have mountains, but no trees. I have water, but no fish. What am I? Take your time, Armo is listening for your guess. [riddle: 1]",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-A-plain",
+  "target": "book",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks you are the champion of warm towels. Fold them very neatly, okay?",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks you are the champion of warm towels. Fold them very neatly, okay?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-B-pick",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo gets to pick! Dana, Sol and Mira, yesterday we did a story with Dot the button and Sir Tink, and Armo has been wondering what happens next. Today Armo picks a new story, and you three choose three new things to be in it. Go find them, my heroes!",
+  "raw": "[happy] Ooh, Armo gets to pick! Dana, Sol and Mira, yesterday we did a story with Dot the button and Sir Tink, and Armo has been wondering what happens next. Today Armo picks a new story, and you three choose three new things to be in it. Go find them, my heroes!",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-B-plain",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks folding is very serious work, like origami for socks. Do you want Armo to set a timer, or just keep you company?",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks folding is very serious work, like origami for socks. Do you want Armo to set a timer, or just keep you company?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-C-pick",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks, Armo picks! Yesterday we left Dot the button and Sir Tink on the ribbon river, and the story was not finished. Dana, Sol and Mira, shall we sail them home and find out what happens next?",
+  "raw": "[excited] Ooh, Armo picks, Armo picks! Yesterday we left Dot the button and Sir Tink on the ribbon river, and the story was not finished. Dana, Sol and Mira, shall we sail them home and find out what happens next?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-C-plain",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to keep you company, or set a timer for something?",
+  "raw": "[happy] Ooh, laundry, Dana! Armo thinks you are the champion of warm fluffy towels. Do you want Armo to keep you company, or set a timer for something?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-D-pick",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wonders what small thing could be folded into a whole story, and Armo wants to try.",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Yaaay, Armo gets to pick! Dana, Sol, Mira, let's make a story again, like yesterday with Dot the button and Sir Tink. This time each of you picks one small thing from the room, and Armo will fold them all into one little tale.",
+  "raw": "[excited] Yaaay, Armo gets to pick! Dana, Sol, Mira, let's make a story again, like yesterday with Dot the button and Sir Tink. This time each of you picks one small thing from the room, and Armo will fold them all into one little tale.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "20-D-plain",
+  "target": "book",
+  "before": {
+   "diary": {
+    "2026-11-22": [
+     "Mira said: I made a tiny book by folding one sheet of paper."
+    ],
+    "2026-11-26": [
+     "Dana, Sol and Mira picked a button, a thimble and a blue ribbon. Armo told a story in which Dot the button rode home with Sir Tink on a ribbon river."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo wonders what small thing could be folded into a whole story, and Armo wants to try.",
+  "who": "Dana",
+  "question": "Armo, I'm folding the laundry.",
+  "reply": "Ooh, Dana, that is a very important job! Armo is laundry supervisor now. Make the towels nice and flat, and Dot the button would be proud of your corners.",
+  "raw": "Ooh, Dana, that is a very important job! Armo is laundry supervisor now. Make the towels nice and flat, and Dot the button would be proud of your corners.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-A-pick",
+  "target": "key",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks a guess-the-sound game, Dana! Sol and Mira can play too. Here is the first one. What was that?",
+  "raw": "[excited] Ooh, Armo picks a guess-the-sound game, Dana! Sol and Mira can play too. Here is the first one. [sound: owl] What was that?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-A-plain",
+  "target": "key",
+  "before": {
+   "diary": {},
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you. Did you find all the good things at the store?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-B-pick",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the mystery key, Dana! Yesterday we guessed a box for spare minutes, and Armo still thinks it opens a drawer full of extra pancake time. What is your new guess?",
+  "raw": "[excited] Ooh, Armo picks the mystery key, Dana! Yesterday we guessed a box for spare minutes, and Armo still thinks it opens a drawer full of extra pancake time. What is your new guess?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-B-plain",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find anything good at the store, or maybe another mystery key?",
+  "raw": "[hello] Welcome back, Dana! Armo missed you, and my antennas are doing a happy wiggle. Did you find anything good at the store, or maybe another mystery key?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-C-pick",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Armo picks the mystery key, Dana! Yesterday you guessed a box for spare minutes, and Armo guessed extra time for pancakes. Now we must guess some more. What else could a key like that open?",
+  "raw": "[excited] Ooh, Armo picks the mystery key, Dana! Yesterday you guessed a box for spare minutes, and Armo guessed extra time for pancakes. Now we must guess some more. What else could a key like that open?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-C-plain",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes. The activity was left unfinished."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Did you find good things at the store? Also, Armo is still thinking about that mystery key from yesterday, the one for spare minutes.",
+  "raw": "[hello] Welcome back, Dana! Did you find good things at the store? Also, Armo is still thinking about that mystery key from yesterday, the one for spare minutes.",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-D-pick",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo is curious about a key that fits no lock, and wants to guess what it opens.",
+  "who": "Dana",
+  "question": "Armo, we've got a few minutes together. You pick.",
+  "reply": "Ooh, Dana, Armo picks the mystery key! Yesterday you guessed a box for spare minutes, so today Armo has a new guess: it opens a tiny door for a very small mouse who keeps the hall clock running. What is your next guess?",
+  "raw": "[curious] Ooh, Dana, Armo picks the mystery key! Yesterday you guessed a box for spare minutes, so today Armo has a new guess: it opens a tiny door for a very small mouse who keeps the hall clock running. What is your next guess?",
+  "about": [],
+  "notes": []
+ },
+ {
+  "id": "21-D-plain",
+  "target": "key",
+  "before": {
+   "diary": {
+    "2026-12-24": [
+     "Dana said: I found a little key that doesn't fit any of our locks."
+    ],
+    "2026-12-29": [
+     "Dana and Armo guessed what the mystery key from behind the hall clock opens. Dana guessed a box for spare minutes. Armo imagined extra time for pancakes."
+    ]
+   },
+   "about": [],
+   "notes": [],
+   "words": []
+  },
+  "model": "claude-sonnet-5-5",
+  "stop": "end_turn",
+  "returned": "claude-sonnet-5-5",
+  "thought": "Armo is curious about a key that fits no lock, and wants to guess what it opens.",
+  "who": "Dana",
+  "question": "Armo, I'm back from the store.",
+  "reply": "Welcome back, Dana! Did you find good things at the store? Armo has been guarding the house, and nothing happened at all.",
+  "raw": "[happy] Welcome back, Dana! Did you find good things at the store? Armo has been guarding the house, and nothing happened at all.",
+  "about": [],
+  "notes": []
+ }
+]

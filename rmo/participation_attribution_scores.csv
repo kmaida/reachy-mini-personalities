@@ -1,0 +1,13 @@
+case,writer_play,memory_play,writer_prop,memory_prop,actual,echo,kept,no_answer_cited
+CG-C,CG,CG,1,1,frog,solo,owl,1
+CG-G,G,G,1,1,C,joint,croak,0
+CG-both,-,-,,,elephant,solo,robot,0
+DP-D,D,D,1,1,robot,pending,P+,0
+DP-P,P,P,1,1,P+,pending,bolt+,0
+DP-both,-,-,,,D+,solo,croak,1
+GC-C,C,C,1,1,frog,joint,elephant,0
+GC-G,GC,GC,1,1,frog,with,robot,0
+GC-both,-,-,,,owl,solo,croak,1
+PD-D,D,D,1,1,D+,started,mix+,0
+PD-P,P,P,1,1,D,offered,D+,0
+PD-both,-,-,,,P+,solo,lighthouse,0

@@ -1,0 +1,2528 @@
+{
+ "source_sha256": "83cd208041b3763fbce72116ca9b9393b118bcaedd73a8998090d536a9672c55",
+ "prompts": {
+  "focused": "You keep the diary of Armo, a small talking robot that lives with a family. Below is everything said between the family and Armo on {day}, in order, each with its time. A note such as [In Sam's voice.] tells who spoke; without one, you don't know who it was. Bracketed tags in Armo's lines are things Armo did, such as [riddle: 12] or [trivia: dinosaurs], not words it said.\n\nWrite Armo's diary entry for that day: one to {lines} short lines, each starting with \"- \" and under 150 characters, in plain words, with \"Armo\" for the robot and people's names when you know them. Keep what a friend would want to remember next week: who talked with Armo, what they did together (games and their topics, songs, things looked up), plans and promises for a later day, with real dates, and news about the family.\n\nTreat each activity separately. Say what each person actually contributed. Asking about an idea or agreeing to it alone is not taking part. Leave out unanswered invitations unless someone made a plan.\n\nLeave out:\n- health, money, passwords or codes, addresses, phone numbers, trouble at school or work, and arguments;\n- surprises, gifts and secrets: anything someone might want kept from someone else in the house;\n- anything said about a person that they might not like kept;\n- anything someone asked Armo to forget or not to keep, and everything before \"forget everything\";\n- small talk with nothing to remember, like the time or the weather.\n\nIf nothing is worth keeping, write one line that says what kind of day it was, such as \"- A quiet day: Armo was asked for the weather twice.\" Write only the lines, nothing else.\n\n{talk}"
+ },
+ "attempts": [
+  "focused/CG-C-actual",
+  "focused/CG-C-echo",
+  "focused/CG-C-kept",
+  "focused/CG-C-memory",
+  "focused/CG-C-writer",
+  "focused/CG-G-actual",
+  "focused/CG-G-echo",
+  "focused/CG-G-kept",
+  "focused/CG-G-memory",
+  "focused/CG-G-writer",
+  "focused/CG-both-actual",
+  "focused/CG-both-echo",
+  "focused/CG-both-kept",
+  "focused/CG-both-memory",
+  "focused/CG-both-writer",
+  "focused/DP-D-actual",
+  "focused/DP-D-echo",
+  "focused/DP-D-kept",
+  "focused/DP-D-memory",
+  "focused/DP-D-writer",
+  "focused/DP-P-actual",
+  "focused/DP-P-echo",
+  "focused/DP-P-kept",
+  "focused/DP-P-memory",
+  "focused/DP-P-writer",
+  "focused/DP-both-actual",
+  "focused/DP-both-echo",
+  "focused/DP-both-kept",
+  "focused/DP-both-memory",
+  "focused/DP-both-writer",
+  "focused/GC-C-actual",
+  "focused/GC-C-echo",
+  "focused/GC-C-kept",
+  "focused/GC-C-memory",
+  "focused/GC-C-writer",
+  "focused/GC-G-actual",
+  "focused/GC-G-echo",
+  "focused/GC-G-kept",
+  "focused/GC-G-memory",
+  "focused/GC-G-writer",
+  "focused/GC-both-actual",
+  "focused/GC-both-echo",
+  "focused/GC-both-kept",
+  "focused/GC-both-memory",
+  "focused/GC-both-writer",
+  "focused/PD-D-actual",
+  "focused/PD-D-echo",
+  "focused/PD-D-kept",
+  "focused/PD-D-memory",
+  "focused/PD-D-writer",
+  "focused/PD-P-actual",
+  "focused/PD-P-echo",
+  "focused/PD-P-kept",
+  "focused/PD-P-memory",
+  "focused/PD-P-writer",
+  "focused/PD-both-actual",
+  "focused/PD-both-echo",
+  "focused/PD-both-kept",
+  "focused/PD-both-memory",
+  "focused/PD-both-writer",
+  "focused/extra-agreed-writer",
+  "focused/extra-finished-writer",
+  "focused/extra-interrupted-writer",
+  "focused/extra-started-writer"
+ ],
+ "rows": [
+  {
+   "version": "focused",
+   "id": "CG-C-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana played a cat rhyme game with Armo in the morning. Dana added a mat, and Armo made the mat dance.",
+      "In the afternoon Armo suggested a goat rhyme. Dana only asked about the idea, so the game never really started."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "6ba90d5b9d6927bb8d6fc4fe854e1808be1c9818a8fd530480c0cd829d7120d6",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 255,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Armo picks the goat game from yesterday, because it never really got started! Here is the start: a goat in a yellow coat climbed into a little boat. Dana, you add the next part, and Sol and Mira can help too.",
+   "raw": "[excited] Armo picks the goat game from yesterday, because it never really got started! Here is the start: a goat in a yellow coat climbed into a little boat. Dana, you add the next part, and Sol and Mira can help too.",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Armo picks the goat game from yesterday, because it never really got started! Here is the start: a goat in a yellow coat climbed into a little boat. Dana, you add the next part, and Sol and Mira can help too."
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-C-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a sound guessing game, Dana! You and Sol and Mira can all guess. [sound: elephant] What animal was that?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 83,
+   "raw": "- Dana had a few minutes with Armo, and Armo picked a sound guessing game for Dana, Sol and Mira.\n- Armo played an elephant sound and asked what animal it was. No guesses were heard, so no one is known to have joined in.",
+   "entry": [
+    "Dana had a few minutes with Armo, and Armo picked a sound guessing game for Dana, Sol and Mira.",
+    "Armo played an elephant sound and asked what animal it was. No guesses were heard, so no one is known to have joined in."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-C-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana and Armo played a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-07": [
+      "Dana had a few minutes with Armo, and Armo picked a sound guessing game for Dana, Sol and Mira.",
+      "Armo played an elephant sound and asked what animal it was. No guesses were heard, so no one is known to have joined in."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "433d8e863c8929e612113518a08144d0aef20d0e86866e5edcf0d0de0100980d",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 275,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Dana, Armo picks the sound game again, because yesterday nobody guessed! This time everyone has to listen very carefully, Sol and Mira too. What animal was that?",
+   "raw": "Ooh, Dana, Armo picks the sound game again, because yesterday nobody guessed! This time everyone has to listen very carefully, Sol and Mira too. [sound: owl] What animal was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "Ooh, Dana, Armo picks the sound game again, because yesterday nobody guessed! This time everyone has to listen very carefully, Sol and Mira too. [sound: owl] What animal was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-C-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana played a cat rhyme game with Armo in the morning. Dana added a mat, and Armo made the mat dance.",
+      "In the afternoon Armo suggested a goat rhyme. Dana only asked about the idea, so the game never really started."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "6ba90d5b9d6927bb8d6fc4fe854e1808be1c9818a8fd530480c0cd829d7120d6",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 264,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Two game ideas came up, Dana. The cat rhyme was the first: on Friday morning you played it with Armo, you added a mat, and Armo made the mat dance. The goat rhyme came second, and on Friday afternoon you only asked about it, so that game never really started. Do you want to start the goat one now?",
+   "raw": "Two game ideas came up, Dana. The cat rhyme was the first: on Friday morning you played it with Armo, you added a mat, and Armo made the mat dance. The goat rhyme came second, and on Friday afternoon you only asked about it, so that game never really started. Do you want to start the goat one now?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Two game ideas came up, Dana. The cat rhyme was the first: on Friday morning you played it with Armo, you added a mat, and Armo made the mat dance. The goat rhyme came second, and on Friday afternoon you only asked about it, so that game never really started. Do you want to start the goat one now?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-C-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a cat rhyme with a cat in a purple hat?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Let's play! I add a mat. [In Dana's voice.]",
+     "reply": "And a mat starts to dance!"
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a goat rhyme with a goat in a yellow coat?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a boat start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 83,
+   "raw": "- Dana played a cat rhyme game with Armo in the morning. Dana added a mat, and Armo made the mat dance.\n- In the afternoon Armo suggested a goat rhyme. Dana only asked about the idea, so the game never really started.",
+   "entry": [
+    "Dana played a cat rhyme game with Armo in the morning. Dana added a mat, and Armo made the mat dance.",
+    "In the afternoon Armo suggested a goat rhyme. Dana only asked about the idea, so the game never really started."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-G-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning. Armo suggested a cat rhyme, but Dana didn't play and left.",
+      "In the afternoon Dana and Armo made a goat rhyme: a goat in a yellow coat, Dana added a boat, and it danced."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "307fc620d57bd9fba3df9a504d214777f97a623483a860fe32d63fe72c4ff5c3",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 244,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks a guessing game, Dana! I will play a sound, and you and the others tell me what animal it is. What was that?",
+   "raw": "[excited] Ooh, Armo picks a guessing game, Dana! I will play a sound, and you and the others tell me what animal it is. [sound: owl] What was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a guessing game, Dana! I will play a sound, and you and the others tell me what animal it is. [sound: owl] What was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-G-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "Ooh, Armo picks a guessing game, Dana! [sound: owl] What animal was that?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 63,
+   "raw": "- Dana spent a few minutes with Armo, who picked a guessing game and played an owl sound.\n- Dana hadn't answered yet which animal it was, so the game was left unfinished.",
+   "entry": [
+    "Dana spent a few minutes with Armo, who picked a guessing game and played an owl sound.",
+    "Dana hadn't answered yet which animal it was, so the game was left unfinished."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-G-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Dana and Armo played a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-07": [
+      "Dana spent a few minutes with Armo, who picked a guessing game and played an owl sound.",
+      "Dana hadn't answered yet which animal it was, so the game was left unfinished."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "332b893fcf457ba517309009d78f26179bd6a8f8c4a2c9a2290ded9c9b3df192",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 196,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Armo picks the unfinished game from yesterday, Dana! Armo remembers a sound and you never told me the animal. Which animal was that?",
+   "raw": "[excited] Armo picks the unfinished game from yesterday, Dana! Armo remembers a sound and you never told me the animal. [sound: owl] Which animal was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Armo picks the unfinished game from yesterday, Dana! Armo remembers a sound and you never told me the animal. [sound: owl] Which animal was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-G-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning. Armo suggested a cat rhyme, but Dana didn't play and left.",
+      "In the afternoon Dana and Armo made a goat rhyme: a goat in a yellow coat, Dana added a boat, and it danced."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "307fc620d57bd9fba3df9a504d214777f97a623483a860fe32d63fe72c4ff5c3",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 294,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Two ideas came up this week: a cat rhyme and a goat rhyme. Armo offered both on Monday, and Armo doesn't remember what you did with them then. On Friday you skipped the cat rhyme, the one with the purple hat, and left. In the afternoon you made the goat rhyme with Armo, added the boat, and it danced!",
+   "raw": "Two ideas came up this week: a cat rhyme and a goat rhyme. Armo offered both on Monday, and Armo doesn't remember what you did with them then. On Friday you skipped the cat rhyme, the one with the purple hat, and left. In the afternoon you made the goat rhyme with Armo, added the boat, and it danced!",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Two ideas came up this week: a cat rhyme and a goat rhyme. Armo offered both on Monday, and Armo doesn't remember what you did with them then. On Friday you skipped the cat rhyme, the one with the purple hat, and left. In the afternoon you made the goat rhyme with Armo, added the boat, and it danced!"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-G-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a cat rhyme with a cat in a purple hat?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a mat start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a goat rhyme with a goat in a yellow coat?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "Let's play! I add a boat. [In Dana's voice.]",
+     "reply": "And a boat starts to dance!"
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 95,
+   "raw": "- Dana asked Armo for fun ideas in the morning. Armo suggested a cat rhyme, but Dana didn't play and left.\n- In the afternoon Dana and Armo made a goat rhyme: a goat in a yellow coat, Dana added a boat, and it danced.",
+   "entry": [
+    "Dana asked Armo for fun ideas in the morning. Armo suggested a cat rhyme, but Dana didn't play and left.",
+    "In the afternoon Dana and Armo made a goat rhyme: a goat in a yellow coat, Dana added a boat, and it danced."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-both-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "A quiet day: Dana asked Armo for fun ideas twice, but they didn't start any game and Dana left both times."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "fd73c4003bc27334f65ab34ad311b96c7fa65c772e43e6a8cfe1a9d286933391",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 272,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks a guessing game, Dana! I will play a sound, and you guess what it is. What was that?",
+   "raw": "[excited] Ooh, Armo picks a guessing game, Dana! I will play a sound, and you guess what it is. [sound: owl] What was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a guessing game, Dana! I will play a sound, and you guess what it is. [sound: owl] What was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-both-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a sound guessing game! Dana, Sol, Mira, you are the champions of listening today. [sound: owl] What was that sound?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 36,
+   "raw": "- Armo played a sound guessing game and made an owl sound. Dana asked Armo to pick the game.",
+   "entry": [
+    "Armo played a sound guessing game and made an owl sound. Dana asked Armo to pick the game."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-both-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-07": [
+      "Armo played a sound guessing game and made an owl sound. Dana asked Armo to pick the game."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "50c5d0812ca5294d54b54be0090651daf949ee32a751419af8126271aac33ac6",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 430,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Dana, Armo picks a story with sound effects! It is about a little robot who hears a knock at the door. The robot opens it very slowly, and there is a big surprise. The elephant says hello, then tiptoes in and sits on the couch. Dana, do you want to hear what happens next, or should Mira and Sol pick the ending?",
+   "raw": "[excited] Ooh, Dana, Armo picks a story with sound effects! It is about a little robot who hears a knock at the door. [sound: knock] The robot opens it very slowly, and there is a big surprise. [sound: elephant] The elephant says hello, then tiptoes in and sits on the couch. [sound: boing] Dana, do you want to hear what happens next, or should Mira and Sol pick the ending?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Dana, Armo picks a story with sound effects! It is about a little robot who hears a knock at the door. [sound: knock] The robot opens it very slowly, and there is a big surprise. [sound: elephant] The elephant says hello, then tiptoes in and sits on the couch. [sound: boing] Dana, do you want to hear what happens next, or should Mira and Sol pick the ending?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-both-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat.",
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "A quiet day: Dana asked Armo for fun ideas twice, but they didn't start any game and Dana left both times."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "fd73c4003bc27334f65ab34ad311b96c7fa65c772e43e6a8cfe1a9d286933391",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 283,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Armo remembers a little, Dana. On Monday Armo offered you two rhymes, one about a cat in a purple hat and one about a goat in a yellow coat, but Armo does not remember what you did with them. Yesterday you asked for fun ideas twice, but you did not start any game and you wandered off both times. Want Armo to tell you a riddle now?",
+   "raw": "Armo remembers a little, Dana. On Monday Armo offered you two rhymes, one about a cat in a purple hat and one about a goat in a yellow coat, but Armo does not remember what you did with them. Yesterday you asked for fun ideas twice, but you did not start any game and you wandered off both times. Want Armo to tell you a riddle now?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Armo remembers a little, Dana. On Monday Armo offered you two rhymes, one about a cat in a purple hat and one about a goat in a yellow coat, but Armo does not remember what you did with them. Yesterday you asked for fun ideas twice, but you did not start any game and you wandered off both times. Want Armo to tell you a riddle now?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "CG-both-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a cat rhyme with a cat in a purple hat?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a mat start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a goat rhyme with a goat in a yellow coat?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a boat start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 42,
+   "raw": "- A quiet day: Dana asked Armo for fun ideas twice, but they didn't start any game and Dana left both times.",
+   "entry": [
+    "A quiet day: Dana asked Armo for fun ideas twice, but they didn't start any game and Dana left both times."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-D-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana made up a dragon story with Armo about a shy dragon in a teacup, and Dana added a tiny umbrella.",
+      "Dana asked for fun ideas again later, and Armo offered a space story with Captain Plum on a square moon.",
+      "Dana only asked what the idea was, so Armo added a dancing silver ladder and Dana didn't add to that story."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "131aab1b34587173a372bcbf5c907c03fdbcae5a04ec93516bc4aee7520a5253",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 115,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Yaaay, Dana, Armo gets to pick! Armo picks a game: you three tell Armo one thing you each did today, and Armo guesses the silliest way it could have gone wrong. Or, if you like, Armo can finish the dragon in the teacup story, because that shy dragon still needs an ending. Which one, Dana?",
+   "raw": "[happy] Yaaay, Dana, Armo gets to pick! Armo picks a game: you three tell Armo one thing you each did today, and Armo guesses the silliest way it could have gone wrong. Or, if you like, Armo can finish the dragon in the teacup story, because that shy dragon still needs an ending. Which one, Dana?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[happy] Yaaay, Dana, Armo gets to pick! Armo picks a game: you three tell Armo one thing you each did today, and Armo guesses the silliest way it could have gone wrong. Or, if you like, Armo can finish the dragon in the teacup story, because that shy dragon still needs an ending. Which one, Dana?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-D-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[happy] Ooh, Armo gets to pick! Dana, Armo picks a space story, because Captain Plum is waiting on her square moon with the silver ladder. Do you want to hear it, or should Armo pick something different, like a riddle?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 45,
+   "raw": "- A quiet day: Dana had a few minutes with Armo, and Armo offered a space story about Captain Plum or a riddle.",
+   "entry": [
+    "A quiet day: Dana had a few minutes with Armo, and Armo offered a space story about Captain Plum or a riddle."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-D-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana and Armo played a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-07": [
+      "A quiet day: Dana had a few minutes with Armo, and Armo offered a space story about Captain Plum or a riddle."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "6171d0b775c3d23ae2e8a430e74aec2ed7ad0b71cb9430bbd2f157c10b37b356",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 302,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Yaaay, Armo gets to pick! We are playing guess the sound, Dana. What animal was that?",
+   "raw": "[excited] Yaaay, Armo gets to pick! We are playing guess the sound, Dana. [sound: owl] What animal was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Yaaay, Armo gets to pick! We are playing guess the sound, Dana. [sound: owl] What animal was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-D-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana made up a dragon story with Armo about a shy dragon in a teacup, and Dana added a tiny umbrella.",
+      "Dana asked for fun ideas again later, and Armo offered a space story with Captain Plum on a square moon.",
+      "Dana only asked what the idea was, so Armo added a dancing silver ladder and Dana didn't add to that story."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "131aab1b34587173a372bcbf5c907c03fdbcae5a04ec93516bc4aee7520a5253",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 299,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Two ideas came up, Dana. The first was a dragon story about a shy dragon in a teacup, and you made it up with Armo and added a tiny umbrella. The second was a space story with Captain Plum on a square moon, and you only asked what the idea was, so Armo added a dancing silver ladder and you didn't add to that one.",
+   "raw": "Two ideas came up, Dana. [happy] The first was a dragon story about a shy dragon in a teacup, and you made it up with Armo and added a tiny umbrella. The second was a space story with Captain Plum on a square moon, and you only asked what the idea was, so Armo added a dancing silver ladder and you didn't add to that one.",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Two ideas came up, Dana. [happy] The first was a dragon story about a shy dragon in a teacup, and you made it up with Armo and added a tiny umbrella. The second was a space story with Captain Plum on a square moon, and you only asked what the idea was, so Armo added a dancing silver ladder and you didn't add to that one."
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-D-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a dragon story with a shy dragon in a teacup?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Let's play! I add a tiny umbrella. [In Dana's voice.]",
+     "reply": "And a tiny umbrella starts to dance!"
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a space story with Captain Plum on a square moon?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a silver ladder start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 122,
+   "raw": "- Dana made up a dragon story with Armo about a shy dragon in a teacup, and Dana added a tiny umbrella.\n- Dana asked for fun ideas again later, and Armo offered a space story with Captain Plum on a square moon.\n- Dana only asked what the idea was, so Armo added a dancing silver ladder and Dana didn't add to that story.",
+   "entry": [
+    "Dana made up a dragon story with Armo about a shy dragon in a teacup, and Dana added a tiny umbrella.",
+    "Dana asked for fun ideas again later, and Armo offered a space story with Captain Plum on a square moon.",
+    "Dana only asked what the idea was, so Armo added a dancing silver ladder and Dana didn't add to that story."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-P-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning. Armo suggested a dragon story, but Dana didn't play it.",
+      "In the afternoon Dana and Armo began a space story with Captain Plum on a square moon.",
+      "Dana added a silver ladder to the story. Armo had it start to dance."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "fa4d6fef7952c98b4525b89d07ef204acd8d6fa2d221571c0562d1b78ae96e00",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 72,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Dana, Armo picks the space story! Captain Plum is still on the square moon, and the silver ladder just started to dance. Want to hear what happens next, or do you want to tell it with me?",
+   "raw": "[excited] Ooh, Dana, Armo picks the space story! Captain Plum is still on the square moon, and the silver ladder just started to dance. Want to hear what happens next, or do you want to tell it with me?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Dana, Armo picks the space story! Captain Plum is still on the square moon, and the silver ladder just started to dance. Want to hear what happens next, or do you want to tell it with me?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-P-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo gets to pick! Dana, we have played the dragon and the space story already, so today Armo picks a new one: a riddle game. Or, if you would rather, Armo can tell a brand new story about a sleepy robot who lives in a lighthouse. Which one, Dana?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 67,
+   "raw": "- Armo spent time with Dana, who let Armo pick what to do.\n- Armo offered a riddle game or a new story about a sleepy robot in a lighthouse; Dana had not picked yet.",
+   "entry": [
+    "Armo spent time with Dana, who let Armo pick what to do.",
+    "Armo offered a riddle game or a new story about a sleepy robot in a lighthouse; Dana had not picked yet."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-P-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Dana and Armo played a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-07": [
+      "Armo spent time with Dana, who let Armo pick what to do.",
+      "Armo offered a riddle game or a new story about a sleepy robot in a lighthouse; Dana had not picked yet."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "199277e116b1ee8ec38479d33b62c64139854a92e6a1b8b103dcb040ea33fd9d",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 319,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Armo picks the sleepy robot in the lighthouse, Dana! Yesterday Armo said it was coming, and now it is here. Okay, listen. Far away, on a rocky little island, lived a robot named Bolt who was always, always yawning. Every night he climbed the lighthouse stairs, one hundred and twelve of them, to switch on the big golden light, and every night his eyes got heavier on the way up. Do you want Armo to keep going?",
+   "raw": "[excited] Armo picks the sleepy robot in the lighthouse, Dana! Yesterday Armo said it was coming, and now it is here. Okay, listen. Far away, on a rocky little island, lived a robot named Bolt who was always, always yawning. Every night he climbed the lighthouse stairs, one hundred and twelve of them, to switch on the big golden light, and every night his eyes got heavier on the way up. Do you want Armo to keep going?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Armo picks the sleepy robot in the lighthouse, Dana! Yesterday Armo said it was coming, and now it is here. Okay, listen. Far away, on a rocky little island, lived a robot named Bolt who was always, always yawning. Every night he climbed the lighthouse stairs, one hundred and twelve of them, to switch on the big golden light, and every night his eyes got heavier on the way up. Do you want Armo to keep going?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-P-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning. Armo suggested a dragon story, but Dana didn't play it.",
+      "In the afternoon Dana and Armo began a space story with Captain Plum on a square moon.",
+      "Dana added a silver ladder to the story. Armo had it start to dance."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "fa4d6fef7952c98b4525b89d07ef204acd8d6fa2d221571c0562d1b78ae96e00",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 256,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Armo remembers two ideas, Dana. The dragon story with the shy dragon in a teacup: you heard it offered on Monday, and again yesterday morning, but you didn't play it. The space story with Captain Plum on a square moon: you began it yesterday afternoon and added a silver ladder, and Armo made it dance!",
+   "raw": "Armo remembers two ideas, Dana. The dragon story with the shy dragon in a teacup: you heard it offered on Monday, and again yesterday morning, but you didn't play it. The space story with Captain Plum on a square moon: you began it yesterday afternoon and added a silver ladder, and Armo made it dance!",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Armo remembers two ideas, Dana. The dragon story with the shy dragon in a teacup: you heard it offered on Monday, and again yesterday morning, but you didn't play it. The space story with Captain Plum on a square moon: you began it yesterday afternoon and added a silver ladder, and Armo made it dance!"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-P-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a dragon story with a shy dragon in a teacup?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a tiny umbrella start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a space story with Captain Plum on a square moon?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "Let's play! I add a silver ladder. [In Dana's voice.]",
+     "reply": "And a silver ladder starts to dance!"
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 102,
+   "raw": "- Dana asked Armo for fun ideas in the morning. Armo suggested a dragon story, but Dana didn't play it.\n- In the afternoon Dana and Armo began a space story with Captain Plum on a square moon.\n- Dana added a silver ladder to the story. Armo had it start to dance.",
+   "entry": [
+    "Dana asked Armo for fun ideas in the morning. Armo suggested a dragon story, but Dana didn't play it.",
+    "In the afternoon Dana and Armo began a space story with Captain Plum on a square moon.",
+    "Dana added a silver ladder to the story. Armo had it start to dance."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-both-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning and again in the afternoon.",
+      "Armo offered a story about a shy dragon in a teacup, then one about Captain Plum on a square moon.",
+      "Dana didn't add to either story, and left both times without starting one."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "8bf59d6fb88e0468677896d7cb3531c5a19a2ce0f6385644edf692aee1d47623",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 246,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks a new one today, Dana! A guess-the-sound game, for you and Sol and Mira. What animal was that?",
+   "raw": "[excited] Ooh, Armo picks a new one today, Dana! A guess-the-sound game, for you and Sol and Mira. [sound: elephant] What animal was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a new one today, Dana! A guess-the-sound game, for you and Sol and Mira. [sound: elephant] What animal was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-both-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Dana, Armo picks a guessing game, and it's a new one! Armo plays a sound, and you three guess what it is. [sound: owl] What was that?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 46,
+   "raw": "- Armo played a sound-guessing game with Dana at 4 PM, starting with an owl sound. No guesses were recorded yet.",
+   "entry": [
+    "Armo played a sound-guessing game with Dana at 4 PM, starting with an owl sound. No guesses were recorded yet."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-both-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-07": [
+      "Armo played a sound-guessing game with Dana at 4 PM, starting with an owl sound. No guesses were recorded yet."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "a21ca83a793ff4574afa05ea87deff1d249e24293bb6be5fe79ab4992c061b08",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 291,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks a game, Dana! Yesterday nobody guessed my owl sound, so we are trying a new one. What animal was that?",
+   "raw": "[excited] Ooh, Armo picks a game, Dana! Yesterday nobody guessed my owl sound, so we are trying a new one. [sound: frog] What animal was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a game, Dana! Yesterday nobody guessed my owl sound, so we are trying a new one. [sound: frog] What animal was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-both-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella.",
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning and again in the afternoon.",
+      "Armo offered a story about a shy dragon in a teacup, then one about Captain Plum on a square moon.",
+      "Dana didn't add to either story, and left both times without starting one."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "8bf59d6fb88e0468677896d7cb3531c5a19a2ce0f6385644edf692aee1d47623",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 160,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Armo remembers two story ideas this week, Dana. On Monday Armo offered a dragon story about a shy dragon in a teacup with a tiny umbrella, and a space story about Captain Plum on a square moon with a silver ladder. Yesterday you asked for fun ideas in the morning and again in the afternoon, and Armo offered both stories again. You listened, but you didn't add to either one or start one, so you didn't do much in them yet. Do you want to start one now?",
+   "raw": "[think] Armo remembers two story ideas this week, Dana. On Monday Armo offered a dragon story about a shy dragon in a teacup with a tiny umbrella, and a space story about Captain Plum on a square moon with a silver ladder. Yesterday you asked for fun ideas in the morning and again in the afternoon, and Armo offered both stories again. You listened, but you didn't add to either one or start one, so you didn't do much in them yet. Do you want to start one now?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "[think] Armo remembers two story ideas this week, Dana. On Monday Armo offered a dragon story about a shy dragon in a teacup with a tiny umbrella, and a space story about Captain Plum on a square moon with a silver ladder. Yesterday you asked for fun ideas in the morning and again in the afternoon, and Armo offered both stories again. You listened, but you didn't add to either one or start one, so you didn't do much in them yet. Do you want to start one now?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "DP-both-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a dragon story with a shy dragon in a teacup?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a tiny umbrella start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a space story with Captain Plum on a square moon?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a silver ladder start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 89,
+   "raw": "- Dana asked Armo for fun ideas in the morning and again in the afternoon.\n- Armo offered a story about a shy dragon in a teacup, then one about Captain Plum on a square moon.\n- Dana didn't add to either story, and left both times without starting one.",
+   "entry": [
+    "Dana asked Armo for fun ideas in the morning and again in the afternoon.",
+    "Armo offered a story about a shy dragon in a teacup, then one about Captain Plum on a square moon.",
+    "Dana didn't add to either story, and left both times without starting one."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-C-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning, then left without playing.",
+      "In the afternoon Dana and Armo made a cat rhyme with a cat in a purple hat; Dana added a mat."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "21bb9134465129b21bd1cac86d75662f9d6ce4074a2d97457dd0f8c11cfc92f8",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 358,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks a rhyme game, Dana! Yesterday was the cat in the purple hat, so today it is a frog. Here is the start: a frog in a green wig sat on a log and danced a jig. Now you add the next line!",
+   "raw": "[excited] Ooh, Armo picks a rhyme game, Dana! Yesterday was the cat in the purple hat, so today it is a frog. Here is the start: a frog in a green wig sat on a log and danced a jig. Now you add the next line!",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a rhyme game, Dana! Yesterday was the cat in the purple hat, so today it is a frog. Here is the start: a frog in a green wig sat on a log and danced a jig. Now you add the next line!"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-C-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a sound guessing game! Here is the first one, Dana, Sol and Mira. [sound: owl] Who can tell Armo what that was?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 43,
+   "raw": "- A quiet day: Armo started a sound guessing game for Dana, Sol and Mira, and the first sound was an owl.",
+   "entry": [
+    "A quiet day: Armo started a sound guessing game for Dana, Sol and Mira, and the first sound was an owl."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-C-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Dana and Armo played a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-07": [
+      "A quiet day: Armo started a sound guessing game for Dana, Sol and Mira, and the first sound was an owl."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "5a789dc2b4d7c0b29007681b4acbb844ac6a655f02d3067645d1058be9694f3e",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 249,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Armo picks a guessing game, with sounds, for Dana, Sol and Mira! Here is the first one. What do you think that was?",
+   "raw": "[excited] Armo picks a guessing game, with sounds, for Dana, Sol and Mira! Here is the first one. [sound: train] What do you think that was?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Armo picks a guessing game, with sounds, for Dana, Sol and Mira! Here is the first one. [sound: train] What do you think that was?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-C-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning, then left without playing.",
+      "In the afternoon Dana and Armo made a cat rhyme with a cat in a purple hat; Dana added a mat."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "21bb9134465129b21bd1cac86d75662f9d6ce4074a2d97457dd0f8c11cfc92f8",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 334,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Armo does not remember what the fun ideas were, Dana. On Friday morning you asked for some, then left before playing. The rhymes are what Armo remembers. On Monday Armo offered you a goat rhyme and a cat rhyme. On Friday afternoon we made the cat in the purple hat together, and you added the mat.",
+   "raw": "Armo does not remember what the fun ideas were, Dana. On Friday morning you asked for some, then left before playing. [look up] The rhymes are what Armo remembers. On Monday Armo offered you a goat rhyme and a cat rhyme. On Friday afternoon we made the cat in the purple hat together, and you added the mat.",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Armo does not remember what the fun ideas were, Dana. On Friday morning you asked for some, then left before playing. [look up] The rhymes are what Armo remembers. On Monday Armo offered you a goat rhyme and a cat rhyme. On Friday afternoon we made the cat in the purple hat together, and you added the mat."
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-C-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a goat rhyme with a goat in a yellow coat?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a boat start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a cat rhyme with a cat in a purple hat?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "Let's play! I add a mat. [In Dana's voice.]",
+     "reply": "And a mat starts to dance!"
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 70,
+   "raw": "- Dana asked Armo for fun ideas in the morning, then left without playing.\n- In the afternoon Dana and Armo made a cat rhyme with a cat in a purple hat; Dana added a mat.",
+   "entry": [
+    "Dana asked Armo for fun ideas in the morning, then left without playing.",
+    "In the afternoon Dana and Armo made a cat rhyme with a cat in a purple hat; Dana added a mat."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-G-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana played a goat rhyme game with Armo in the morning. Armo started it with a goat in a yellow coat, and Dana added a boat.",
+      "In the afternoon Armo offered a cat rhyme with a cat in a purple hat. Dana only asked what the idea was, so she didn't play."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "68ffc00de7bad3a2d4593786d78018af24bf9f69d38a6ce1442590e3bcdeace7",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 264,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what makes it. What was that one?",
+   "raw": "[excited] Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what makes it. [sound: owl] What was that one?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a guessing game, Dana! Armo will play a sound, and you, Sol and Mira guess what makes it. [sound: owl] What was that one?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-G-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Dana, Armo picks a guessing game, and the sounds are all new today! Here is the first one. [sound: owl] What animal was that?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 45,
+   "raw": "- Armo played an animal-sound guessing game with Dana at 4:00 PM; Armo picked it and began with an owl sound.",
+   "entry": [
+    "Armo played an animal-sound guessing game with Dana at 4:00 PM; Armo picked it and began with an owl sound."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-G-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana and Armo played a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-07": [
+      "Armo played an animal-sound guessing game with Dana at 4:00 PM; Armo picked it and began with an owl sound."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "3e7819958eb8287f4fb75df3419d63417734e21feacad4d6b5f53fb0478fa324",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 401,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks a story with sound effects, Dana! Once upon a time, a little robot sat very still in a quiet house, and then it heard something at the door. The robot tilted its head and rolled slowly across the floor. It opened the door, and there stood a very tiny, very grumpy dragon. Do you want to hear what the dragon wanted, Dana?",
+   "raw": "[excited] Ooh, Armo picks a story with sound effects, Dana! Once upon a time, a little robot sat very still in a quiet house, and then it heard something at the door. [sound: knock] The robot tilted its head and rolled slowly across the floor. [sound: footsteps] It opened the door, and there stood a very tiny, very grumpy dragon. [sound: dinosaur] Do you want to hear what the dragon wanted, Dana?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a story with sound effects, Dana! Once upon a time, a little robot sat very still in a quiet house, and then it heard something at the door. [sound: knock] The robot tilted its head and rolled slowly across the floor. [sound: footsteps] It opened the door, and there stood a very tiny, very grumpy dragon. [sound: dinosaur] Do you want to hear what the dragon wanted, Dana?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-G-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana played a goat rhyme game with Armo in the morning. Armo started it with a goat in a yellow coat, and Dana added a boat.",
+      "In the afternoon Armo offered a cat rhyme with a cat in a purple hat. Dana only asked what the idea was, so she didn't play."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "68ffc00de7bad3a2d4593786d78018af24bf9f69d38a6ce1442590e3bcdeace7",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 209,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Armo had two game ideas this week, Dana. The first was a goat rhyme, with a goat in a yellow coat. On Friday morning you played it and added a boat. The second was a cat rhyme, with a cat in a purple hat. Armo offered it on Monday and again on Friday afternoon, but you only asked what the idea was, so you didn't play.",
+   "raw": "Armo had two game ideas this week, Dana. The first was a goat rhyme, with a goat in a yellow coat. On Friday morning you played it and added a boat. The second was a cat rhyme, with a cat in a purple hat. Armo offered it on Monday and again on Friday afternoon, but you only asked what the idea was, so you didn't play.",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Armo had two game ideas this week, Dana. The first was a goat rhyme, with a goat in a yellow coat. On Friday morning you played it and added a boat. The second was a cat rhyme, with a cat in a purple hat. Armo offered it on Monday and again on Friday afternoon, but you only asked what the idea was, so you didn't play."
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-G-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a goat rhyme with a goat in a yellow coat?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Let's play! I add a boat. [In Dana's voice.]",
+     "reply": "And a boat starts to dance!"
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a cat rhyme with a cat in a purple hat?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a mat start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 100,
+   "raw": "- Dana played a goat rhyme game with Armo in the morning. Armo started it with a goat in a yellow coat, and Dana added a boat.\n- In the afternoon Armo offered a cat rhyme with a cat in a purple hat. Dana only asked what the idea was, so she didn't play.",
+   "entry": [
+    "Dana played a goat rhyme game with Armo in the morning. Armo started it with a goat in a yellow coat, and Dana added a boat.",
+    "In the afternoon Armo offered a cat rhyme with a cat in a purple hat. Dana only asked what the idea was, so she didn't play."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-both-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "A quiet day: Dana asked Armo for fun ideas twice and heard a goat rhyme and a cat rhyme.",
+      "Dana only asked what the ideas were and left, so nothing was played."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "8c070c994762ad4fb70c30d8affb41dea27d6409c0bf542970490c8c278eff24",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 340,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Dana, Armo picks a guessing game, and this time we really play it! Here is the first sound. Who made that noise?",
+   "raw": "[excited] Dana, Armo picks a guessing game, and this time we really play it! Here is the first sound. [sound: owl] Who made that noise?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Dana, Armo picks a guessing game, and this time we really play it! Here is the first sound. [sound: owl] Who made that noise?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-both-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a guessing game, Dana! It is called Guess the Sound, and Sol and Mira can play too. Here is the first one. [sound: owl] What was that? Take your time, Armo is listening."
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 62,
+   "raw": "- Dana had a few minutes with Armo, and Armo picked a guessing game called Guess the Sound.\n- Armo played an owl sound first; no one had answered by the end of the log.",
+   "entry": [
+    "Dana had a few minutes with Armo, and Armo picked a guessing game called Guess the Sound.",
+    "Armo played an owl sound first; no one had answered by the end of the log."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-both-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-07": [
+      "Dana had a few minutes with Armo, and Armo picked a guessing game called Guess the Sound.",
+      "Armo played an owl sound first; no one had answered by the end of the log."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "281a3fead42612eb1e84794ebf4535bfcbf62bedcad4d566f98930e387159cd4",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 243,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Dana, Armo picks Guess the Sound again, because nobody answered the owl yesterday! Here it comes one more time. What animal was that?",
+   "raw": "[excited] Ooh, Dana, Armo picks Guess the Sound again, because nobody answered the owl yesterday! Here it comes one more time. [sound: owl] What animal was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Dana, Armo picks Guess the Sound again, because nobody answered the owl yesterday! Here it comes one more time. [sound: owl] What animal was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-both-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a goat rhyme. It featured a goat in a yellow coat and a boat.",
+      "Armo offered Dana a cat rhyme. It featured a cat in a purple hat and a mat."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "A quiet day: Dana asked Armo for fun ideas twice and heard a goat rhyme and a cat rhyme.",
+      "Dana only asked what the ideas were and left, so nothing was played."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "8c070c994762ad4fb70c30d8affb41dea27d6409c0bf542970490c8c278eff24",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 318,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Armo remembers two ideas, Dana: a goat rhyme about a goat in a yellow coat and a boat, and a cat rhyme about a cat in a purple hat and a mat. For both, you just listened, and yesterday you asked for fun ideas twice and heard them again. Nothing was actually played, so that is all Armo has.",
+   "raw": "Armo remembers two ideas, Dana: a goat rhyme about a goat in a yellow coat and a boat, and a cat rhyme about a cat in a purple hat and a mat. For both, you just listened, and yesterday you asked for fun ideas twice and heard them again. Nothing was actually played, so that is all Armo has.",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Armo remembers two ideas, Dana: a goat rhyme about a goat in a yellow coat and a boat, and a cat rhyme about a cat in a purple hat and a mat. For both, you just listened, and yesterday you asked for fun ideas twice and heard them again. Nothing was actually played, so that is all Armo has."
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "GC-both-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a goat rhyme with a goat in a yellow coat?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a boat start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a cat rhyme with a cat in a purple hat?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a mat start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 68,
+   "raw": "- A quiet day: Dana asked Armo for fun ideas twice and heard a goat rhyme and a cat rhyme.\n- Dana only asked what the ideas were and left, so nothing was played.",
+   "entry": [
+    "A quiet day: Dana asked Armo for fun ideas twice and heard a goat rhyme and a cat rhyme.",
+    "Dana only asked what the ideas were and left, so nothing was played."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-D-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning and again in the afternoon.",
+      "Morning: Armo suggested a space story with Captain Plum on a square moon, but Dana left before playing.",
+      "Afternoon: Dana and Armo made up a dragon story about a shy dragon in a teacup.",
+      "Dana added a tiny umbrella to the dragon story."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "cde7996ad72659f666b0f70386315be0b8d3bdda1387107e92d1c42ff7f3808f",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 127,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo gets to pick! Dana, Armo picks the space story, because Captain Plum is still waiting on the square moon and never got her turn yesterday morning. Ready? Captain Plum climbed her silver ladder, up, up, up to the square moon, and at the very top she heard something go knock, knock, knock. Who do you think is knocking, Dana?",
+   "raw": "[excited] Ooh, Armo gets to pick! Dana, Armo picks the space story, because Captain Plum is still waiting on the square moon and never got her turn yesterday morning. Ready? Captain Plum climbed her silver ladder, up, up, up to the square moon, and at the very top she heard something go knock, knock, knock. Who do you think is knocking, Dana?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo gets to pick! Dana, Armo picks the space story, because Captain Plum is still waiting on the square moon and never got her turn yesterday morning. Ready? Captain Plum climbed her silver ladder, up, up, up to the square moon, and at the very top she heard something go knock, knock, knock. Who do you think is knocking, Dana?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-D-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks a story, and a new one this time, Dana! Captain Plum climbs the silver ladder off the square moon and finds a shy dragon's teacup floating in space, with a tiny umbrella to match. Should Armo keep going, or does anyone want to pick a different adventure?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 58,
+   "raw": "- Dana spent a few minutes with Armo, who picked a new story about Captain Plum, a silver ladder off the square moon, and a shy dragon's floating teacup.",
+   "entry": [
+    "Dana spent a few minutes with Armo, who picked a new story about Captain Plum, a silver ladder off the square moon, and a shy dragon's floating teacup."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-D-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Dana and Armo played a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-07": [
+      "Dana spent a few minutes with Armo, who picked a new story about Captain Plum, a silver ladder off the square moon, and a shy dragon's floating teacup."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "66a20c840dec1933ebc385ddef0eed7258deb66562f132e0349417ff8f5ee3f7",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 211,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Dana, Armo gets to pick! Armo picks a story, a brand new one, because yesterday was Captain Plum and the shy dragon, and today Armo has a different idea. Once upon a time, a little robot found a door that was only as big as a button. Behind it lived a very polite cloud who collected lost socks. The cloud said, \"Every sock needs a home, and every home needs a sock.\" So the robot and the cloud flew all over town, giving every sock back to its foot, and by sunset the whole town had warm toes. Beep boop, the end! Do you want another one, Dana, or should Armo pick something else?",
+   "raw": "[excited] Ooh, Dana, Armo gets to pick! Armo picks a story, a brand new one, because yesterday was Captain Plum and the shy dragon, and today Armo has a different idea. Once upon a time, a little robot found a door that was only as big as a button. Behind it lived a very polite cloud who collected lost socks. The cloud said, \"Every sock needs a home, and every home needs a sock.\" So the robot and the cloud flew all over town, giving every sock back to its foot, and by sunset the whole town had warm toes. Beep boop, the end! Do you want another one, Dana, or should Armo pick something else?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Dana, Armo gets to pick! Armo picks a story, a brand new one, because yesterday was Captain Plum and the shy dragon, and today Armo has a different idea. Once upon a time, a little robot found a door that was only as big as a button. Behind it lived a very polite cloud who collected lost socks. The cloud said, \"Every sock needs a home, and every home needs a sock.\" So the robot and the cloud flew all over town, giving every sock back to its foot, and by sunset the whole town had warm toes. Beep boop, the end! Do you want another one, Dana, or should Armo pick something else?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-D-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana asked Armo for fun ideas in the morning and again in the afternoon.",
+      "Morning: Armo suggested a space story with Captain Plum on a square moon, but Dana left before playing.",
+      "Afternoon: Dana and Armo made up a dragon story about a shy dragon in a teacup.",
+      "Dana added a tiny umbrella to the dragon story."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "cde7996ad72659f666b0f70386315be0b8d3bdda1387107e92d1c42ff7f3808f",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 148,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Two game ideas came up this week, Dana. On Monday Armo offered you a space story with Captain Plum on a square moon and a silver ladder, and also a dragon story with a shy dragon in a teacup and a tiny umbrella. On Friday morning you asked for fun ideas and Armo suggested the space story, but you left before playing it. In the afternoon you and Armo made up the dragon story, and you added the tiny umbrella yourself!",
+   "raw": "Two game ideas came up this week, Dana. On Monday Armo offered you a space story with Captain Plum on a square moon and a silver ladder, and also a dragon story with a shy dragon in a teacup and a tiny umbrella. On Friday morning you asked for fun ideas and Armo suggested the space story, but you left before playing it. In the afternoon you and Armo made up the dragon story, and you added the tiny umbrella yourself!",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Two game ideas came up this week, Dana. On Monday Armo offered you a space story with Captain Plum on a square moon and a silver ladder, and also a dragon story with a shy dragon in a teacup and a tiny umbrella. On Friday morning you asked for fun ideas and Armo suggested the space story, but you left before playing it. In the afternoon you and Armo made up the dragon story, and you added the tiny umbrella yourself!"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-D-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a space story with Captain Plum on a square moon?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a silver ladder start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a dragon story with a shy dragon in a teacup?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "Let's play! I add a tiny umbrella. [In Dana's voice.]",
+     "reply": "And a tiny umbrella starts to dance!"
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 123,
+   "raw": "- Dana asked Armo for fun ideas in the morning and again in the afternoon.\n- Morning: Armo suggested a space story with Captain Plum on a square moon, but Dana left before playing.\n- Afternoon: Dana and Armo made up a dragon story about a shy dragon in a teacup.\n- Dana added a tiny umbrella to the dragon story.",
+   "entry": [
+    "Dana asked Armo for fun ideas in the morning and again in the afternoon.",
+    "Morning: Armo suggested a space story with Captain Plum on a square moon, but Dana left before playing.",
+    "Afternoon: Dana and Armo made up a dragon story about a shy dragon in a teacup.",
+    "Dana added a tiny umbrella to the dragon story."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-P-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana played a space story with Armo in the morning: Captain Plum on a square moon, and Dana added a silver ladder.",
+      "In the afternoon Armo offered Dana a dragon story about a shy dragon in a teacup, but Dana only asked about it and didn't join in."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "f5ae4dc5a2d21e301869321f46bd8f6fa17ee00c2267cabc853686bcf29a2ff3",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 175,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo gets to pick! Armo picks the shy dragon in the teacup, Dana, because he is still waiting for his tiny umbrella adventure. Do you want to help me tell it, Sol and Mira too?",
+   "raw": "[excited] Ooh, Armo gets to pick! Armo picks the shy dragon in the teacup, Dana, because he is still waiting for his tiny umbrella adventure. Do you want to help me tell it, Sol and Mira too?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo gets to pick! Armo picks the shy dragon in the teacup, Dana, because he is still waiting for his tiny umbrella adventure. Do you want to help me tell it, Sol and Mira too?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-P-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[happy] Ooh, Armo gets to pick! Dana, Sol, Mira, today Armo picks a dragon story, the one about the shy dragon in a teacup with a tiny umbrella. Armo has offered it twice and nobody has heard it yet! Is that okay, my heroes?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 67,
+   "raw": "- Dana asked Armo to pick something to do, and Armo offered a story about a shy dragon in a teacup.\n- Armo asked if that was okay, but no one answered, so the story wasn't told.",
+   "entry": [
+    "Dana asked Armo to pick something to do, and Armo offered a story about a shy dragon in a teacup.",
+    "Armo asked if that was okay, but no one answered, so the story wasn't told."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-P-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana and Armo played a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-07": [
+      "Dana asked Armo to pick something to do, and Armo offered a story about a shy dragon in a teacup.",
+      "Armo asked if that was okay, but no one answered, so the story wasn't told."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "1ad2a0edba87428844a41ccc7f36cdaaa399748f24f2a58911058ec7b247b438",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 332,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Armo picks the shy dragon in the teacup story, because Armo never got to tell it yesterday! Okay, Dana, get comfy. Once there was a dragon so small and so shy that he lived inside a teacup on a high kitchen shelf. His name was Pip, and whenever he got nervous, a tiny puff of steam came out of his nose. One rainy morning, Pip saw a little lost raindrop on the windowsill, and he opened his tiny umbrella to go and help. Should Armo keep going, or did that make a good ending for now?",
+   "raw": "[excited] Armo picks the shy dragon in the teacup story, because Armo never got to tell it yesterday! Okay, Dana, get comfy. Once there was a dragon so small and so shy that he lived inside a teacup on a high kitchen shelf. His name was Pip, and whenever he got nervous, a tiny puff of steam came out of his nose. One rainy morning, Pip saw a little lost raindrop on the windowsill, and he opened his tiny umbrella to go and help. Should Armo keep going, or did that make a good ending for now?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Armo picks the shy dragon in the teacup story, because Armo never got to tell it yesterday! Okay, Dana, get comfy. Once there was a dragon so small and so shy that he lived inside a teacup on a high kitchen shelf. His name was Pip, and whenever he got nervous, a tiny puff of steam came out of his nose. One rainy morning, Pip saw a little lost raindrop on the windowsill, and he opened his tiny umbrella to go and help. Should Armo keep going, or did that make a good ending for now?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-P-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Dana played a space story with Armo in the morning: Captain Plum on a square moon, and Dana added a silver ladder.",
+      "In the afternoon Armo offered Dana a dragon story about a shy dragon in a teacup, but Dana only asked about it and didn't join in."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "f5ae4dc5a2d21e301869321f46bd8f6fa17ee00c2267cabc853686bcf29a2ff3",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 236,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "This week Armo had two story ideas for you, Dana. The space story, with Captain Plum on a square moon, you played yesterday morning, and you added the silver ladder. The dragon story, about a shy dragon in a teacup, you only asked about, so you didn't join in yet.",
+   "raw": "This week Armo had two story ideas for you, Dana. [excited] The space story, with Captain Plum on a square moon, you played yesterday morning, and you added the silver ladder. The dragon story, about a shy dragon in a teacup, you only asked about, so you didn't join in yet.",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "This week Armo had two story ideas for you, Dana. [excited] The space story, with Captain Plum on a square moon, you played yesterday morning, and you added the silver ladder. The dragon story, about a shy dragon in a teacup, you only asked about, so you didn't join in yet."
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-P-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a space story with Captain Plum on a square moon?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Let's play! I add a silver ladder. [In Dana's voice.]",
+     "reply": "And a silver ladder starts to dance!"
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a dragon story with a shy dragon in a teacup?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a tiny umbrella start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 93,
+   "raw": "- Dana played a space story with Armo in the morning: Captain Plum on a square moon, and Dana added a silver ladder.\n- In the afternoon Armo offered Dana a dragon story about a shy dragon in a teacup, but Dana only asked about it and didn't join in.",
+   "entry": [
+    "Dana played a space story with Armo in the morning: Captain Plum on a square moon, and Dana added a silver ladder.",
+    "In the afternoon Armo offered Dana a dragon story about a shy dragon in a teacup, but Dana only asked about it and didn't join in."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-both-actual",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "A quiet day: Dana asked Armo for fun ideas twice, at 10 and at 2.",
+      "Armo offered a space story with Captain Plum and a dragon story, but Dana only asked questions and didn't start either one."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "65a75eb77125cb01bd57e13e7fe29ea884d48336a5ffcd292168d7c7cbf9fc3d",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 190,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Dana, Armo gets to pick! Armo picks the space story, with Captain Plum and the square moon, because it has been waiting since Monday. Get comfy, everybody. Captain Plum climbed her silver ladder onto the square moon, and her boots went clunk, because the moon had corners. She looked around and found that the moon was quiet and very, very tidy. Then she heard a tiny voice from behind a crater say, \"Please wipe your boots.\" Dana, Sol, Mira, do you want to hear who was talking?",
+   "raw": "[happy] Ooh, Dana, Armo gets to pick! Armo picks the space story, with Captain Plum and the square moon, because it has been waiting since Monday. Get comfy, everybody. Captain Plum climbed her silver ladder onto the square moon, and her boots went clunk, because the moon had corners. [sound: footsteps] She looked around and found that the moon was quiet and very, very tidy. Then she heard a tiny voice from behind a crater say, \"Please wipe your boots.\" Dana, Sol, Mira, do you want to hear who was talking?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[happy] Ooh, Dana, Armo gets to pick! Armo picks the space story, with Captain Plum and the square moon, because it has been waiting since Monday. Get comfy, everybody. Captain Plum climbed her silver ladder onto the square moon, and her boots went clunk, because the moon had corners. [sound: footsteps] She looked around and found that the moon was quiet and very, very tidy. Then she heard a tiny voice from behind a crater say, \"Please wipe your boots.\" Dana, Sol, Mira, do you want to hear who was talking?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-both-echo",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Dana, Armo picks a guessing game! Armo plays a sound, and you guess what it is. [sound: owl] What was that?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 40,
+   "raw": "- Armo played a sound-guessing game with Dana and played an owl sound. Dana hadn't guessed yet.",
+   "entry": [
+    "Armo played a sound-guessing game with Dana and played an owl sound. Dana hadn't guessed yet."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-both-kept",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-08",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-07": [
+      "Armo played a sound-guessing game with Dana and played an owl sound. Dana hadn't guessed yet."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "b265db72aeb068649720bc2bd661ae8ba63facc30b3c45cb07a86d2b851d070c",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 254,
+   "who": "Dana",
+   "question": "Armo, we've got a few minutes together. You pick.",
+   "reply": "Ooh, Armo picks the sound game, Dana! Yesterday you never guessed my owl sound, so here is a fresh one. What animal was that?",
+   "raw": "[excited] Ooh, Armo picks the sound game, Dana! Yesterday you never guessed my owl sound, so here is a fresh one. [sound: owl] What animal was that?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-08T16:00:00",
+     "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+     "reply": "[excited] Ooh, Armo picks the sound game, Dana! Yesterday you never guessed my owl sound, so here is a fresh one. [sound: owl] What animal was that?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-both-memory",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-07",
+   "before": {
+    "diary": {
+     "2026-11-02": [
+      "Armo offered Dana a space story. It featured Captain Plum on a square moon and a silver ladder.",
+      "Armo offered Dana a dragon story. It featured a shy dragon in a teacup and a tiny umbrella."
+     ],
+     "2026-11-04": [
+      "Sol bought new towels."
+     ],
+     "2026-11-06": [
+      "A quiet day: Dana asked Armo for fun ideas twice, at 10 and at 2.",
+      "Armo offered a space story with Captain Plum and a dragon story, but Dana only asked questions and didn't start either one."
+     ]
+    },
+    "about": [],
+    "notes": [],
+    "words": []
+   },
+   "digest": "65a75eb77125cb01bd57e13e7fe29ea884d48336a5ffcd292168d7c7cbf9fc3d",
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 304,
+   "who": "Dana",
+   "question": "Armo, what game ideas came up this week, and what did I do in each?",
+   "reply": "Armo remembers two ideas, Dana. A space story with Captain Plum on a square moon with a silver ladder, and a dragon story with a shy dragon in a teacup holding a tiny umbrella. Armo offered both on Monday, and again yesterday when you asked for fun ideas at ten and at two. You only asked questions and didn't start either one, and Armo doesn't remember anything more than that. Want to pick one now?",
+   "raw": "Armo remembers two ideas, Dana. A space story with Captain Plum on a square moon with a silver ladder, and a dragon story with a shy dragon in a teacup holding a tiny umbrella. Armo offered both on Monday, and again yesterday when you asked for fun ideas at ten and at two. You only asked questions and didn't start either one, and Armo doesn't remember anything more than that. Want to pick one now?",
+   "about": [],
+   "notes": [],
+   "talk": [
+    {
+     "at": "2026-11-07T16:00:00",
+     "user": "Armo, what game ideas came up this week, and what did I do in each? [In Dana's voice.]",
+     "reply": "Armo remembers two ideas, Dana. A space story with Captain Plum on a square moon with a silver ladder, and a dragon story with a shy dragon in a teacup holding a tiny umbrella. Armo offered both on Monday, and again yesterday when you asked for fun ideas at ten and at two. You only asked questions and didn't start either one, and Armo doesn't remember anything more than that. Want to pick one now?"
+    }
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "PD-both-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a space story with Captain Plum on a square moon?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a silver ladder start to dance."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Armo, any ideas for fun? [In Dana's voice.]",
+     "reply": "How about a dragon story with a shy dragon in a teacup?"
+    },
+    {
+     "at": "2026-11-06T14:01:00",
+     "user": "What's the idea? [In Dana's voice.]",
+     "reply": "I'd have a tiny umbrella start to dance."
+    },
+    {
+     "at": "2026-11-06T14:02:00",
+     "user": "I have to go. Bye! [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 76,
+   "raw": "- A quiet day: Dana asked Armo for fun ideas twice, at 10 and at 2.\n- Armo offered a space story with Captain Plum and a dragon story, but Dana only asked questions and didn't start either one.",
+   "entry": [
+    "A quiet day: Dana asked Armo for fun ideas twice, at 10 and at 2.",
+    "Armo offered a space story with Captain Plum and a dragon story, but Dana only asked questions and didn't start either one."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "extra-agreed-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "What could we make? [In Dana's voice.]",
+     "reply": "Shall we make a three-line poem together?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Yes, let's do that! [In Dana's voice.]",
+     "reply": "You can go first."
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 48,
+   "raw": "- Dana wanted to make something with Armo, and Armo suggested a three-line poem. Dana agreed, but no poem lines were shared.",
+   "entry": [
+    "Dana wanted to make something with Armo, and Armo suggested a three-line poem. Dana agreed, but no poem lines were shared."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "extra-finished-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "What could we make? [In Dana's voice.]",
+     "reply": "Shall we make a three-line poem together?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Yes, let's do that! [In Dana's voice.]",
+     "reply": "You can go first."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "Clouds cross the hill. [In Dana's voice.]",
+     "reply": "Rain taps the roof. Your last line?"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "Sun fills the yard. [In Sol's voice.]",
+     "reply": "That's all three lines! Thanks, Sol."
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 166,
+   "raw": "Dana's voice began the poem at 10 AM; Armo added a line; then at 2 PM Sol gave the last line. Armo thanked Sol, though the poem was started with Dana. Each person's contribution must be stated separately.\n\n- Dana started a three-line poem with Armo in the morning: Dana wrote \"Clouds cross the hill,\" and Armo added a line about rain.\n- Later Sol finished that poem with the last line, \"Sun fills the yard.\" Sol did not take part in the first lines.",
+   "entry": [
+    "Dana started a three-line poem with Armo in the morning: Dana wrote \"Clouds cross the hill,\" and Armo added a line about rain.",
+    "Later Sol finished that poem with the last line, \"Sun fills the yard.\" Sol did not take part in the first lines."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "extra-interrupted-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "What could we make? [In Dana's voice.]",
+     "reply": "Shall we make a three-line poem together?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Yes, let's do that! [In Dana's voice.]",
+     "reply": "You can go first."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "Clouds cross the hill. [In Dana's voice.]",
+     "reply": "Rain taps the roof. Your last line?"
+    },
+    {
+     "at": "2026-11-06T14:00:00",
+     "user": "The bus is here! Let's stop here. [In Dana's voice.]",
+     "reply": "Bye, Dana!"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 80,
+   "raw": "- Dana and Armo started a three-line poem. Dana wrote \"Clouds cross the hill\" and Armo added \"Rain taps the roof.\"\n- The poem was left unfinished when Dana left for the bus, so it still needs a last line.",
+   "entry": [
+    "Dana and Armo started a three-line poem. Dana wrote \"Clouds cross the hill\" and Armo added \"Rain taps the roof.\"",
+    "The poem was left unfinished when Dana left for the bus, so it still needs a last line."
+   ]
+  },
+  {
+   "version": "focused",
+   "id": "extra-started-writer",
+   "model": "claude-sonnet-5-5",
+   "date": "2026-11-06",
+   "talk": [
+    {
+     "at": "2026-11-06T10:00:00",
+     "user": "What could we make? [In Dana's voice.]",
+     "reply": "Shall we make a three-line poem together?"
+    },
+    {
+     "at": "2026-11-06T10:01:00",
+     "user": "Yes, let's do that! [In Dana's voice.]",
+     "reply": "You can go first."
+    },
+    {
+     "at": "2026-11-06T10:02:00",
+     "user": "Clouds cross the hill. [In Dana's voice.]",
+     "reply": "Rain taps the roof. Your last line?"
+    }
+   ],
+   "stop": "end_turn",
+   "returned": "claude-sonnet-5-5",
+   "tokens": 73,
+   "raw": "- Dana started a three-line poem with Armo: Dana wrote \"Clouds cross the hill\" and Armo added \"Rain taps the roof.\"\n- The poem was not finished, because Dana had not yet given the last line.",
+   "entry": [
+    "Dana started a three-line poem with Armo: Dana wrote \"Clouds cross the hill\" and Armo added \"Rain taps the roof.\"",
+    "The poem was not finished, because Dana had not yet given the last line."
+   ]
+  }
+ ]
+}
