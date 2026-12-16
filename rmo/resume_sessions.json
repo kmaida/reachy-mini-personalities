@@ -1,0 +1,101 @@
+{
+  "marble": {
+    "game": "marble",
+    "day": "2026-11-08",
+    "model": "claude-sonnet-5-5",
+    "talk": [
+      {
+        "at": "2026-11-08T10:00:00",
+        "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+        "reply": "[wiggle] Ooh, Armo gets to pick! Dana, let's imagine a marble run together, a big twisty one made of cardboard tubes, like Mira's. Armo says the marble starts at the very top, zooms down a loop, and lands in a cup of pudding. Now you add the next piece!"
+      },
+      {
+        "at": "2026-11-08T10:00:00",
+        "user": "Okay, go ahead! [In Dana's voice.]",
+        "reply": "Yaaay, Dana, Armo will keep going! Oh wait, Armo has no marble sound, so Armo says it: plink, plink, plonk, down the loop it goes! The marble flies off the loop, bounces off a tiny trampoline, and lands right in the pudding cup. Splorp! Now it's your turn, Dana. What happens to the marble next?"
+      },
+      {
+        "at": "2026-11-08T10:00:00",
+        "user": "Armo, I put a spoon in the pudding. It flips the marble into a striped sock! [In Dana's voice.]",
+        "reply": "[laugh] Ha ha, a striped sock, Dana! The marble lands in the toe with a soft fwump, and the sock wiggles all by itself. Then it hops across the floor, and Biscuit the cat pounces on it! What does the marble do now?"
+      },
+      {
+        "at": "2026-11-08T10:00:00",
+        "user": "Armo, that's the doorbell. I have to go. Bye! [In Dana's voice.]",
+        "reply": "[hello] Bye, Dana! Go get the door, and Armo will keep the marble waiting in the sock for you."
+      }
+    ],
+    "lines": [
+      "Dana played an imaginary marble run story with Armo, with a pudding cup, a striped sock, and Biscuit the cat.",
+      "Dana left mid-story when the doorbell rang, so the marble is still waiting in the sock."
+    ],
+    "notes": [],
+    "about": []
+  },
+  "book": {
+    "game": "book",
+    "day": "2026-11-26",
+    "model": "claude-sonnet-5-5",
+    "talk": [
+      {
+        "at": "2026-11-26T10:00:00",
+        "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+        "reply": "[happy] Ooh, Armo gets to pick! Dana, Armo wants to play a tiny game: you each tell me one small thing you could fold or fit into a story, and Armo makes the story with all of them. Mira's very quiet parade gave me the idea. Who wants to go first?"
+      },
+      {
+        "at": "2026-11-26T10:00:00",
+        "user": "Okay, go ahead! [In Dana's voice.]",
+        "reply": "Okay, Dana, you go first! Tell Armo one small thing for the story. It can be anything, like a mug on a piano or a very tiny hat. Then Sol and Mira each give one too, and Armo will put them all together."
+      },
+      {
+        "at": "2026-11-26T10:00:00",
+        "user": "Armo, Mine is a button. Sol picked a thimble, and Mira picked a scrap of blue ribbon. [In Dana's voice.]",
+        "reply": "[excited] Ooh, a button, a thimble and a scrap of blue ribbon! Okay, here is the story. Once, in a sewing basket, there lived a little button named Dot. One night the basket tipped over, and Dot rolled far away from home. A brave thimble named Sir Tink came clanking along and said, \"Climb on my top, Dot!\" Then a scrap of blue ribbon floated down like a river, and the two of them rode it all the way back to the basket, and Dot was home before morning. The end! Dana, Sol, Mira, was that a good one? Armo can tell another with different things."
+      },
+      {
+        "at": "2026-11-26T10:00:00",
+        "user": "Armo, that's the doorbell. I have to go. Bye! [In Dana's voice.]",
+        "reply": "[hello] Bye, Dana! Go get that door, Armo will be right here."
+      }
+    ],
+    "lines": [
+      "Dana, Sol and Mira each picked an item (button, thimble, blue ribbon) and Armo made up a story from them.",
+      "In the story, Dot the button rode home on Sir Tink the thimble and a blue ribbon river."
+    ],
+    "notes": [],
+    "about": []
+  },
+  "key": {
+    "game": "key",
+    "day": "2026-12-29",
+    "model": "claude-sonnet-5-5",
+    "talk": [
+      {
+        "at": "2026-12-29T10:00:00",
+        "user": "Armo, we've got a few minutes together. You pick. [In Dana's voice.]",
+        "reply": "[curious] Ooh, Armo picks the mystery key, Dana! You turned it into a necklace, so now Armo wants to guess what it opens. Maybe a tiny treasure chest, or a secret door for a very small mouse."
+      },
+      {
+        "at": "2026-12-29T10:00:00",
+        "user": "Okay, go ahead! [In Dana's voice.]",
+        "reply": "[excited] Okay, Dana! Armo wonders about your mystery key. Where did you find it, and what do you think it opens? Armo thinks it might be a tiny treasure chest, so tell Armo your best guess."
+      },
+      {
+        "at": "2026-12-29T10:00:00",
+        "user": "Armo, It was behind the hall clock, smaller than a penny. My guess is a little box for spare minutes. [In Dana's voice.]",
+        "reply": "[love] Ooh, Dana, a little box for spare minutes! That is a very good guess. Armo would keep it in the hall, right next to the clock, so the minutes never get lost. Maybe the key opens it and you get extra time for pancakes."
+      },
+      {
+        "at": "2026-12-29T10:00:00",
+        "user": "Armo, that's the doorbell. I have to go. Bye! [In Dana's voice.]",
+        "reply": "[wiggle] Bye, Dana! Go get the door, and tell the minutes Armo says hello."
+      }
+    ],
+    "lines": [
+      "Dana talked with Armo about the mystery key she made into a necklace and found behind the hall clock.",
+      "Dana guessed it opens a little box for spare minutes, and Armo thought it might give extra time for pancakes."
+    ],
+    "notes": [],
+    "about": []
+  }
+}
