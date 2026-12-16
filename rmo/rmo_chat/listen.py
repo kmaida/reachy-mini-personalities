@@ -168,6 +168,17 @@ class Written(str):
         written.tries = tries
         return written
 
+    @classmethod
+    def from_segments(cls, segments: list[dict]) -> Written:
+        """Apply the same silence and confidence checks to live and replayed audio."""
+        kept = [s for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
+        line = cls(" ".join(s["text"].strip() for s in kept).strip(), (marks(segments),))
+        if kept and all("avg_logprob" in s for s in kept):
+            line.score = min(s["avg_logprob"] for s in kept)
+            line.failed = line.score < -1 or any(
+                s.get("temperature", 0) > 0 or s.get("compression_ratio", 0) > 2.4 for s in kept)
+        return line
+
 
 def marks(segments: list[dict]) -> str:
     """Whisper's own marks for one try at a line, the worst of each over its
@@ -218,7 +229,7 @@ class Turn:
     room_db: float | None = None  # how loud the room's quiet was just then; None if no quiet has been heard yet
     alternative: Written | None = None  # reuse a local check, never a gate input
     reviewed: bool = False
-    yamnet_background: bool = False
+    yamnet_background: bool | None = None  # True background, False speech, None abstention
 
 
 def hint(words: str) -> str:
@@ -579,7 +590,7 @@ class Listener:
                         self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
                                              began, draft, loud_db=db(loud / voiced),
                                              room_db=db(float(np.median(room))) if room else None,
-                                             yamnet_background=self.yamnet is not None and self.yamnet.background))
+                                             yamnet_background=self.yamnet.background if self.yamnet else None))
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
                     self.vad.reset_states()
@@ -625,11 +636,4 @@ class Listener:
             initial_prompt=told,
             **({"temperature": 0.0} if greedy else {}),
         )
-        segments = out.get("segments", [])
-        kept = [s for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
-        line = Written(" ".join(s["text"].strip() for s in kept).strip(), (marks(segments),))
-        if kept and all("avg_logprob" in s for s in kept):
-            line.score = min(s["avg_logprob"] for s in kept)
-            line.failed = line.score < -1 or any(
-                s.get("temperature", 0) > 0 or s.get("compression_ratio", 0) > 2.4 for s in kept)
-        return line
+        return Written.from_segments(out.get("segments", []))

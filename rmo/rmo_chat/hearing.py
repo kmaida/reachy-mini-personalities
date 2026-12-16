@@ -1,8 +1,10 @@
 """Local evidence for a second listen. Never pass a revision back through Gate."""
 
+import logging
 import re
 import subprocess
 from collections import deque
+from dataclasses import dataclass
 from enum import IntEnum
 
 import numpy as np
@@ -108,10 +110,39 @@ def correction(first: Written, other: Written | None, seconds: float, margin: fl
     return Written(revised, first.tries)
 
 
+@dataclass
+class HearingStats:
+    """Session totals for admitted conversation turns. No per-turn history."""
+
+    turns: int = 0
+    transcript_ms: int = 0
+    spoken: int = 0
+    first_voice_ms: int = 0
+    retries: int = 0
+    higher_score: int = 0
+    edits: int = 0
+    comparisons: int = 0
+    disagreements: int = 0
+    interruptions: int = 0
+    resumed: int = 0
+
+    def report(self):
+        if self.turns:
+            logging.getLogger("rmo.hearing").info(
+                "hearing totals turns=%d mean_transcript_ms=%d spoken=%d mean_first_voice_ms=%s "
+                "retries=%d higher_score=%d edits=%d comparisons=%d disagreements=%d interruptions=%d resumed=%d",
+                self.turns, round(self.transcript_ms / self.turns), self.spoken,
+                round(self.first_voice_ms / self.spoken) if self.spoken else "NA",
+                self.retries, self.higher_score, self.edits, self.comparisons, self.disagreements,
+                self.interruptions, self.resumed,
+            )
+
+
 class Hearing:
     """Keep several recent answered positions, never identities or transcripts."""
 
     def __init__(self):
+        self.stats = HearingStats()
         self.places = deque(maxlen=12)
 
     def answered(self, turn: Turn, where) -> None:
@@ -136,15 +167,23 @@ class Hearing:
             threshold = -.45
         if (not text.failed and text.score > threshold) or len(_WORD.findall(text)) < 3 or protected(text):
             return text
+        self.stats.retries += 1
         other = retry(turn, text)
         if not other or other.score is None:
             return text
+        self.stats.higher_score += int(other.score > text.score)
         margin = .15 if distance is not None and distance <= 12 else .20
         revised = correction(text, other, len(turn.audio) / RATE, margin)
         # Only launch SoundAnalysis if its stricter margin could change the choice.
-        if revised is text or other.score >= text.score + .40:
-            return revised
-        sound = evidence(turn)
-        if sound in (Sound.MUSIC, Sound.EVENT) or (sound == Sound.UNKNOWN and turn.yamnet_background):
+        if revised is text:
             return text
+        if other.score < text.score + .40:
+            sound = evidence(turn)
+            background = sound in (Sound.MUSIC, Sound.EVENT)
+            if sound != Sound.UNKNOWN and turn.yamnet_background is not None:
+                self.stats.comparisons += 1
+                self.stats.disagreements += int(background != turn.yamnet_background)
+            if background or (sound == Sound.UNKNOWN and turn.yamnet_background):
+                return text
+        self.stats.edits += 1
         return revised

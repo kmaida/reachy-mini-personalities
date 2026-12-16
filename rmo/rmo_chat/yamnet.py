@@ -11,6 +11,7 @@ RUNTIME = Path(__file__).resolve().parents[1] / ".build" / "yamnet"
 MODEL = RUNTIME / "yamnet.tflite"
 PYTHON = RUNTIME / "bin" / "python"
 SAMPLES = 15600  # 975 ms at 16 kHz
+VOTES = {b"\x00": None, b"\x01": True, b"\x02": False}  # unknown, background, speech
 TAIL = 4  # 128 ms after the last voiced frame, before the 320 ms Whisper draft
 
 
@@ -44,7 +45,7 @@ class Yamnet:
         self.last_frame = 0.
         self.last_voice = -100
         self.pending = None
-        self.background = False
+        self.background = None
         self.disabled = False
 
     def hear(self, frame: np.ndarray | None, now: float, voiced: bool) -> None:
@@ -56,13 +57,13 @@ class Yamnet:
         self.last_frame = now
         if frame is None or gap > .2:
             self.frames.clear()
-            self.background = False
+            self.background = None
             self.last_voice = -100
         if frame is None:
             return
         if voiced:
             self.last_voice = self.index
-            self.background = False
+            self.background = None
         # The listener never mutates a frame. Share its slices until submission.
         self.frames.append(frame)
         try:
@@ -75,11 +76,11 @@ class Yamnet:
                         return
                     raise
                 self.pending = None
-                if result not in (b"\x00", b"\x01"):
+                if result not in VOTES:
                     raise EOFError
                 # A later utterance or resumed speech invalidates the bit.
                 if sent - self.last_voice == TAIL and now - at < .16:
-                    self.background = result == b"\x01"
+                    self.background = VOTES[result]
             # One aligned window per pause. Don't schedule inference during
             # the later Whisper draft or while generating a quiet reply.
             if len(self.frames) == self.frames.maxlen and self.index - self.last_voice == TAIL:
@@ -89,7 +90,7 @@ class Yamnet:
                 self.pending = self.index, now
         except (OSError, EOFError):
             self.disabled = True
-            self.background = False
+            self.background = None
             self.frames.clear()
             self.channel.close()
 
@@ -129,7 +130,9 @@ def worker() -> None:
         top = int(np.argmax(scores))
         # Abstain on mixed speech. Never expose labels, scores or audio.
         background = top in events and scores[top] >= .9 and scores[:6].max() < .2
-        sys.stdout.buffer.write(b"\x01" if background else b"\x00")
+        # Explicit speech is useful for comparisons. Abstentions are not votes.
+        speech = top < 6 and scores[top] >= .9
+        sys.stdout.buffer.write(b"\x01" if background else b"\x02" if speech else b"\x00")
         sys.stdout.buffer.flush()
 
 

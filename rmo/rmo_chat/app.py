@@ -139,7 +139,7 @@ from .ear import Ear
 from .faces import Faces
 from .gate import (Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
-from .hearing import Hearing, incidental
+from .hearing import Hearing, HearingStats, incidental
 from .hum import Hum
 from .hum import load as load_hums
 from .listen import Listener, Turn, hint
@@ -298,6 +298,7 @@ class RMOChat(ReachyMiniApp):
         start on."""
         beeps = sounds or {}
         hearing = Hearing()
+        stats = hearing.stats
         napping = False
         called_until = 0.0  # someone said RMO's name alone: a line that starts before this is for RMO, even over music
         answered: tuple[str, float] | None = None  # the last line RMO answered, and when its answer began
@@ -465,7 +466,10 @@ class RMOChat(ReachyMiniApp):
             where = motion.direction(turn.started, turn.speech_end)
             review_start = time.monotonic()
             text = hearing.review(turn, text, where)
-            stt_s += time.monotonic() - review_start
+            ready = time.monotonic()
+            stt_s += ready - review_start
+            stats.turns += 1
+            stats.transcript_ms += round(1000 * (ready - turn.speech_end))
             log.info("heard (%s): %s", why, text)
             degrees = where[0] if isinstance(where, tuple) else None
             if degrees is not None:
@@ -474,7 +478,7 @@ class RMOChat(ReachyMiniApp):
             motion.set(THINKING)
             began = self._respond(mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting,
                                   stop_event, named=why == "name", sounds=sounds, degrees=degrees, again=again,
-                                  hum=hum)
+                                  hum=hum, stats=stats)
             if began is not None:
                 hearing.answered(turn, where)
                 answered = (text, began)
@@ -485,6 +489,11 @@ class RMOChat(ReachyMiniApp):
                 gate.quiet()  # not for RMO: the next line needs the name again, unless it's a guess at a riddle
                 if mic.stopped:
                     unstopped = mic.stopped_at
+            if stats.turns % 10 == 0:
+                stats.report()
+
+        if stats.turns % 10:
+            stats.report()
 
     _made: tuple[str, np.ndarray] | None = None  # a due line, voiced and waiting for its moment
 
@@ -532,7 +541,8 @@ class RMOChat(ReachyMiniApp):
 
     def _respond(self, mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting, stop_event,
                  named: bool = True, sounds: dict[str, np.ndarray] | None = None,
-                 degrees: float | None = None, again: Again | None = None, hum: Hum | None = None) -> float | None:
+                 degrees: float | None = None, again: Again | None = None, hum: Hum | None = None,
+                 stats: HearingStats | None = None) -> float | None:
         """Answer a line. Returns when RMO began to (time.monotonic()), or
         None if it said nothing: the line wasn't for RMO. RMO looks when the
         line asks it to, by the rules in `Brain.reply`. Stopped by a thinking
@@ -554,6 +564,7 @@ class RMOChat(ReachyMiniApp):
         slow = hum.wait(mic, listener) if hum and named else None
         line: Line | None = None  # taken from the reply and still to be said
         stopped_by_words = False
+        voice_counted = False
 
         def stopping() -> bool:
             return stop_event.is_set() or listener.dead
@@ -563,9 +574,13 @@ class RMOChat(ReachyMiniApp):
             # interruption is consumed once, even if [quiet] is still possible.
             nonlocal stopped_by_words
             if mic.stopped and not stopped_by_words:
+                if stats is not None:
+                    stats.interruptions += 1
                 if self._thinking_sound(mic, motion, listener, waiting, stop_event,
                                         asked=text if began is None else None):
                     self._say_again(mic, motion, played, gap, making=line)
+                    if stats is not None:
+                        stats.resumed += 1
                 else:
                     stopped_by_words = True
             return stopped_by_words
@@ -612,6 +627,10 @@ class RMOChat(ReachyMiniApp):
                         log.info("%.2fs of silence before the next sentence, beyond the pause",
                                  said.start - played[-1].end - SENTENCE_GAP_S)
                     played.append(said)
+                    if stats is not None and not voice_counted and line.text and not line.sound:
+                        stats.spoken += 1
+                        stats.first_voice_ms += round(1000 * (said.start - speech_end))
+                        voice_counted = True
                     if first:
                         began = said.start
                 if mic.stopped:  # the voice may not have finished this sentence: to go on, it is made again
