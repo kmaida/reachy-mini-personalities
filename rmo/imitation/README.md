@@ -1,14 +1,14 @@
 # Movement Studio for RMO
 
-Prepared in an isolated checkout against the December 16 Phase 1B.1 household source. The next step is a supervised observation trial. No launch, live settings change or physical test was part of preparation.
+The household app loaded release `df6458b` on December 16 at 15:09 EST. Calibrated gestures, teaching, preview and saving are enabled. Physical replay of learned movements is awaiting a supervised trial. The previous household source is committed at `d257302`.
 
 ## Try the offline demo
 
-From this worktree's rmo directory on the Mac, run `.venv/bin/python -B -m rmo_chat.teach --demo`. Choose Nod, Shake or Tilt in the dropdown. The simulated head and timeline show direction, pauses and rhythm. Use Seconds and Retime to try another duration. Demo data lives in a temporary directory. Demo mode never connects to RMO.
+From the rmo directory on the Mac, run `.venv/bin/python -B -m rmo_chat.teach --demo`. Choose Nod, Shake or Tilt in the dropdown. The simulated head and timeline show direction, pauses and rhythm. Use Seconds and Retime to try another duration. Demo data lives in a temporary directory. Demo mode never connects to RMO.
 
 ## How Josh teaches a movement
 
-Teaching is on by default with the household social and gentle settings. Open `.venv/bin/python -B -m rmo_chat.teach` on the same Mac under the account running RMO. The app and studio communicate over a Unix socket in the account's private directory. Anyone with access to that account can operate the controls. There is no network listener or remote command API.
+Teaching is on by default with the household social and gentle settings. On the Mac running RMO, double-click [Movement Studio.command](../Movement%20Studio.command) in Finder under the same account. From the rmo directory you can also run `.venv/bin/python -B -m rmo_chat.teach`. The app and studio communicate over a Unix socket in the account's private directory. Anyone with access to that account can operate the controls. There is no network listener or remote command API.
 
 1. Wait for RMO to be awake and idle. Sit upright in steady light with one face in view. Choose **Teach new**. The existing motion loop suspends tracking and holds position. After settling and a three-second countdown, teaching reads four seconds from the open camera. Keep still for the first and last half-second. Demonstrate a nod, side-to-side shake or tilt. No body movements or combined axes.
 2. Review the mirrored animation and timeline. If it looks wrong, press Escape and retry. Give it a name and save. Select an entry to preview, rename, retime, replace by demonstration or delete. Edits need a fresh preview. An unsaved review expires after three minutes.
@@ -16,13 +16,13 @@ Teaching is on by default with the household social and gentle settings. Open `.
 
 The app checks frame timestamps, cadence, repeated images and one-face landmark quality. Unreliable captures are rejected. Only confirmed names, IDs, revisions, gestures, durations and normalized curves are stored in `~/.rmo-lessons/movements.json`. Teaching uses local detection without enrollment, prompts or saving images. Normal household listening remains active. Movement Studio does not generate unsolicited gestures.
 
-## Release procedure for a later authorized window
+## Deployment and rollback
 
-The incremental patch is relative to the household files including uncommitted Phase 1B.1 changes. From the personalities root, use `git apply --check /absolute/path/to/phase1b1-imitation.patch` in a fresh release copy. Verify the baseline with `.venv/bin/python -B -m phase1b.preflight` from its rmo directory. Apply only to the matching source and recheck the fingerprint and sound helper before promotion. Keep the original source and settings for rollback.
+The daemon restarted the app once. The four previous household options remain enabled. The local settings file is excluded from Git. A rollback should restore the previous code and settings together and restart the app through the daemon. Keep the robot daemon running. From the rmo directory, `.venv/bin/python -B -m phase1b.preflight --status` checks the installed fingerprint, helper and three live status snapshots.
 
 - Baseline SHA-256 is `c296309606d15156fa993c127041485d39c05bb384799a482438d48544297641`.
 - Candidate SHA-256 is `b33d83189c11fd740d8e6b587983f9592924aff91575340d9c74945135c5aebe`.
-- Preserve the four household options. Teaching requires social and gentle motion. The default is `RMO_IMITATION=1`. Keep it enabled for observation and leave `RMO_IMITATION_REPLAY` empty. Restart the app in the authorized window. Teaching remains available between sessions. Camera sampling for a lesson requires an explicit request.
+- Preserve the four household options. Teaching requires social and gentle motion. The default is `RMO_IMITATION=1`. Keep it enabled for observation and leave `RMO_IMITATION_REPLAY` empty. Teaching remains available between sessions. Camera sampling for a lesson requires an explicit request.
 - Verify actual Mac window controls, Escape, speech interruption, sleep and normal recovery. Check the local SDK 1.16 camera reader provides usable timestamps. Repeat different rhythms at several distances and light levels. Check stillness, leaning, talking, one-way turns, occlusion and two faces. Record aggregate acceptance and timing only. A moving camera can resemble a tilt. Withhold any unreliable gesture.
 - After separate approval, with clear space and someone at the stop control, allow `RMO_IMITATION_REPLAY=nod` and restart the app. Try one reviewed nod. Check direction, rhythm, comfort and neutral return. Stop for noise, jitter, contact or unexpected behavior. Validate shake and tilt independently before adding either to the comma-separated list. Each axis peaks at 7° from neutral. Start with a slow demonstration.
 - To withdraw replay, stop the session and clear the replay list. To withdraw teaching entirely, set `RMO_IMITATION=0` and clear the replay list. Restart the app to load changed settings. Restore the saved baseline for a complete source rollback. Saved movements stay private and can be deleted in the studio.
@@ -49,3 +49,9 @@ PYTHONPATH=tests .venv/bin/python -B -m unittest test_household_launch test_hous
 .venv/bin/python -B -m phase1b.transition_validation
 .venv/bin/python -B -m imitation.validate
 ```
+
+## Household startup check
+
+All 43 health samples passed over 3½ minutes after restart. RMO announced startup, sent the greeting gesture and returned to listening. The SDK reported a peak rotation of 8.5° relative to its first sample during the greeting. The offline visibility check uses peak-to-peak travel from neutral, so these measurements are not directly comparable. The local teaching socket rejected an unsupported request without starting a lesson. The app logged no warnings or errors during monitoring.
+
+The listener kept two short unaddressed utterances local. There was no directed conversation or demonstration in this window. Listening, camera timing and actual movement visibility during a lesson still need an in-room check. The 146 release checks passed in the deployed checkout and the 144 focused checks passed from the committed files with the installed dependencies.
