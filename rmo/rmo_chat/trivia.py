@@ -48,6 +48,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
 
+from .gate import GUESS_S
+
 log = logging.getLogger("rmo.trivia")
 
 PATH = Path(__file__).resolve().parent.parent / "memory" / "trivia.json"
@@ -178,7 +180,8 @@ def fresh(new: list[Question], old: list[Question]) -> list[Question]:
 
 
 def write(topic: str, wishes: str, asked: list[Question], n: int, client=None,
-          model: str = MODEL, effort: str = EFFORT) -> list[Question]:
+          model: str = MODEL, effort: str = EFFORT,
+          *, cancelled: Callable[[], bool] | None = None) -> list[Question]:
     """One set of questions from the stronger model, which searches the web to
     check them. Takes about a minute. Raises anthropic.APIError when the
     request fails."""
@@ -190,6 +193,8 @@ def write(topic: str, wishes: str, asked: list[Question], n: int, client=None,
     messages: list[dict] = [{"role": "user", "content": prompt}]
     t0 = time.monotonic()
     for _ in range(1 + MAX_RESUMES):
+        if cancelled and cancelled():
+            return []
         with client.beta.messages.stream(
             model=model,
             max_tokens=16000,
@@ -439,3 +444,101 @@ class Trivia:
             else:
                 rows.append("No question is open.")
             return "\n".join(rows)
+
+
+class SessionTrivia(Trivia):
+    """One volatile game. No shared files, roster, proactive refill or announcement.
+
+    Only the conversation thread starts a batch. A cancelled in-flight request
+    may still finish, so keep its slot occupied and reject its result by object
+    identity, including when the new player picked exactly the same topic.
+    """
+
+    def __init__(self, writer=None, spawn=in_background, stopping=lambda: False, clock=time.monotonic):
+        super().__init__(writer=writer, spawn=spawn, clock=clock)
+        self.stopping = stopping
+        self._busy = False
+
+    def _load(self):
+        return {}
+
+    def _save(self):
+        pass
+
+    def stop(self):
+        with self.lock:
+            super().stop()
+            self.topics.clear()
+            self.players.clear()
+
+    def restore(self, state):
+        # Undo must never resurrect a cancelled audience or writer.
+        self.stop()
+
+    def play(self, name, wishes=""):
+        with self.lock:
+            previous = self.topics.get(self.game)
+            if previous and (_key(name) != self.game or wishes and wishes != previous.wishes):
+                self.stop()
+            super().play(name, wishes)
+
+    def news(self):
+        return None
+
+    def next(self):
+        with self.lock:
+            topic = self.topics.get(self.game)
+            if not topic or self.stopping():
+                return None
+            if topic.ready:
+                self.open, self.listening = topic.ready.pop(0), True
+                topic.asked.append(self.open)
+                del topic.asked[:-64]
+                return self.open
+            if self._busy or self.waiting:
+                self.failed = not self.waiting  # a cancelled request still occupies the only slot
+                return None
+            self.answered()
+            self.failed = False
+            self._busy = self.waiting = True
+            expires = self.clock() + GUESS_S
+
+            def cancelled():
+                with self.lock:
+                    return self.stopping() or self.clock() >= expires or self.topics.get(self.game) is not topic
+
+            def job():
+                try:
+                    if cancelled():
+                        return
+                    args = (topic.name, topic.wishes, list(topic.asked), FIRST_SET)
+                    new = self.writer(*args) if self.writer else write(*args, cancelled=cancelled)
+                    with self.lock:
+                        if not cancelled():
+                            topic.ready.extend(fresh(new, topic.asked)[:FIRST_SET])
+                except Exception:
+                    log.warning("session trivia writer failed")
+                finally:
+                    with self.lock:
+                        self._busy = False
+                        if self.topics.get(self.game) is topic:
+                            self.waiting = False
+                            self.failed = not topic.ready
+
+            try:
+                self.spawn(job)
+            except Exception:
+                self._busy = self.waiting = False
+                self.failed = True
+                log.warning("session trivia worker unavailable")
+            return None
+
+    def listing(self, guess_s):
+        with self.lock:
+            topic = self.topics.get(self.game)
+            if topic is None:
+                return "No trivia game is on."
+            status = (f"Open trivia question: {self.open.in_words()}" if self.open else
+                      "Preparing questions." if self.waiting else
+                      "Questions ready." if topic.ready else "No questions ready.")
+            return f"Trivia game on: {topic.name}. {status}"

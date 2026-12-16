@@ -137,7 +137,7 @@ from .dance import STOPPED as DANCE_STOPPED
 from .dance import DanceAlong
 from .ear import Ear
 from .faces import Faces
-from .gate import (Gate, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
+from .gate import (Gate, ambiguous_name, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
 from .hearing import Hearing, HearingStats, incidental
 from .hum import Hum
@@ -149,9 +149,10 @@ from .motion import SPEAKING, STILL, THINKING, Motion, daemon_sees_face
 from .moves import ALONG, Moves
 from .riddles import Riddles
 from .robot_audio import RobotAudio
+from .social import Social, intent
 from .sounds import load as load_sounds
 from .timers import Timers
-from .trivia import Trivia
+from .trivia import SessionTrivia, Trivia
 from .voices import Voices
 from .weather import LAT, LON, Forecast
 from .words import Words
@@ -165,6 +166,7 @@ GREETINGS = [
     "Beep boop, Armo is here. What shall we talk about today?",
     "Ding, Armo is awake. Hello, my friends!",
 ]
+ANNOUNCEMENTS = tuple(line for line in GREETINGS if "?" not in line)
 TROUBLE = "Oh no. Armo's thinking cable is all tangled. Can you say that again?"
 NAP_LINES = [
     "Okay, nap time for Armo. Say Armo, wake up, when you want me back!",
@@ -234,26 +236,32 @@ class RMOChat(ReachyMiniApp):
             log.warning("can't load the voice model (%s): RMO will know nobody by voice", e)
             voices = None
         riddles = Riddles()
-        trivia = Trivia()
+        # The writer's persistent cache includes previous players' wishes.
+        trial = Social.configured()
+        trivia = SessionTrivia(stopping=stop_event.is_set) if trial else Trivia()
         dance = DanceAlong()
         days, diary = Days(), Diary()
         brain = Brain(notes, timers, faces, voices, tags=moves.tags + list(ALONG), forecast=forecast,
                       sounds=list(sounds), words=words, riddles=riddles, trivia=trivia, daily=Daily(),
-                      me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary, messages=Messages())
-        # Yesterday's talk into the diary, on a thread of its own (diary.py).
-        Diarist(days, diary, lambda day, talk: write_entry(day, talk, brain.client, brain.model)).start(stop_event)
+                      me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary,
+                      messages=None if trial else Messages(), social=trial)
         brain.dancing = lambda: dance.on
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d words, %d timers and"
                  " reminders, %d faces, %d voices, %d riddles with %d told, %d trivia topics)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(sounds),
                  len(notes.load()), len(words.load()), len(timers.items), len(faces.names()) if faces else 0,
-                 len(voices.names()) if voices else 0, len(riddles.bank), len(riddles.told()), len(trivia.topics))
+                 len(voices.names()) if voices else 0, len(riddles.bank), len(riddles.told()), len(trivia.topics) if trivia else 0)
 
         wake_up_if_sleeping(reachy_mini)
         # Open the mic+speaker pipeline once for the whole session (see robot_audio.py).
         mic = RobotAudio(reachy_mini).open()
         motion = Motion(reachy_mini, moves, sees_face=daemon_sees_face, hearing=lambda: listener.hearing,
                         dance=dance).start()
+        if brain.conversation:
+            brain.conversation.started_at(t0)
+            brain.conversation.motion = motion.feedback
+            brain.conversation.can_demo = motion.refined
+            log.info("Phase 1B.1 continuity active, gesture refinement=%s", motion.refined)
         listener.on_name, listener.wants_name = motion.attend, lambda: not motion.ready
         listener.on_sound, listener.music = dance.heard, lambda: dance.on
         ear = Ear.from_env()  # what a sound was, when asked by name (ear.py); None without an OpenAI key
@@ -269,9 +277,16 @@ class RMOChat(ReachyMiniApp):
         try:
             listener.yamnet = Yamnet.start()
             listener.start(mic, stop_event)
+            log.info("listener started social=%s expression=%s gentle_motion=%s",
+                     trial is not None, bool(trial and trial.expressive), motion.gentle)
+            Diarist(days, diary, lambda day, talk: write_entry(
+                day, talk, brain.client, brain.model, stopping=stop_event.is_set)).start(stop_event)
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
                            dance, Again(told=lambda: hint(words.hint())), hum)
         finally:
+            stop_event.set()  # a listener failure can end the loop before the SDK requests a stop
+            if trial:
+                trivia.stop()
             if listener.yamnet is not None:
                 listener.yamnet.close()
             if listener.ambient is not None:
@@ -297,6 +312,20 @@ class RMOChat(ReachyMiniApp):
         hear it again. `hum` is RMO's "hmm" for an answer Claude is slow to
         start on."""
         beeps = sounds or {}
+        social = brain.social if isinstance(getattr(brain, "social", None), Social) else Social.configured()
+        if social:
+            brain.social = social
+            brain._enable_conversation()
+
+            def coordinate(state):
+                motion.restrained(state.restrained or state.silent)
+                if state.expressive:
+                    motion.expression(*state.affect())
+                if state.restrained or state.silent:
+                    gate.close()
+                    hearing.places.clear()
+
+            brain.on_social = coordinate
         hearing = Hearing()
         stats = hearing.stats
         napping = False
@@ -307,9 +336,11 @@ class RMOChat(ReachyMiniApp):
         # wasn't for RMO. What they were saying then stopped nothing, and needs RMO's name like any line, so
         # that talk RMO stays quiet for sends no more talk to Claude.
         unstopped = 0.0
-        self._say(mic, motion, voice, random.choice(GREETINGS), move="hello")
-        brain.spoke_at = time.monotonic()
-        gate.spoke(brain.spoke_at)
+        # Announce startup without treating nearby speech as an invited reply in social mode.
+        self._say(mic, motion, voice, random.choice(ANNOUNCEMENTS if social else GREETINGS), move="hello")
+        if not social:
+            brain.spoke_at = time.monotonic()
+            gate.spoke(brain.spoke_at)
         while not stop_event.is_set():
             if not napping:
                 motion.listen(gate.open_until)  # antennas up for as long as a line needs no name
@@ -318,16 +349,21 @@ class RMOChat(ReachyMiniApp):
             # speaking, for a timer to come due, the time for guessing a
             # riddle to run out, trivia questions to be ready, or the music
             # RMO was dancing to to be over.
+            available = not social or not (social.restrained or social.silent)
             turn = waiting.popleft() if waiting else listener.next_turn(
-                stop_event, or_when=lambda: bool(timers.due(PREPARE_S)) or gate.waited_out(time.monotonic())
-                or (not napping and brain.has_trivia_news)
-                or (dance is not None and dance.news(time.monotonic()) is not None))
+                stop_event, or_when=lambda: bool(timers.due(PREPARE_S)) or (available and gate.waited_out(time.monotonic()))
+                or (available and not napping and brain.has_trivia_news)
+                or (available and dance is not None and dance.news(time.monotonic()) is not None))
             if turn is None:
                 if stop_event.is_set() or listener.dead:
                     break
                 if timers.due(PREPARE_S):
                     self._announce(mic, motion, voice, listener, brain, gate, timers, napping, stop_event,
                                    beeps.get(DUE_SOUND))
+                    if social and (social.restrained or social.silent):
+                        gate.close()
+                elif not available:
+                    continue
                 elif gate.waited_out(time.monotonic()):
                     line = random.choice(DONE_WAITING)
                     log.info("nobody guessed for %.0fs: no longer listening for guesses. Saying: %s",
@@ -376,6 +412,13 @@ class RMOChat(ReachyMiniApp):
                 listener.head_start = True
                 wake(reachy_mini, motion)
                 eyes.camera.open()
+                if social:
+                    social.wake()
+                    if brain.conversation:
+                        brain.conversation.wake()
+                    coordinate(social)
+                    if social.restrained:
+                        continue
                 self._say(mic, motion, voice, random.choice(WAKE_LINES), move="hello", before=beeps.get(WAKE_SOUND))
                 brain.spoke_at = time.monotonic()
                 gate.spoke(brain.spoke_at)
@@ -385,7 +428,15 @@ class RMOChat(ReachyMiniApp):
                 continue
             if order == "sleep":
                 log.info("told to nap: sleeping until the wake phrase")
-                self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy", after=beeps.get(NAP_SOUND))
+                if social and intent(text) == "quiet":
+                    brain.boundary(text, turn.audio, eyes)
+                if not social or not social.restrained:
+                    self._say(mic, motion, voice, random.choice(NAP_LINES), move="sleepy", after=beeps.get(NAP_SOUND))
+                if social:
+                    social.nap()
+                    if brain.conversation:
+                        brain.conversation.reset()
+                        brain.history.clear()
                 if dance is not None:
                     dance.stop()  # nor dances in its sleep
                 eyes.camera.close()  # a napping RMO reads no camera
@@ -402,18 +453,33 @@ class RMOChat(ReachyMiniApp):
             if thinking_sound(text):
                 log.info("heard a thinking sound (%.1fs of speech): not sent", turn.voiced_s)
                 continue
+            if ambiguous_name(text) and not (turn.interrupted or gate.passes("", turn.started)):
+                log.info("ambiguous wake word in conversation: not sent")
+                continue
             why = gate.passes(text, turn.started, turn.interrupted)
+            if (why is None and social and brain.conversation and not social.restrained
+                    and gate.recent_reply(turn.started) and brain.conversation.late_reply(text)):
+                why = "follow-up"
             # Over music RMO is dancing to, most of what it hears is the song: only a line with its name is
             # for it, or one that follows its name said alone ("Armo?" and then "stop dancing").
             dancing = dance is not None and dance.on
             if dancing and why != "name" and turn.started >= called_until:
                 why = None
             # RMO looked up at its name as this line began, but the whole line was written down without it.
-            if why is None and listener.name_began(turn):
+            if why is None and not ambiguous_name(text) and listener.name_began(turn):
                 why = "name"
             if why is None:
                 log.info("heard %d words without RMO's name: not sent", len(text.split()))
                 continue
+            if social:
+                kind = intent(text, social.may_decline)
+                if kind in ("quiet", "decline", "depart", "stop") and not (
+                        kind == "stop" and dancing and stop_dancing(text)):
+                    motion.cancel()
+                    motion.attend(turn.started)
+                    brain.boundary(text, turn.audio, eyes)
+                    answered = None
+                    continue
             # Said while RMO was asking a trivia question, and over before the question was, without stopping
             # RMO: a late "yes, next one" to its offer before, or people talking. It can't be about a question
             # nobody had heard to its end. (On 2026-12-10 such a line was taken as "skip this one".)
@@ -441,7 +507,11 @@ class RMOChat(ReachyMiniApp):
             if not_you(text):  # RMO answered something that wasn't for it
                 log.info("told that wasn't for RMO: quiet until its name")
                 motion.cancel()
-                motion.play("oops")
+                if social:
+                    social.interrupt()
+                    brain.rest()
+                else:
+                    motion.play("oops")
                 brain.told_not_you(text)
                 brain.stop_guessing()  # and no guesses without the name either
                 gate.close()
@@ -465,7 +535,10 @@ class RMOChat(ReachyMiniApp):
             # Only review words after the original passed every gate and local command check.
             where = motion.direction(turn.started, turn.speech_end)
             review_start = time.monotonic()
-            text = hearing.review(turn, text, where)
+            reviewed = hearing.review(turn, text, where)
+            # Local authorization to resume must come from the gated original.
+            if not social or (kind == intent(reviewed, social.may_decline) == "answer"):
+                text = reviewed
             ready = time.monotonic()
             stt_s += ready - review_start
             stats.turns += 1
@@ -479,6 +552,10 @@ class RMOChat(ReachyMiniApp):
             began = self._respond(mic, motion, voice, listener, brain, eyes, text, turn, heard_at, stt_s, waiting,
                                   stop_event, named=why == "name", sounds=sounds, degrees=degrees, again=again,
                                   hum=hum, stats=stats)
+            if social and (social.silent or social.restrained):
+                gate.close()
+                answered = None
+                continue
             if began is not None:
                 hearing.answered(turn, where)
                 answered = (text, began)
@@ -486,7 +563,10 @@ class RMOChat(ReachyMiniApp):
                 gate.spoke(time.monotonic(), brain.guessing)
                 self._settled(timers)  # RMO answered someone: they are there, and heard
             else:
-                gate.quiet()  # not for RMO: the next line needs the name again, unless it's a guess at a riddle
+                if social and not brain.guessing:
+                    gate.close()  # a change of audience can also have closed the game
+                else:
+                    gate.quiet()  # a guess at an open riddle may still need no name
                 if mic.stopped:
                     unstopped = mic.stopped_at
             if stats.turns % 10 == 0:
@@ -561,7 +641,8 @@ class RMOChat(ReachyMiniApp):
         began: float | None = None  # RMO's first sound
         answer_logged = False
         claude_start = got_sentence = time.monotonic()
-        slow = hum.wait(mic, listener) if hum and named else None
+        social = brain.social if isinstance(getattr(brain, "social", None), Social) else None
+        slow = hum.wait(mic, listener) if hum and named and not social else None
         line: Line | None = None  # taken from the reply and still to be said
         stopped_by_words = False
         voice_counted = False
@@ -583,6 +664,10 @@ class RMOChat(ReachyMiniApp):
                         stats.resumed += 1
                 else:
                     stopped_by_words = True
+                    if social:
+                        social.interrupt()
+                        motion.cancel()
+                        brain.rest()
             return stopped_by_words
 
         reply = brain.reply(text, timing, interrupting=turn.interrupted, named=named, eyes=eyes,
@@ -607,6 +692,9 @@ class RMOChat(ReachyMiniApp):
                         break
                     if mic.stopped:  # while Claude was writing
                         continue
+                    if social and social.expressive and line.move:
+                        social.feel(line.move)
+                        motion.expression(*social.affect())
                 if not (line.text or line.sound):  # a move with nothing to hear with it
                     motion.play(line.move)
                     line = None

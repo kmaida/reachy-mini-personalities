@@ -71,11 +71,13 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import threading
 import time
 import urllib.request
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 from reachy_mini.motion.move import Move
@@ -84,7 +86,7 @@ from reachy_mini.utils.interpolation import linear_pose_interpolation
 from scipy.spatial.transform import Rotation
 
 from .dance import DanceAlong
-from .moves import DANCE_ALONG, STOP_DANCING, Moves
+from .moves import DANCE_ALONG, STOP_DANCING, Moves, demonstration
 
 log = logging.getLogger("rmo.motion")
 
@@ -203,14 +205,14 @@ def _thinking(t: float):
     return head, np.array([-THINK_UP - TREMBLE * math.sin(TAU * t / TREMBLE_S), THINK_OUT]), 0.0
 
 
-def _speaking(t: float):
+def _speaking(t: float, gain: float = 1.0):
     # Two speeds mixed, so the nodding doesn't look like a metronome.
     head = create_head_pose(
-        pitch=2.5 * math.sin(TAU * t / 0.83) + 1.5 * math.sin(TAU * t / 2.9),
-        roll=3.0 * math.sin(TAU * t / 2.1),
+        pitch=gain * (2.5 * math.sin(TAU * t / 0.83) + 1.5 * math.sin(TAU * t / 2.9)),
+        roll=gain * 3.0 * math.sin(TAU * t / 2.1),
         yaw=2.0 * math.sin(TAU * t / 3.7),
     )
-    a = 0.25 + 0.15 * math.sin(TAU * t / 0.83)
+    a = 0.25 + gain * 0.15 * math.sin(TAU * t / 0.83)
     return head, np.array([-a, a]), 0.0
 
 
@@ -221,6 +223,44 @@ def _looking(_t: float):
 
 POSES = {IDLE: lambda t: _breathing(t, IDLE_OUT), READY: lambda t: _breathing(t, READY_OUT),
          THINKING: _thinking, SPEAKING: _speaking, LOOKING: _looking}
+
+EXPRESSION_S = 8.0
+
+
+@dataclass(frozen=True)
+class _Expression:
+    started: float
+    energy: float
+    warmth: float
+    previous: tuple[float, float]
+
+    def at(self, now: float) -> tuple[float, float]:
+        # Blend from the current posture on replacement. Only two numbers
+        # carry over, never a queue of previous requests.
+        age = max(0., now - self.started)
+        rise = min(1., age / .35)
+        fade = max(0., min(1., (EXPRESSION_S - age) / 5.))
+        old = 1 - rise * rise * (3 - 2 * rise)
+        new = (1 - old) * fade * fade * (3 - 2 * fade)
+        return old * self.previous[0] + new * self.energy, old * self.previous[1] + new * self.warmth
+
+
+def _expressive_pose(state: str, now: float, energy: float, warmth: float):
+    """Shade the existing rhythms. Use their ongoing phase for variation.
+
+    More energy lifts the head and gives speech a larger swing. A soft
+    sideways tilt and unequal antenna lift follow the slower breathing
+    rhythm. Leave ready and thinking antennas completely unmodified.
+    """
+    speaking = state == SPEAKING
+    head, antennas, yaw = _speaking(now, 1 + .24 * energy) if speaking else POSES[state](now)
+    side = warmth * math.sin(TAU * now / 7.3)
+    head = head @ create_head_pose(pitch=-2.5 * energy, roll=2.0 * side)
+    if speaking or state == IDLE:
+        # At maximum swing the speaking pair still leans .064 rad out.
+        # Bias both in the same direction, leaving at least .024 rad out.
+        antennas += (.04 if speaking else .08) * side
+    return head, antennas, yaw
 
 
 def daemon_sees_face() -> bool:
@@ -297,13 +337,17 @@ def step_toward(pose, want, ease: float):
 class Motion:
     def __init__(self, mini, moves: Moves | None = None, face_voices: bool = True, follow_faces: bool = True,
                  sees_face: Callable[[], bool] | None = None, hearing: Callable[[], bool] | None = None,
-                 dance: DanceAlong | None = None):
+                 dance: DanceAlong | None = None, gentle: bool | None = None):
         """`sees_face` says whether the daemon has a face in view (the app
         passes `daemon_sees_face`). Without it the head still follows faces,
         but the rest of RMO goes on turning toward voices. `hearing` says
         whether someone is in the middle of a line (the listener knows).
         `dance` is RMO's dancing along to music (dance.py): without it the
         tags that start and stop that do nothing."""
+        self.gentle = os.getenv("RMO_GENTLE_MOTION") == "1" if gentle is None else gentle
+        self.refined = self.gentle and os.getenv("RMO_PHASE_1B1") == "1"
+        self._sample = None
+        self._feedback = None
         self.mini = mini
         self.moves = moves
         self.dance = dance
@@ -322,6 +366,8 @@ class Motion:
         self.state = STILL
         self._state_at = 0.0
         self._lock = threading.Lock()
+        self._expression: _Expression | None = None
+        self._restrained = False
         self._queued: tuple[Move, float] | None = None  # a move, and when to start it
         self._move: Move | None = None
         self._move_t0 = 0.0
@@ -342,8 +388,30 @@ class Motion:
 
     @property
     def idle(self) -> bool:
-        return (self.state == LISTENING and not self.ready and not self._dancing
+        return (not self._restrained and self.state == LISTENING and not self.ready and not self._dancing
                 and self._move is None and self._queued is None)
+
+    def restrained(self, quiet: bool) -> None:
+        """Withdraw optional motion without changing the gate's readiness signals."""
+        with self._lock:
+            self._restrained = quiet
+            if quiet:
+                self._queued = self._move = self._expression = None
+                self.notice_until = 0.0
+        # Beat shutdown may join a worker. Never hold the motion lock here.
+        if quiet and self.dance is not None and self.dance.on:
+            self.dance.stop()
+
+    def expression(self, energy: float, warmth: float) -> None:
+        """Replace a transient posture request. Zero or invalid input cancels it."""
+        with self._lock:
+            if (not self._restrained and (energy or warmth)
+                    and -1 <= energy <= 1 and -1 <= warmth <= 1):
+                now = time.monotonic()
+                previous = self._expression.at(now) if self._expression else (0., 0.)
+                self._expression = _Expression(now, energy, warmth, previous)
+            else:
+                self._expression = None
 
     def start(self) -> "Motion":
         self._thread.start()
@@ -351,6 +419,9 @@ class Motion:
 
     def set(self, state: str) -> None:
         if state != self.state:
+            if state == STILL:
+                with self._lock:
+                    self._expression = None
             self._state_at = time.monotonic()  # first: the loop reads it as soon as it sees the state
             self.state = state
 
@@ -359,6 +430,8 @@ class Motion:
         replacing whatever move is running then. The two tags for dancing
         along start and stop that instead, at once: it is no recording, and
         shows whenever RMO listens."""
+        if self._restrained and tag != STOP_DANCING:
+            return
         if tag in (DANCE_ALONG, STOP_DANCING):
             if self.dance is not None:
                 self.dance.start() if tag == DANCE_ALONG else self.dance.stop()
@@ -370,7 +443,11 @@ class Motion:
         label, move = picked
         log.info("move [%s]: %s, %.1fs", tag, label, move.duration)
         with self._lock:
-            self._queued = (move, time.monotonic() if at is None else at)
+            if not self._restrained:
+                self._queued = (move, time.monotonic() if at is None else at)
+            if self.refined:
+                self._sample = (tag, move, self._queued[1], None, 0.)
+                self._feedback = (time.monotonic(), tag, "queued")
 
     def hold_to_look(self) -> None:
         """Stop any move and settle in the looking pose, steady enough for a
@@ -398,7 +475,7 @@ class Motion:
     def cancel(self) -> None:
         """Drop the running move and any waiting one (someone talked over RMO)."""
         with self._lock:
-            self._queued = self._move = None
+            self._queued = self._move = self._expression = None
 
     def stop(self) -> None:
         self._stop.set()
@@ -410,12 +487,64 @@ class Motion:
 
     # -- the loop ----------------------------------------------------------
 
+    def step(self, pose, want, ease):
+        """Apply the ordinary easing, optionally with smaller per-tick limits."""
+        if not self.gentle:
+            return step_toward(pose, want, ease)
+        # Limit translation as well as rotation when leaving a recording.
+        distance = np.linalg.norm(want[0][:3, 3] - pose[0][:3, 3])
+        angle = angle_between(pose[0], want[0])
+        share = min(ease, .001 / max(distance, 1e-9), math.radians(1.5) / max(angle, 1e-9))
+        head = linear_pose_interpolation(pose[0], want[0], share)
+        # 7.5 rad/s at 50 Hz, below the SDK antenna speed of 8.
+        antennas = pose[1] + np.clip((want[1] - pose[1]) * ease, -.15, .15)
+        limit = math.radians(1.5)
+        yaw = pose[2] + max(-limit, min(limit, (want[2] - pose[2]) * ease))
+        return clear_of_lip(head), antennas, yaw
+
+    def _observe(self, now):
+        # Read the SDK's cached pose only. A change includes tracking and any
+        # preceding pose. It cannot establish that a particular move succeeded.
+        with self._lock:
+            sample = self._sample
+            if sample is None or sample[2] > now:
+                return
+            tag, move, _, origin, peak = sample
+            active = self._move is move
+        if active:
+            try:
+                head = np.asarray(self.mini.get_current_head_pose(), dtype=float)
+                if head.shape == (4, 4) and np.isfinite(head).all():
+                    if origin is None:
+                        origin = head.copy()
+                    peak = max(peak, math.degrees(angle_between(origin, head)))
+            except Exception:
+                # Unavailable feedback must never stall commands.
+                pass
+        with self._lock:
+            if self._sample is not sample:
+                return
+            self._sample = (tag, move, now + .1, origin, peak) if active else None
+            status = "pose unavailable" if origin is None else f"reported head rotation up to {peak:.1f} degrees"
+            self._feedback = (now, tag, status)
+            if not active:
+                log.info("gesture [%s] ended or cancelled, %s", tag, status)
+
+    def feedback(self):
+        with self._lock:
+            if self._feedback and time.monotonic() - self._feedback[0] < 45:
+                _, tag, status = self._feedback
+                return f"Recent gesture requested [{tag}], {status}."
+        return ""
+
     def _loop(self) -> None:
         pose = None  # where the robot was last sent: head, antennas, body yaw
         while not self._stop.is_set():
             tick = time.monotonic()
             try:
                 want, ease = self._want(tick)
+                if self.refined:
+                    self._observe(tick)
                 # Follow a face except during a recording, while dancing
                 # along or while still (and while idle, if IDLE_FACES is off).
                 # Letting go hands the head back wherever the face had it, so
@@ -428,7 +557,7 @@ class Motion:
                 else:
                     if pose is None:  # starting, or back from being still
                         pose = self._where()
-                    pose = step_toward(pose, want, ease)
+                    pose = self.step(pose, want, ease)
                     self.mini.set_target(head=pose[0], antennas=pose[1].tolist(), body_yaw=float(pose[2]))
             except Exception as e:  # motion is decoration: never let it take the app down
                 log.warning("motion failed: %s", e)
@@ -497,6 +626,9 @@ class Motion:
             if move is not None and t >= move.duration:
                 move = self._move = None
             since, self._attend = self._attend, None
+            expression = self._expression
+            if expression and now >= expression.started + EXPRESSION_S:
+                expression = self._expression = None
         if since is not None:
             self._to_voice(since, now)
         state = self.state
@@ -510,14 +642,29 @@ class Motion:
                 self._still_ready(now)
                 self._hear(now)
                 state = READY if self.ready else IDLE
-            head, antennas, yaw = POSES[state](now)
             ease = EASE
-            if now < self.notice_until and self.idle:
-                antennas[0] += 0.22  # briefly lift one antenna, leaving the head and body alone
             if self._dancing:
                 # In time to the beat, followed as closely as a recording; or listening for one.
                 to_the_beat = self.dance.pose(now)
                 (head, antennas, yaw), ease = (_finding(now), EASE) if to_the_beat is None else (to_the_beat, MOVE_EASE)
+            elif now < self.notice_until and self.idle:
+                head, antennas, yaw = POSES[state](now)
+                antennas[0] += 0.22  # briefly lift one antenna, leaving the head and body alone
+            elif expression and state != LOOKING:
+                head, antennas, yaw = _expressive_pose(state, now, *expression.at(now))
+            else:
+                head, antennas, yaw = POSES[state](now)
+        if self.gentle and (move is not None or self._dancing):
+            # Shrink the local gesture around neutral before directional attention.
+            # Keep the original timing and keep both antennas on their own side.
+            head = linear_pose_interpolation(np.eye(4), head, .4)
+            yaw *= .4
+            if self.refined and move is not None:
+                demo = demonstration(move, t)
+                if demo is not None:
+                    head, yaw = demo, 0.
+            outward = np.array([-1., 1.])
+            antennas = outward * np.clip(.18 + .4 * outward * antennas, .05, 1.3)
         self._turn(now)
         return (_turned(clear_of_lip(head), self._face), antennas, yaw + self._face), ease
 
@@ -532,7 +679,7 @@ class Motion:
     @property
     def _dancing(self) -> bool:
         """RMO is dancing along to music, and listening: the dance shows."""
-        return self.dance is not None and self.dance.on and self.state == LISTENING
+        return not self._restrained and self.dance is not None and self.dance.on and self.state == LISTENING
 
     @property
     def _turning(self) -> bool:

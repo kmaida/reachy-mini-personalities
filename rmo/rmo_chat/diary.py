@@ -22,6 +22,7 @@ kept, is only deleted.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -126,13 +127,15 @@ class Days:
             out.reverse()
         return out
 
-    def add(self, user: str, reply: str) -> None:
+    def add(self, user: str, reply: str, *, audience: str | None = None) -> None:
         now = self.now()
         path = self._file(day_of(now))
         path.parent.mkdir(parents=True, exist_ok=True)
+        row = {"at": now.isoformat(timespec="seconds"), "user": user, "reply": reply}
+        if audience:
+            row["audience"] = audience
         with path.open("a") as f:
-            f.write(json.dumps({"at": now.isoformat(timespec="seconds"), "user": user, "reply": reply},
-                               ensure_ascii=False) + "\n")
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
         self._last = path
 
     def amend_last(self, user: str, reply: str) -> None:
@@ -216,15 +219,71 @@ class Diary:
                 entries[day] = entries.get(day, []) + [line for line in lines if line not in entries.get(day, [])]
             self._save(entries)
 
-    def put(self, day: date, lines: list[str]) -> None:
+    @property
+    def audience_path(self) -> Path:
+        return self.path.with_suffix(".audience.json")
+
+    def _audiences(self) -> dict:
+        try:
+            records = json.loads(self.audience_path.read_text())
+        except (ValueError, OSError, RecursionError):
+            return {}
+        return records if isinstance(records, dict) else {}
+
+    @staticmethod
+    def _approval(day: date, lines: list[str], audience: str) -> dict:
+        # Bind the exact entry to its day and owner. Editing the Markdown
+        # cannot silently grant the same audience to replacement text.
+        content = json.dumps([day.isoformat(), audience, lines]).encode()
+        return {"audience": audience, "sha256": hashlib.sha256(content).hexdigest()}
+
+    def _revoke(self, days) -> None:
+        records = self._audiences()
+        if any(d.isoformat() in records for d in days):
+            for day in days:
+                records.pop(day.isoformat(), None)
+            _write(self.audience_path, json.dumps(records))
+
+    def put(self, day: date, lines: list[str], *, audience: str | None = None) -> None:
         with self.lock:
+            self._revoke([day])
             self._save(self.load() | {day: lines})
+            if audience:
+                records = self._audiences()
+                records[day.isoformat()] = self._approval(day, lines, audience)
+                _write(self.audience_path, json.dumps(records))
+
+    def for_audience(self, person: str) -> str:
+        """Only intact, recent single-audience entries. Never parse names out of prose."""
+        if not person:
+            return ""
+        today = day_of(self.now())
+        with self.lock:
+            records = self._audiences()
+            if not records:
+                return ""
+            try:
+                entries = self.load()
+            except OSError:
+                return ""
+            rows = []
+            for day, lines in sorted(entries.items()):
+                if (today - timedelta(days=KEEP_DAYS) <= day < today and lines
+                        and records.get(day.isoformat()) == self._approval(day, lines, person)):
+                    rows.append(f"{day.isoformat()}\n" + "\n".join(f"- {line}" for line in lines))
+        return ("Your diary. Use only in response to the current request. "
+                "Do not volunteer personal details or assume a plan happened.\n" + "\n".join(rows)
+                if rows else "")
 
     def prune(self) -> None:
         """Drop the days older than KEEP_DAYS."""
         oldest = day_of(self.now()) - timedelta(days=KEEP_DAYS)
         with self.lock:
             entries = self.load()
+            records = self._audiences()
+            live = {day.isoformat() for day in entries if day >= oldest}
+            if records.keys() - live:
+                _write(self.audience_path, json.dumps({k: v for k, v in records.items() if k in live}))
             if any(day < oldest for day in entries):
                 self._save({day: lines for day, lines in entries.items() if day >= oldest})
 
@@ -238,6 +297,7 @@ class Diary:
                     for day, lines in entries.items()}
             gone = {day: lines for day, lines in gone.items() if lines}
             if gone:
+                self._revoke(gone)
                 self._save({day: [line for line in lines if line not in gone.get(day, [])]
                             for day, lines in entries.items()})
             return gone
@@ -263,11 +323,14 @@ def read_entry(reply: str) -> list[str]:
     return [line for line in lines if line and len(line) <= MAX_CHARS][:MAX_LINES]
 
 
-def write_entry(day: date, talk: list[dict], client, model: str, effort: str = "medium") -> list[str]:
+def write_entry(day: date, talk: list[dict], client, model: str, effort: str = "medium",
+                *, stopping: Callable[[], bool] | None = None) -> list[str]:
     """One day's entry, from Claude. Raises on a failed request, or a reply
     with no line to keep."""
     said = "\n".join(f"[{clock(item.get('at'))}] Person: {item['user']}\nArmo: {item['reply']}" for item in talk)
     prompt = WRITER.format(day=day.strftime("%A, %B %-d, %Y"), lines=MAX_LINES, talk=said)
+    if stopping and stopping():
+        raise InterruptedError("diary stopped")
     final = client.beta.messages.create(
         model=model,
         max_tokens=1024,
@@ -299,10 +362,12 @@ class Diarist:
         self.days, self.diary, self.writer = days, diary, writer
         self.fails: dict[date, int] = {}
 
-    def catch_up(self) -> None:
+    def catch_up(self, stop: threading.Event | None = None) -> None:
         """Every finished day into the diary, then drop what is too old."""
         oldest = day_of(self.diary.now()) - timedelta(days=KEEP_DAYS)
         for day, path in self.days.finished():
+            if stop and stop.is_set():
+                return
             if day < oldest or day in self.diary.load():
                 path.unlink(missing_ok=True)
                 self.fails.pop(day, None)
@@ -310,13 +375,26 @@ class Diarist:
             if self.fails.get(day, 0) >= FAILS:
                 continue
             if talk := Days.read(path):
+                if stop and stop.is_set():
+                    return
                 try:
                     lines = self.writer(day, talk)
                 except Exception as e:  # tried again at the next check
+                    if stop and stop.is_set():
+                        return
                     self.fails[day] = self.fails.get(day, 0) + 1
                     log.error("diary for %s not written (try %d of %d): %s", day, self.fails[day], FAILS, e)
                     continue
-                self.diary.put(day, lines)
+                if stop and stop.is_set():
+                    return
+                # A skipped malformed row, legacy turn or second speaker
+                # makes the whole summary ineligible for scoped retrieval.
+                owner = talk[0].get("audience")
+                if (not isinstance(owner, str) or not owner.strip()
+                        or any(row.get("audience") != owner for row in talk)
+                        or len(talk) != len(_rows(path))):
+                    owner = None
+                self.diary.put(day, lines, audience=owner)
                 log.info("diary for %s written", day)
             path.unlink(missing_ok=True)
             self.fails.pop(day, None)
@@ -326,7 +404,7 @@ class Diarist:
         def run() -> None:
             while not stop.is_set():
                 try:
-                    self.catch_up()
+                    self.catch_up(stop)
                 except Exception as e:  # the diary waits; the conversation goes on
                     log.error("diary check failed: %s", e)
                 stop.wait(CHECK_S)

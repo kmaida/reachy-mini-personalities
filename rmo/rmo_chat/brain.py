@@ -157,7 +157,9 @@ from .numbers import spoken_numbers
 from .riddles import DONE, Riddles
 from .sounds import name_of
 from .timers import Timers
-from .trivia import ANSWERED, NEXT, STOP, Trivia
+from .trivia import ANSWERED, NEXT, STOP, SessionTrivia, Trivia
+from .social import normalized
+from .continuity import Conversation
 from .voices import Place, Voices, nameable
 from .voices import in_words as voice_in_words
 from .weather import Forecast
@@ -393,6 +395,20 @@ WEATHER_FORECAST = (" The forecast for there usually comes with each message, un
                     " hour-by-hour times, and no weather warnings. Another place always needs a search. Don't bring up"
                     " the weather unless someone asks.")
 WEATHER_ASK = "When someone asks about the weather without saying where, ask which city."
+
+SESSION_GAME = """For an explicit trivia request with a named topic say a few words, then [trivia: topic | wishes].
+If no topic is given, ask for one. Never make up a question, start a set or skip to the next on a guess.
+Copy the topic and any difficulty words exactly from this request, omitting absent wishes and the bar.
+Never name players or start on your own. A separate writer prepares the questions.
+Your voice will explain how to request one. Never promise an automatic announcement.
+For an explicit request for the next question reply only [trivia: next].
+Judge guesses against the open answer. On success or surrender end with [trivia: answered].
+Wait for the player to ask for another. To close the game use [trivia: stop]."""
+
+_PLAY_TRIVIA = re.compile(
+    r"(?:please )?(?:(?:can|could|will|would) (?:we|you) |lets )?(?:please )?"
+    r"(?:quiz (?:me|us)|(?:play|start|do|give me|ask me) (?:[\w]+ ){0,12}(?:trivia|quiz)|trivia (?:on|about))\b")
+_NEXT = re.compile(r"(?:please )?(?:(?:give|ask) me )?(?:the )?(?:next|another)(?: trivia)?(?: one| question)?(?: please)?")
 
 # What RMO's voice says, by itself, about trivia questions that aren't ready.
 THINKING_UP = [
@@ -773,7 +789,7 @@ class Brain:
                  forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None,
                  riddles: Riddles | None = None, trivia: Trivia | None = None, daily: Daily | None = None,
                  me: Notes | None = None, days: Days | None = None, diary: Diary | None = None,
-                 messages: Messages | None = None):
+                 messages: Messages | None = None, social=None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -795,6 +811,9 @@ class Brain:
         `messages` are the messages the family left for RMO to pass on (see
         messages.py); without them it is told nothing about such messages."""
         self.client = anthropic.Anthropic()
+        self.social = social
+        self.conversation = None
+        self.on_social = None
         self.daily = daily
         # How many words of the last reply, at its end, are the daily question (see `cut_short`).
         self._daily_words = 0
@@ -827,12 +846,14 @@ class Brain:
         # order done.
         self._undo: list[Callable[[], object]] = []
         self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds),
-                                    self.riddles is not None, self.trivia is not None, messages is not None)
+                                    self.riddles is not None, self.trivia is not None and not social,
+                                    messages is not None)
+        self._enable_conversation()
         self.tools = [web_search_tool()]
         self.me, self.days, self.diary = me, days, diary
         self.history: list[dict] = []
         self._logged = False  # whether the last turn in the history was written to `days`
-        if days is not None:
+        if days is not None and not social:
             for item in days.recent(HISTORY_TURNS):
                 self.history += [{"role": "user", "content": item["user"] + EARLIER.format(at=clock(item.get("at")))},
                                  {"role": "assistant", "content": item["reply"] or "..."}]
@@ -844,6 +865,17 @@ class Brain:
         self.dancing: Callable[[], bool] | None = None
         # RMO's ear for sounds that aren't talk (ear.py), set by the app. Without it RMO can't say what a sound was.
         self.ear = None
+
+    def _enable_conversation(self):
+        if self.social and not self.conversation and os.getenv("RMO_PHASE_1B1") == "1":
+            self.conversation = Conversation(self.social.clock)
+            self.system += """
+## CURRENT SESSION
+The latest turn's address decision takes priority over general silence advice. When marked directed,
+answer it even if the name or the speaker is uncertain. Do not require another introduction.
+Use session timing and gesture feedback as the only evidence about startup, wake events and motion.
+Use what you know, distinguish pretending from observing, and do not diagnose hardware.
+"""
 
     def _context(self, interrupting: bool, named: bool, saw: bool | None = None, who: str = "") -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
@@ -865,6 +897,21 @@ class Brain:
         elif saw is False:
             last += " You tried to look, but your camera gave no picture. Say that you can't see right now."
         forecast = self.forecast.in_words() if self.forecast else ""
+        if self.social:
+            # Never expose the mixed legacy diary, notes, messages or timers.
+            current = f" Speaking with {self.social.person}." if self.social.person else " Audience uncertain."
+            context = [forecast]
+            if self.conversation:
+                context.append(self.conversation.context())
+            if self.social.person and not self.social.restrained:
+                if self.riddles:
+                    context.append(self.riddles.listing(GUESS_S))
+                if isinstance(self.trivia, SessionTrivia):
+                    context.extend([SESSION_GAME, self.trivia.listing(GUESS_S)])
+                if self.social.optional and isinstance(self.diary, Diary):
+                    context.append(self.diary.for_audience(self.social.person))
+            return "\n".join([f"Current local time: {now}. {last}{current}{who}{self.social.guidance()}",
+                              *filter(None, context)])
         words = f"\n{self.words.listing()}" if self.words else ""
         riddles = "\n".join(part for part in (self.riddles.listing(GUESS_S) if self.riddles else "",
                                               self.trivia.listing(GUESS_S) if self.trivia else "") if part)
@@ -1021,7 +1068,11 @@ class Brain:
                         question = self.trivia.next()
                         log.info("trivia: %s", "question asked. Listening for answers" if question
                                  else "no question ready, saying that some are being thought up")
-                        self._after.append(question.ask if question else random.choice(THINKING_UP))
+                        if isinstance(self.trivia, SessionTrivia) and not question:
+                            self._after.append(NO_QUESTIONS if self.trivia.failed else
+                                               "Give me a little time, then say Armo, next question.")
+                        else:
+                            self._after.append(question.ask if question else random.choice(THINKING_UP))
                         self._asked_after = question is not None
         except OSError as e:
             log.error("couldn't change the notes: %s", e)
@@ -1037,6 +1088,63 @@ class Brain:
         if self._undo:
             log.info("taken back: %d things the last reply did", len(self._undo))
         self._undo = []
+
+    def boundary(self, text, audio, eyes):
+        """Apply an already gated local boundary even if playback was just interrupted."""
+        timing = {}
+        _, _, whose = self._whose_voice(audio, timing)
+        self._who(eyes, timing)
+        self._social_turn(text, whose, timing, False)
+        self._logged = False
+        self._undo = []
+
+    def _social_turn(self, user_text, whose, timing, interrupting, named=True):
+        social = self.social
+        face = timing.pop("sole_face", None)
+        familiar = bool(self.conversation and self.conversation.matches(whose, face))
+        kind = social.turn(user_text, whose, bool(whose and face == whose), interrupting, familiar=familiar)
+        if self.conversation:
+            names = self.voices.names() if self.voices and not named else ()
+            self.conversation.begin(user_text, whose, face, social, named, interrupting, names)
+        if not social.continuing or social.silent or social.restrained:
+            self.history.clear()
+        if not social.continuing or kind == "decline" or (social.silent and not social.restrained):
+            if self.riddles:
+                self.riddles.done()
+            if self.trivia:
+                self.trivia.stop()
+                self.trivia.players = []
+        if social.restrained or social.silent:
+            self.rest()
+            self.stop_learning()
+        if self.on_social:
+            self.on_social(social)
+
+    def _allowed_memo(self, memo, user_text):
+        kind, value = memo
+        if kind == "trivia":
+            social = self.social
+            if not (isinstance(self.trivia, SessionTrivia) and social.person
+                    and not social.restrained and not social.silent and social.reason != "interrupted"):
+                return False
+            words = normalized(user_text)
+            active = self.trivia.game is not None and social.continuing
+            if value.lower() in (STOP, ANSWERED):
+                return active
+            if value.lower() == NEXT:
+                return active and bool(_NEXT.fullmatch(words))
+            topic, _, wishes = value.partition("|")
+
+            # No model-selected personal context in a separate writer request.
+            def literal(part):
+                fragment = re.escape(part.strip())
+                return bool(part.strip() and re.search(rf"(?<!\w){fragment}(?!\w)", user_text, re.I))
+
+            return bool(_PLAY_TRIVIA.match(words) and len(value) <= 160
+                        and literal(topic) and (not wishes.strip() or literal(wishes))
+                        and topic.strip().lower() not in (STOP, ANSWERED, NEXT))
+        active = kind == "riddle" and value.lower() == DONE and self.riddles and self.riddles.open
+        return self.social.allow_memo(kind, active)
 
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
               eyes=None, see: bool = False, audio=None, ended: float | None = None,
@@ -1093,6 +1201,7 @@ class Brain:
         picture: bytes | None = None
         lines = _Lines(self.tags, self.sounds)
         in_voice = ""
+        evaluated = complete = local_only = False
 
         def has_answer() -> bool:
             # Starting a search normally produces a spoken announcement,
@@ -1112,7 +1221,32 @@ class Brain:
         try:
             check()
             speaker, in_voice, whose = self._whose_voice(audio, timing, ended, degrees)
+            if self.social:
+                timing.pop("sole_face", None)
             who = self._who(eyes, timing) + speaker
+            if self.social:
+                self._social_turn(user_text, whose, timing, interrupting, named)
+                evaluated = True
+                if self.social.silent:
+                    lines.quiet = True
+                    return
+                who = ""  # no roster, inherited voice, or bystander names
+                local = self.conversation and (self.conversation.repeat or self.conversation.local(user_text))
+                demo = (self.conversation.demonstration(user_text)
+                        if self.conversation and not self.social.restrained else None)
+                if demo and demo in self.tags:
+                    local = {"yes": "I'll try a nod.", "no": "I'll try shaking my head."}.get(
+                        demo, f"I'll try to {demo}.")
+                else:
+                    demo = None
+                if local:
+                    check()
+                    local_only = True
+                    said.append(Line(local, demo))
+                    yield said[-1]
+                    check()
+                    complete = True
+                    return
             if self.ear is not None and asks_to_listen(user_text):
                 check()  # like a look: not for a line someone has already spoken over
                 who += heard_note(self.ear.listen(timing))
@@ -1120,6 +1254,8 @@ class Brain:
                 check()
                 picture = self._take(eyes, timing)
                 saw = picture is not None
+            if self.social:
+                check()  # recognition or media capture may have outlasted the turn
             final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
                                          said, timing, t0, poll)
             if lines.look and saw is None and eyes is not None:
@@ -1127,9 +1263,23 @@ class Brain:
                 timing["asked_to_look"] = timing.pop("first_token", time.monotonic() - t0)
                 picture = self._take(eyes, timing)
                 saw, lines = picture is not None, _Lines(self.tags, self.sounds)
+                if self.social:
+                    check()
                 final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
                                              said, timing, t0, poll)
-            for line in lines.flush():
+            # A directed question must not disappear because the model abstained.
+            # One text-only retry. Never repeat a tool, a capture or a side effect.
+            if (self.conversation and self.conversation.retry and lines.quiet and not said
+                    and saw is None and "search" not in timing and not who):
+                check()
+                timing["direct_retry"] = True
+                lines = _Lines(frozenset(), frozenset())
+                retry = self._messages(user_text, None, interrupting, named, None,
+                                       " Answer the last question in plain words now. No tags or actions.")
+                final = yield from self._ask(retry, lines, said, timing, t0, poll, plain=True)
+                lines.memos.clear()
+            tail = lines.flush()
+            for line in self._output(tail, said):
                 said.append(line)
                 yield line
             if final is not None and final.stop_reason == "refusal" and not said:
@@ -1143,8 +1293,25 @@ class Brain:
             # these back. What the camera saw never becomes a note.
             # A lone [trivia: next] supplies its own spoken line from the active
             # game. No other tag may act without words from Claude.
+            if self.social:
+                lines.memos = [m for m in lines.memos if self._allowed_memo(m, user_text)]
+                if sum(k in ("trivia", "riddle") for k, _ in lines.memos) > 1:
+                    lines.memos = [m for m in lines.memos if m[0] not in ("trivia", "riddle")]
             direct_next = (not said and self.trivia is not None and self.trivia.game is not None
                            and [(k, t.lower()) for k, t in lines.memos] == [("trivia", NEXT)])
+            if (self.conversation and self.conversation.direct and not direct_next
+                    and not any(line.text for line in said)):
+                # No side effects from a discarded response (including a lone memo).
+                check()
+                lines.quiet = False
+                lines.memos.clear()
+                local_only = True
+                said.append(Line("Armo needs a little more detail." if self.social.restrained else
+                                 self.conversation.fallback(user_text)))
+                yield said[-1]
+                check()
+                complete = True
+                return
             if direct_next or any(line.text for line in said):
                 memos = [memo for memo in lines.memos if saw is None or memo[0] != "remember"]
                 # A reply that ends by asking the players something ("Want the next one?") waits for their
@@ -1169,7 +1336,7 @@ class Brain:
                 for text in self._after:  # a trivia question, in the writer's words
                     said.append(Line(speakable(text)))
                     yield said[-1]
-                if not direct_next and (ask := self._daily_question(whose, said)) is not None:
+                if not direct_next and not timing.get("direct_retry") and (ask := self._daily_question(whose, said)) is not None:
                     self.daily.asked()
                     log.info("the daily question for %s goes after this reply", whose)
                     said.append(Line(speakable(ask)))
@@ -1177,6 +1344,7 @@ class Brain:
                     yield said[-1]
             else:
                 self.take_back()  # a [say: ...] that came with no words to hear
+            complete = True
         except _Interrupted:
             return
         finally:
@@ -1188,10 +1356,22 @@ class Brain:
             # voice the message was in is kept, so that a later message from
             # someone else doesn't make this one theirs.
             self._said = " ".join(line.heard() for line in said if line.heard())
-            self._add_turn(user_text + in_voice + (LOOKED if saw else ""),
-                           QUIET_MARKER if quiet else " ".join(
-                               led + [line.written() for line in said[:own]] + kept
-                               + [BY_ITSELF.format(line=line.text) for line in said[len(said) if own is None else own:]]))
+            if self.social and (not evaluated or self.social.silent):
+                self._logged = False
+            else:
+                if self.conversation and not self.social.restrained:
+                    self.conversation.remember(" ".join(l.text for l in said[:own] if l.text),
+                                               complete and not local_only)
+                if self.social and complete and not local_only:
+                    self.social.offered(self._said)
+                elif self.social and not complete and isinstance(self.trivia, SessionTrivia):
+                    self.trivia.stop()
+                extra = [] if own is None else [BY_ITSELF.format(line=line.text) for line in said[own:]]
+                response = " ".join(led + [line.written() for line in said[:own]] + kept + extra)
+                owner = (self.social.person if self.social and not self.social.restrained
+                         and not saw and said and not quiet and not interrupting else None)
+                self._add_turn(user_text + in_voice + (LOOKED if saw else ""), QUIET_MARKER if quiet else response,
+                               keep=not self.social or (complete and not local_only), audience=owner)
 
     @staticmethod
     def _take(eyes, timing: dict) -> bytes | None:
@@ -1215,6 +1395,8 @@ class Brain:
                 seen = None if frame is None else self.faces.see(frame)
             except Exception as e:  # knowing who is there is a nicety: the reply goes on without it
                 log.warning("couldn't tell who is there: %s", e)
+            if self.social and seen and len(seen) == 1:
+                timing["sole_face"] = seen[0].name
             timing["faces"] = time.monotonic() - t
             log.info("faces in view: %s (%.2fs)", "no frame" if seen is None else
                      ", ".join(f"{s.name or 'unknown'} {s.score:.2f}" for s in seen) or "none", timing["faces"])
@@ -1257,6 +1439,8 @@ class Brain:
         thought up, while RMO is learning a voice or dancing, or after a
         reply that itself ends with a question. Then it waits for their next
         message."""
+        if self.social and (not self.social.allow_daily(name, said) or (self.trivia and self.trivia.game)):
+            return None
         if self.daily is None or (ask := self.daily.question(name)) is None:
             return None
         game = ((self.riddles is not None and self.riddles.open is not None)
@@ -1286,7 +1470,7 @@ class Brain:
         heard = None
         # While a trivia question is open the line is told apart among the players (see voices.py).
         answering = self.trivia is not None and self.trivia.open is not None
-        among = (self.trivia.players or known) if answering else None
+        among = (self.trivia.players or known) if answering and not self.social else None
         if known:
             t = time.monotonic()
             try:
@@ -1409,7 +1593,15 @@ class Brain:
             {"role": "system", "content": self._context(interrupting, named, saw, who)},
         ]
 
-    def _ask(self, messages: list[dict], lines: _Lines, said: list[Line], timing: dict, t0: float, check):
+    def _output(self, lines, said):
+        if self.social:
+            lines = self.social.filter_lines(lines, said)
+        if self.conversation:
+            lines = self.conversation.check_motion(lines, said)
+        return lines
+
+    def _ask(self, messages: list[dict], lines: _Lines, said: list[Line], timing: dict, t0: float, check,
+             plain=False):
         """One streamed request (carried on if the server pauses it): yields
         each line as it is ready, adding it to `said`, and returns the final
         message."""
@@ -1420,7 +1612,7 @@ class Brain:
                 model=self.model,
                 max_tokens=MAX_TOKENS,
                 system=[{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
-                tools=self.tools,
+                tools=[] if plain else self.tools,
                 messages=messages,
                 output_config={"effort": self.effort},
                 betas=[FALLBACK_BETA],
@@ -1441,14 +1633,17 @@ class Brain:
                         timing.setdefault("search", time.monotonic() - t0)
                         timing.pop("answer", None)  # the answer comes after the last search
                         new = lines.flush()
-                        if not lines.quiet and not any(line.text for line in said + new):
+                        if (not lines.quiet and not any(line.text for line in said + new)
+                                and not (self.social and self.social.restrained)):
                             # Nothing said yet (a tag alone doesn't count).
                             new = [Line(random.choice(LOOKING), new[0].move if new else None)]
                     # Classify the event first. A late decision can settle
                     # the gate without applying a tag or yielding stale words.
                     if check:
                         check(awaiting_verdict=True)
-                    if len(lines.memos) > seen:
+                    if self.social:
+                        new = self._output(new, said)
+                    elif len(lines.memos) > seen:
                         self._respell(lines.memos[seen:])
                     for line in new:
                         said.append(line)
@@ -1479,6 +1674,9 @@ class Brain:
         set, learned, forgot or cancelled is taken back. Said while RMO was
         learning a voice, it ends that, and its own words aren't kept either:
         they may be part of what the person was telling RMO."""
+        if self.conversation:
+            self.conversation.reset()
+            self.history.clear()
         stopped = VOICE_STOPPED.format(name=self._lesson[0]) if self._lesson else None
         self.stop_learning()
         self.take_back()
@@ -1523,21 +1721,23 @@ class Brain:
         """RMO is going to sleep: no guesses without its name, and nobody is
         waiting for trivia questions any more. It won't ask one on waking up."""
         self.stop_guessing()
-        if self.trivia is not None:
+        if isinstance(self.trivia, SessionTrivia):
+            self.trivia.stop()
+        elif self.trivia is not None:
             self.trivia.gave_up()
 
     @property
     def has_trivia_news(self) -> bool:
         """People are waiting for trivia questions, and RMO has something to
         tell them: see `trivia_news`."""
-        return self.trivia is not None and self.trivia.news() is not None
+        return not self.social and self.trivia is not None and self.trivia.news() is not None
 
     def trivia_news(self) -> str | None:
         """What RMO's voice says by itself to people waiting for trivia
         questions: the next question now that it is written, that the writing
         failed, or, once, that it is still at it. Nothing is sent to Claude,
         which sees it in the history with the next message."""
-        news = self.trivia.news() if self.trivia is not None else None
+        news = self.trivia.news() if not self.social and self.trivia is not None else None
         if news == "still":
             self.trivia.nudged()
             line = STILL_THINKING
@@ -1580,6 +1780,9 @@ class Brain:
         "thanks, Armo" or "what was that for?" makes sense to it."""
         self._undo = []  # "not you" now is about this line
         self.stop_learning()  # and "thanks" for it is no voice to learn
+        if self.social:
+            self._logged = False
+            return
         self._add_turn(f"[Nobody spoke. Your {what} came due, and your voice said this by itself.]", line)
 
     def cut_short(self, heard: str) -> None:
@@ -1613,6 +1816,16 @@ class Brain:
             heard = " ".join(got)
         self._asked_after, self._daily_words = False, 0
         self.stop_learning()  # if this reply asked someone to talk, they didn't hear all of that
+        if self.social:
+            if self.conversation:
+                self.conversation.cut(self.social.person, re.sub(r"\[[^]]*\]", "", " ".join(words)).strip())
+            self.social.interrupt()
+            self.rest()
+            self.history[-1]["content"] = "[Playback interrupted. Delivery and hearing unknown.]"
+            if self._logged and self.days:
+                self._day("drop", self.days.drop_last)
+            self._logged = False
+            return
         self.history[-1]["content"] = heard or "..."
         if self._logged and self.days is not None:
             # As it was heard; what RMO was about to say stays out of the diary.
@@ -1623,7 +1836,7 @@ class Brain:
         if got == words[:len(got)] and len(got) < len(words):
             self.history[-2]["content"] += CUT_OFF.format(rest=" ".join(words[len(got):]))
 
-    def _add_turn(self, user_text: str, reply: str, keep: bool = True) -> None:
+    def _add_turn(self, user_text: str, reply: str, keep: bool = True, *, audience: str | None = None) -> None:
         """One exchange into the history, which keeps the last HISTORY_TURNS,
         and into today's talk on disk unless RMO stayed quiet or `keep` is
         False (diary.py)."""
@@ -1634,7 +1847,7 @@ class Brain:
         self.history = self.history[-2 * HISTORY_TURNS:]
         self._logged = keep and reply != QUIET_MARKER and self.days is not None
         if self._logged:
-            self._logged = self._day("write", lambda: self.days.add(user_text, reply or "..."))
+            self._logged = self._day("write", lambda: self.days.add(user_text, reply or "...", audience=audience))
 
     @staticmethod
     def _day(what: str, change: Callable[[], None]) -> bool:

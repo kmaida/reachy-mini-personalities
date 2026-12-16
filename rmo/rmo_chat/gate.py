@@ -50,6 +50,7 @@ there as a fallback; Whisper only writes it with the hint in listen.py.
 
 from __future__ import annotations
 
+import os
 import re
 
 from .numbers import spoken_numbers
@@ -124,13 +125,24 @@ _JUST_STOP = re.compile(rf"\W*(?:(?:ok|okay|hey|and|now|please)\W+)*(?:{_NAME}\W
                         rf"(?:\W+(?:now|please|thanks|thank you|{_NAME}))*\W*", re.I)
 
 
+_AMBIGUOUS = re.compile(r"\b(?:ammo|armou?r)\b", re.I)
+_CALL = re.compile(r"^\W*(?:(?:hey|hi|hello|yo)\W+(?:ammo|armou?r)\b|(?:ammo|armou?r)[,!]\s+"
+                   r"(?:can|could|please|would|what|how|are|do|wake|go|tell|look|stop)\b)", re.I)
+
+
+def ambiguous_name(text: str) -> bool:
+    """Don't mistake ordinary game vocabulary for an address, even on partial STT."""
+    return (os.getenv("RMO_PHASE_1B1") == "1" and bool(_AMBIGUOUS.search(text))
+            and not _CALL.match(text) and not _HAS_NAME.search(_AMBIGUOUS.sub(" ", text)))
+
+
 def has_name(text: str) -> bool:
-    return bool(_HAS_NAME.search(text))
+    return bool(_HAS_NAME.search(text)) and not ambiguous_name(text)
 
 
 def only_name(text: str) -> bool:
     """Just the name, perhaps after "hey": someone getting RMO's attention."""
-    return bool(_ONLY_NAME.fullmatch(text))
+    return bool(_ONLY_NAME.fullmatch(text)) and not ambiguous_name(text)
 
 
 def nap_command(text: str) -> str | None:
@@ -203,6 +215,7 @@ class Gate:
         self.follow_up_s = follow_up_s
         self.guess_s = guess_s
         self._open_until = 0.0
+        self._reply_until = 0.0
         self._guess_until = 0.0  # 0: nobody is being waited on for a guess
 
     def spoke(self, now: float, guessing: bool = False) -> None:
@@ -211,6 +224,10 @@ class Gate:
         so may guesses, for longer."""
         self._open_until = now + self.follow_up_s
         self._guess_until = now + self.guess_s if guessing else 0.0
+        self._reply_until = now + 25
+
+    def recent_reply(self, started):
+        return started < self._reply_until
 
     def called(self, now: float) -> None:
         """Someone said just RMO's name: follow-ups may come. The time for
@@ -220,12 +237,12 @@ class Gate:
     def quiet(self) -> None:
         """Claude judged the last line wasn't for RMO: no more follow-ups.
         People thinking aloud over a riddle can still guess."""
-        self._open_until = 0.0
+        self._reply_until = self._open_until = 0.0
 
     def close(self) -> None:
         """Nothing more without the name: someone said "not you", or RMO is
         going to sleep."""
-        self._open_until = self._guess_until = 0.0
+        self._reply_until = self._open_until = self._guess_until = 0.0
 
     @property
     def open_until(self) -> float:

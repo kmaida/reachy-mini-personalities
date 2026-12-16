@@ -343,7 +343,7 @@ class InTheApp(_App):
         self.beat = _Beat()
         self.dance = DanceAlong(self.beat)
         # The body's own `play`, which is what starts and stops the dance.
-        self.motion.play.side_effect = lambda tag, at=None: Motion.play(SimpleNamespace(dance=self.dance, moves=None), tag, at)
+        self.motion.play.side_effect = Motion(None, dance=self.dance).play
 
     def rmo(self, until: float, lines: list[tuple], replies: list[str]) -> list[tuple[float, str]]:
         """What RMO said aloud and when, the greeting left out."""

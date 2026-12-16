@@ -217,3 +217,23 @@ class Moves:
 def describe(tags: list[str]) -> str:
     """The tag list as Claude reads it."""
     return "; ".join(f"[{tag}] {ALONG[tag] if tag in ALONG else TAGS[tag][0]}" for tag in tags)
+
+
+def demonstration(move, t):
+    """Local head target for legible gentle yes/no and directional gestures.
+
+    Keep the recording's timing and antenna track. The caller still applies
+    lip correction, directional attention and per-tick limits.
+    """
+    if isinstance(move, _Look):
+        k = max(0., min(1., t / .75, (move.duration - t) / .75))
+        k = k * k * (3 - 2 * k)
+        return create_head_pose(yaw=.55 * move.yaw * k, pitch=.70 * move.pitch * k)
+    if isinstance(move, _Recording) and move.name in ("yes1", "understanding2", "no1", "no_excited1"):
+        # One smooth cycle through both sides with zero velocity at either end.
+        u = t / move.duration
+        swing = np.sin(2 * np.pi * u) * np.sin(np.pi * u) / .77
+        if move.name in ("yes1", "understanding2"):
+            return create_head_pose(pitch=-11 * swing)
+        return create_head_pose(yaw=17 * swing)
+    return None
