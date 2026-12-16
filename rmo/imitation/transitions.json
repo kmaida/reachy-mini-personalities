@@ -1,0 +1,72 @@
+{
+  "counts": {
+    "beat": 35,
+    "camera": 40,
+    "direction_targets": 1297,
+    "interrupted": 106,
+    "quiet": 59,
+    "ready": 48,
+    "recording_or_look": 212,
+    "thinking": 30
+  },
+  "extrema": {
+    "antenna_rad_s": [
+      7.500000000000001,
+      "oops1",
+      4455
+    ],
+    "antenna_rad_tick": [
+      0.15000000000000002,
+      "oops1",
+      4455
+    ],
+    "body_deg_tick": [
+      1.5000000000000022,
+      "oops2",
+      218
+    ],
+    "head_deg_s2": [
+      7463.846940978414,
+      "grid_snap+side_glance_flick+yeah_nod",
+      7121
+    ],
+    "head_deg_tick": [
+      1.500000000000184,
+      "dance2",
+      19869
+    ],
+    "min_joint_margin_rad": [
+      0.3238701141163074,
+      "cheerful1",
+      4664
+    ],
+    "min_lip_deg": [
+      10.47360263306325,
+      "sad2",
+      34762
+    ],
+    "min_outward_rad": [
+      0.05000000000000001,
+      "no1",
+      2287
+    ],
+    "paired_inward_rad": [
+      -0.05000000000000001,
+      "no1",
+      2287
+    ],
+    "platform_rad_s": [
+      2.386973259772962,
+      "success1",
+      40618
+    ],
+    "translation_mm_tick": [
+      1.0000000000000009,
+      "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin",
+      573
+    ]
+  },
+  "seed": 16122026,
+  "ticks": 47927,
+  "warnings": {}
+}

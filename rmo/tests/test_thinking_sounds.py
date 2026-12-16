@@ -27,6 +27,7 @@ from test_timers import _App, _Ears, _Speaker, _Voice, clip  # noqa: E402
 
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat.app import HOLD_S, RMOChat, Said, heard_before  # noqa: E402
+from rmo_chat.social import Social  # noqa: E402
 from rmo_chat.brain import Brain, Line  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.listen import Listener, Turn  # noqa: E402
@@ -84,7 +85,8 @@ class SpokenOver(_App):
         ears, self.voice = _Ears(self.clock, 40), _Voice(self.clock, speaker)
         for line in lines:
             ears.says(*line)
-        self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), self.timers)
+        self.brain = Brain(Notes(Path(self.dir.name) / "notes.md"), self.timers,
+                           social=Social.configured() if self.household else None)
         RMOChat.__new__(RMOChat)._converse(self.robot, speaker, self.motion, self.voice, ears, self.brain, Gate(),
                                            self.timers, mock.MagicMock(), threading.Event())
         self.assertEqual(self.claude.replies, [])  # every reply the test wrote was asked for

@@ -35,6 +35,7 @@ from rmo_chat import app as app_mod  # noqa: E402
 from rmo_chat import brain as brain_mod  # noqa: E402
 from rmo_chat import listen as listen_mod  # noqa: E402
 from rmo_chat.app import DUE_MOVE, RMOChat  # noqa: E402
+from rmo_chat.social import Social  # noqa: E402
 from rmo_chat.brain import Brain, Line, _Lines  # noqa: E402
 from rmo_chat.gate import Gate  # noqa: E402
 from rmo_chat.listen import Draft, Listener, Opening, Turn  # noqa: E402
@@ -486,6 +487,8 @@ class _App(_Case):
             self.addCleanup(patch.stop)
         self.robot, self.motion = mock.MagicMock(), mock.MagicMock()
 
+    household = False
+
     def run_app(self, until: float, lines: list[tuple], replies: list[str], timers: Timers | None = None,
                 spoken_over_while_making: int = 0, began_with_name: tuple[str, ...] = ()):
         """Run RMO for `until` seconds while people say `lines` (when, what,
@@ -498,7 +501,8 @@ class _App(_Case):
         self.ears.began_with_name.update(began_with_name)
         for line in lines:
             self.ears.says(*line)
-        brain = Brain(Notes(Path(self.dir.name) / "notes.md"), timers)
+        brain = Brain(Notes(Path(self.dir.name) / "notes.md"), timers,
+                      social=Social.configured() if self.household else None)
         app = RMOChat.__new__(RMOChat)
         # Nothing due after all (it went stale since the loop looked): nothing happens.
         self.assertIsNone(app._announce(speaker, self.motion, self.voice, self.ears, brain, Gate(), Timers(self.path.with_name("none.json")), False, threading.Event()))

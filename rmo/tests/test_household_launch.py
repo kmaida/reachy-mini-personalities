@@ -38,6 +38,8 @@ class Launch(unittest.TestCase):
     def launch(self, social, expression, failure=False):
         with ExitStack() as scope:
             scope.enter_context(patch.dict(os.environ, RMO_SOCIAL=str(social), RMO_EXPRESSION=str(expression)))
+            directory = Path(scope.enter_context(tempfile.TemporaryDirectory(dir="/tmp")))
+            scope.enter_context(patch("rmo_chat.imitation.DIRECTORY", directory))
             scope.enter_context(patch("socket.socket.connect", side_effect=AssertionError("unexpected network")))
             scope.enter_context(patch.object(app, "CITY", ""))
             scope.enter_context(patch("rmo_chat.brain.anthropic.Anthropic", return_value=SimpleNamespace()))
@@ -55,8 +57,15 @@ class Launch(unittest.TestCase):
             rmo = app.RMOChat.__new__(app.RMOChat)
             rmo._say = MagicMock()
             listener = fake["Listener"].return_value
+            listener.dead = listener.busy = False
+            fake["RobotAudio"].return_value.open.return_value.speaking = False
+            fake["Timers"].return_value.due.return_value = []
+            fake["DanceAlong"].return_value.on = False
+            fake["DanceAlong"].return_value.news.return_value = None
+            fake["Riddles"].return_value.open = None
 
             def done(*args, **kwargs):
+                kwargs["or_when"]()
                 if failure:
                     raise OSError("simulated listener shutdown")
                 stop.set()

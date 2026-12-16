@@ -400,8 +400,14 @@ class Loop(unittest.TestCase):
             motion.stop()
 
     def test_move_starts_at_its_time(self):
+        self.check_scheduled_turn(False, 30.)
+
+    def test_gentle_move_starts_at_its_time(self):
+        self.check_scheduled_turn(True, 14.)
+
+    def check_scheduled_turn(self, gentle, minimum):
         mini = FakeMini()
-        motion = Motion(mini, Moves(), face_voices=False).start()
+        motion = Motion(mini, Moves(), face_voices=False, gentle=gentle).start()
         try:
             motion.set(SPEAKING)
             start = time.monotonic() + 0.4
@@ -413,7 +419,7 @@ class Loop(unittest.TestCase):
         before = [abs(yaw(h)) for t, h, _, _ in mini.sent if t < start]
         after = [yaw(h) for t, h, _, _ in mini.sent if t > start + 0.9]
         self.assertLess(max(before), 4.0)  # only the talking sway
-        self.assertGreater(min(after), 30.0)  # turned to its left
+        self.assertGreater(min(after), minimum)  # turned to its left
 
     def test_where_a_voice_came_from_is_kept_for_the_log(self):
         motion = Motion(FakeMini(), None)

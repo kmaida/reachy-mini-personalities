@@ -274,6 +274,7 @@ class RMOChat(ReachyMiniApp):
         hum = Hum(load_hums(voice.robot_fx))
         log.info("%d hums for a slow answer%s", len(hum.clips), f", after {hum.after:.1f}s" if hum else ": off")
         listener.ambient = Ambient.start(motion)
+        teaching = None
         try:
             listener.yamnet = Yamnet.start()
             listener.start(mic, stop_event)
@@ -281,10 +282,23 @@ class RMOChat(ReachyMiniApp):
                      trial is not None, bool(trial and trial.expressive), motion.gentle)
             Diarist(days, diary, lambda day, talk: write_entry(
                 day, talk, brain.client, brain.model, stopping=stop_event.is_set)).start(stop_event)
+            if trial:
+                try:
+                    from .imitation import Teaching
+                    teaching = Teaching.configured(motion, camera, faces)
+                    if teaching:
+                        log.info("local teaching available, replay axes=%d", len(teaching.allowed))
+                except Exception:
+                    log.warning("local teaching unavailable")
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
-                           dance, Again(told=lambda: hint(words.hint())), hum)
+                           dance, Again(told=lambda: hint(words.hint())), hum, teaching=teaching)
         finally:
             stop_event.set()  # a listener failure can end the loop before the SDK requests a stop
+            if teaching is not None:
+                try:
+                    teaching.close()
+                except OSError:
+                    log.warning("local teaching cleanup failed")
             if trial:
                 trivia.stop()
             if listener.yamnet is not None:
@@ -298,7 +312,7 @@ class RMOChat(ReachyMiniApp):
 
     def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event,
                   sounds: dict[str, np.ndarray] | None = None, dance: DanceAlong | None = None,
-                  again: Again | None = None, hum: Hum | None = None) -> None:
+                  again: Again | None = None, hum: Hum | None = None, teaching=None) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
         the tests can drive it with stand-ins and no robot.) `eyes` is used
         in `_respond`, for a line that got this far: awake, past the gate,
@@ -312,10 +326,9 @@ class RMOChat(ReachyMiniApp):
         hear it again. `hum` is RMO's "hmm" for an answer Claude is slow to
         start on."""
         beeps = sounds or {}
-        social = brain.social if isinstance(getattr(brain, "social", None), Social) else Social.configured()
+        # run() chooses the profile once, along with the matching trivia and memory stores.
+        social = brain.social if isinstance(getattr(brain, "social", None), Social) else None
         if social:
-            brain.social = social
-            brain._enable_conversation()
 
             def coordinate(state):
                 motion.restrained(state.restrained or state.silent)
@@ -350,10 +363,23 @@ class RMOChat(ReachyMiniApp):
             # riddle to run out, trivia questions to be ready, or the music
             # RMO was dancing to to be over.
             available = not social or not (social.restrained or social.silent)
-            turn = waiting.popleft() if waiting else listener.next_turn(
-                stop_event, or_when=lambda: bool(timers.due(PREPARE_S)) or (available and gate.waited_out(time.monotonic()))
-                or (available and not napping and brain.has_trivia_news)
-                or (available and dance is not None and dance.news(time.monotonic()) is not None))
+
+            def due():
+                return (bool(timers.due(PREPARE_S)) or (available and gate.waited_out(time.monotonic()))
+                        or (available and not napping and brain.has_trivia_news)
+                        or (available and dance is not None and dance.news(time.monotonic()) is not None))
+
+            def busy():
+                return (stop_event.is_set() or napping or not available or listener.dead or listener.busy
+                        or mic.speaking or gate.open_until > time.monotonic() or brain.guessing
+                        or (dance is not None and dance.on) or due())
+
+            def while_idle():
+                if teaching is not None:
+                    teaching.poll(busy)
+                return due()
+
+            turn = waiting.popleft() if waiting else listener.next_turn(stop_event, or_when=while_idle)
             if turn is None:
                 if stop_event.is_set() or listener.dead:
                     break

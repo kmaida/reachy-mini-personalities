@@ -1,0 +1,1283 @@
+{
+  "cache_sha256": "d1e7affc80e1fae753a9e49e67ec0d0342e4362fb96531cc7d60a9a58de97e76",
+  "corners": {
+    "counts": {
+      "different_head_targets": 6396,
+      "paired_ticks": 6400,
+      "signal_equal": 3204
+    },
+    "extrema": {
+      "difference": {
+        "antenna_rad": [
+          0.07955581784924337,
+          "-1,-1",
+          1302
+        ],
+        "head_deg": [
+          4.085549151390396,
+          "1,1",
+          182
+        ]
+      },
+      "gentle": {
+        "antenna_rad_s": [
+          7.499999999999998,
+          "-1,-1",
+          800
+        ],
+        "antenna_rad_tick": [
+          0.14999999999999997,
+          "-1,-1",
+          800
+        ],
+        "body_deg_tick": [
+          1.1999995467858255,
+          "-1,-1",
+          590
+        ],
+        "head_deg_s2": [
+          3824.4378575565156,
+          "1,1",
+          1201
+        ],
+        "head_deg_tick": [
+          1.5000000000000155,
+          "-1,-1",
+          1201
+        ],
+        "min_joint_margin_rad": [
+          0.5814505270447478,
+          "1,1",
+          937
+        ],
+        "min_lip_deg": [
+          22.54004125432615,
+          "-1,1",
+          583
+        ],
+        "min_outward_rad": [
+          0.07017769350346321,
+          "-1,-1",
+          804
+        ],
+        "paired_inward_rad": [
+          -0.07067704643137668,
+          "1,-1",
+          537
+        ],
+        "platform_rad_s": [
+          1.0471971556926196,
+          "-1,-1",
+          590
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "-1,-1",
+          0
+        ]
+      },
+      "off": {
+        "antenna_rad_s": [
+          9.079889899803279,
+          "-1,-1",
+          800
+        ],
+        "antenna_rad_tick": [
+          0.18159779799606557,
+          "-1,-1",
+          800
+        ],
+        "body_deg_tick": [
+          1.1999995467858255,
+          "-1,-1",
+          590
+        ],
+        "head_deg_s2": [
+          5394.73706576094,
+          "-1,-1",
+          800
+        ],
+        "head_deg_tick": [
+          2.1572077607262288,
+          "-1,-1",
+          800
+        ],
+        "min_joint_margin_rad": [
+          0.6237938997230759,
+          "-1,-1",
+          1012
+        ],
+        "min_lip_deg": [
+          24.727001541196415,
+          "-1,-1",
+          119
+        ],
+        "min_outward_rad": [
+          0.07017769350346321,
+          "-1,-1",
+          804
+        ],
+        "paired_inward_rad": [
+          -0.0706770464245791,
+          "-1,-1",
+          537
+        ],
+        "platform_rad_s": [
+          1.2939206711558071,
+          "-1,-1",
+          800
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "-1,-1",
+          0
+        ]
+      },
+      "on": {
+        "antenna_rad_s": [
+          9.079889899803279,
+          "-1,-1",
+          800
+        ],
+        "antenna_rad_tick": [
+          0.18159779799606557,
+          "-1,-1",
+          800
+        ],
+        "body_deg_tick": [
+          1.1999995467858255,
+          "-1,-1",
+          590
+        ],
+        "head_deg_s2": [
+          5395.571238301493,
+          "1,1",
+          800
+        ],
+        "head_deg_tick": [
+          2.17631892461994,
+          "1,1",
+          800
+        ],
+        "min_joint_margin_rad": [
+          0.5814505270402602,
+          "1,1",
+          937
+        ],
+        "min_lip_deg": [
+          22.54004125432615,
+          "-1,1",
+          583
+        ],
+        "min_outward_rad": [
+          0.07017769350346321,
+          "-1,-1",
+          804
+        ],
+        "paired_inward_rad": [
+          -0.07067704643137668,
+          "1,-1",
+          537
+        ],
+        "platform_rad_s": [
+          1.31163123324603,
+          "1,1",
+          800
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "-1,-1",
+          0
+        ]
+      }
+    },
+    "first_warning": {
+      "off_antenna_speed": [
+        "-1,-1",
+        800
+      ],
+      "on_antenna_speed": [
+        "-1,-1",
+        800
+      ]
+    },
+    "warnings": {
+      "off_antenna_speed": {
+        "-1,-1": 1,
+        "-1,1": 1,
+        "1,-1": 1,
+        "1,1": 1
+      },
+      "on_antenna_speed": {
+        "-1,-1": 1,
+        "-1,1": 1,
+        "1,-1": 1,
+        "1,1": 1
+      }
+    }
+  },
+  "gentle_warning_ticks_by_type": {},
+  "gestures": {
+    "counts": {
+      "different_head_targets": 4327,
+      "paired_ticks": 17715,
+      "priority_equal": 12444
+    },
+    "extrema": {
+      "difference": {
+        "antenna_rad": [
+          0.04282208655409603,
+          "success2",
+          202
+        ],
+        "head_deg": [
+          3.128179323926783,
+          "success2",
+          182
+        ]
+      },
+      "gentle": {
+        "antenna_rad_s": [
+          7.5,
+          "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin",
+          309
+        ],
+        "antenna_rad_tick": [
+          0.15,
+          "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin",
+          309
+        ],
+        "body_deg_tick": [
+          1.3123563920003805,
+          "shy1",
+          424
+        ],
+        "head_deg_s2": [
+          7499.999999999899,
+          "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt",
+          132
+        ],
+        "head_deg_tick": [
+          1.5000000000000917,
+          "dance2",
+          689
+        ],
+        "min_joint_margin_rad": [
+          0.3238628685240361,
+          "cheerful1",
+          75
+        ],
+        "min_lip_deg": [
+          10.47362105944504,
+          "sad2",
+          158
+        ],
+        "min_outward_rad": [
+          0.05000000000000001,
+          "no1",
+          144
+        ],
+        "paired_inward_rad": [
+          -0.05000000000000001,
+          "no1",
+          144
+        ],
+        "platform_rad_s": [
+          1.918117907453637,
+          "surprised2",
+          104
+        ],
+        "translation_mm_tick": [
+          1.0000000000000009,
+          "side_peekaboo",
+          43
+        ]
+      },
+      "off": {
+        "antenna_rad_s": [
+          15.0,
+          "side_to_side_sway+side_to_side_sway",
+          127
+        ],
+        "antenna_rad_tick": [
+          0.3,
+          "side_to_side_sway+side_to_side_sway",
+          127
+        ],
+        "body_deg_tick": [
+          3.2808909800009505,
+          "shy1",
+          424
+        ],
+        "head_deg_s2": [
+          14999.999999999893,
+          "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt",
+          185
+        ],
+        "head_deg_tick": [
+          3.0000000000000893,
+          "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin",
+          418
+        ],
+        "min_joint_margin_rad": [
+          -0.331883142610764,
+          "understanding2",
+          125
+        ],
+        "min_lip_deg": [
+          -0.0014754970641313037,
+          "downcast1",
+          264
+        ],
+        "min_outward_rad": [
+          -1.0095128348252527,
+          "side_peekaboo",
+          90
+        ],
+        "paired_inward_rad": [
+          0.7834957839603375,
+          "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin",
+          547
+        ],
+        "platform_rad_s": [
+          13.021942025254871,
+          "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt",
+          284
+        ],
+        "translation_mm_tick": [
+          20.117570540885303,
+          "side_to_side_sway+side_to_side_sway",
+          127
+        ]
+      },
+      "on": {
+        "antenna_rad_s": [
+          15.0,
+          "side_to_side_sway+side_to_side_sway",
+          127
+        ],
+        "antenna_rad_tick": [
+          0.3,
+          "side_to_side_sway+side_to_side_sway",
+          127
+        ],
+        "body_deg_tick": [
+          3.2808909800009505,
+          "shy1",
+          424
+        ],
+        "head_deg_s2": [
+          14999.999999999996,
+          "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt",
+          185
+        ],
+        "head_deg_tick": [
+          3.0000000000000893,
+          "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin",
+          418
+        ],
+        "min_joint_margin_rad": [
+          -0.331883142610764,
+          "understanding2",
+          125
+        ],
+        "min_lip_deg": [
+          -0.0014754970641313037,
+          "downcast1",
+          264
+        ],
+        "min_outward_rad": [
+          -1.0095128348236457,
+          "side_peekaboo",
+          90
+        ],
+        "paired_inward_rad": [
+          0.7834957839603375,
+          "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin",
+          547
+        ],
+        "platform_rad_s": [
+          13.021942025254871,
+          "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt",
+          284
+        ],
+        "translation_mm_tick": [
+          20.117570540885303,
+          "side_to_side_sway+side_to_side_sway",
+          127
+        ]
+      }
+    },
+    "first_warning": {
+      "off_antenna_speed": [
+        "grid_snap+side_glance_flick+yeah_nod",
+        127
+      ],
+      "off_auto_nonfinite": [
+        "cheerful1",
+        61
+      ],
+      "off_ik_nonfinite": [
+        "cheerful1",
+        61
+      ],
+      "off_lip": [
+        "downcast1",
+        133
+      ],
+      "off_paired_inward": [
+        "no1",
+        66
+      ],
+      "off_platform_speed": [
+        "success1",
+        148
+      ],
+      "off_position": [
+        "cheerful1",
+        52
+      ],
+      "on_antenna_speed": [
+        "grid_snap+side_glance_flick+yeah_nod",
+        127
+      ],
+      "on_auto_nonfinite": [
+        "cheerful1",
+        61
+      ],
+      "on_ik_nonfinite": [
+        "cheerful1",
+        61
+      ],
+      "on_lip": [
+        "downcast1",
+        133
+      ],
+      "on_paired_inward": [
+        "no1",
+        66
+      ],
+      "on_platform_speed": [
+        "success1",
+        148
+      ],
+      "on_position": [
+        "cheerful1",
+        52
+      ]
+    },
+    "warnings": {
+      "off_antenna_speed": {
+        "grid_snap+side_glance_flick+yeah_nod": 1,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 12,
+        "side_peekaboo": 3,
+        "side_to_side_sway+side_to_side_sway": 3,
+        "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin": 14
+      },
+      "off_auto_nonfinite": {
+        "cheerful1": 83,
+        "dance2": 51,
+        "fear1": 39,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 17,
+        "proud3": 34,
+        "scared1": 34,
+        "success1": 14,
+        "understanding2": 10,
+        "welcoming2": 62,
+        "yes1": 72
+      },
+      "off_ik_nonfinite": {
+        "cheerful1": 83,
+        "dance2": 51,
+        "fear1": 39,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 17,
+        "proud3": 34,
+        "scared1": 34,
+        "success1": 14,
+        "understanding2": 10,
+        "welcoming2": 62,
+        "yes1": 72
+      },
+      "off_lip": {
+        "downcast1": 110,
+        "sad2": 92
+      },
+      "off_paired_inward": {
+        "furious1": 67,
+        "grid_snap+side_glance_flick+yeah_nod": 29,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 185,
+        "no1": 103,
+        "no_excited1": 150,
+        "side_to_side_sway+side_to_side_sway": 56,
+        "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin": 229,
+        "uh_huh_tilt+yeah_nod": 28
+      },
+      "off_platform_speed": {
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 3,
+        "side_to_side_sway+side_to_side_sway": 2,
+        "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin": 2,
+        "success1": 1,
+        "understanding2": 1,
+        "yes1": 1
+      },
+      "off_position": {
+        "cheerful1": 39,
+        "dance2": 10,
+        "enthusiastic1": 5,
+        "fear1": 18,
+        "furious1": 11,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 26,
+        "oops2": 7,
+        "proud3": 3,
+        "sad2": 121,
+        "scared1": 3,
+        "success1": 15,
+        "tired1": 8,
+        "understanding2": 18,
+        "welcoming2": 6,
+        "yes1": 36
+      },
+      "on_antenna_speed": {
+        "grid_snap+side_glance_flick+yeah_nod": 1,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 12,
+        "side_peekaboo": 3,
+        "side_to_side_sway+side_to_side_sway": 3,
+        "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin": 14
+      },
+      "on_auto_nonfinite": {
+        "cheerful1": 83,
+        "dance2": 51,
+        "fear1": 39,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 17,
+        "proud3": 34,
+        "scared1": 34,
+        "success1": 14,
+        "understanding2": 10,
+        "welcoming2": 62,
+        "yes1": 72
+      },
+      "on_ik_nonfinite": {
+        "cheerful1": 83,
+        "dance2": 51,
+        "fear1": 39,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 17,
+        "proud3": 34,
+        "scared1": 34,
+        "success1": 14,
+        "understanding2": 10,
+        "welcoming2": 62,
+        "yes1": 72
+      },
+      "on_lip": {
+        "downcast1": 110,
+        "sad2": 92
+      },
+      "on_paired_inward": {
+        "furious1": 67,
+        "grid_snap+side_glance_flick+yeah_nod": 29,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 185,
+        "no1": 103,
+        "no_excited1": 150,
+        "side_to_side_sway+side_to_side_sway": 56,
+        "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin": 229,
+        "uh_huh_tilt+yeah_nod": 28
+      },
+      "on_platform_speed": {
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 3,
+        "side_to_side_sway+side_to_side_sway": 2,
+        "side_to_side_sway+side_to_side_sway+uh_huh_tilt+uh_huh_tilt+interwoven_spirals+yeah_nod+yeah_nod+dizzy_spin+dizzy_spin": 2,
+        "success1": 1,
+        "understanding2": 1,
+        "yes1": 1
+      },
+      "on_position": {
+        "cheerful1": 39,
+        "dance2": 10,
+        "enthusiastic1": 5,
+        "fear1": 18,
+        "furious1": 11,
+        "jackson_square+side_to_side_sway+side_to_side_sway+stumble_and_recover+yeah_nod+yeah_nod+uh_huh_tilt+uh_huh_tilt": 26,
+        "oops2": 7,
+        "proud3": 3,
+        "sad2": 121,
+        "scared1": 3,
+        "success1": 15,
+        "tired1": 8,
+        "understanding2": 18,
+        "welcoming2": 6,
+        "yes1": 36
+      }
+    }
+  },
+  "hz": 50,
+  "options": 53,
+  "priority": {
+    "counts": {
+      "different_head_targets": 97,
+      "paired_ticks": 2480,
+      "priority_equal": 2360,
+      "still": 20
+    },
+    "extrema": {
+      "difference": {
+        "antenna_rad": [
+          0.04423522453854334,
+          "handoffs",
+          1839
+        ],
+        "head_deg": [
+          1.4242384777464108,
+          "handoffs",
+          19
+        ]
+      },
+      "gentle": {
+        "antenna_rad_s": [
+          7.500000000000001,
+          "handoffs",
+          1840
+        ],
+        "antenna_rad_tick": [
+          0.15000000000000002,
+          "handoffs",
+          1840
+        ],
+        "body_deg_tick": [
+          0.23115065512080854,
+          "handoffs",
+          1720
+        ],
+        "head_deg_s2": [
+          3951.5085832071395,
+          "handoffs",
+          1840
+        ],
+        "head_deg_tick": [
+          1.5000000000000242,
+          "handoffs",
+          1840
+        ],
+        "min_joint_margin_rad": [
+          0.5157719128364301,
+          "handoffs",
+          1739
+        ],
+        "min_lip_deg": [
+          20.01478367189131,
+          "handoffs",
+          99
+        ],
+        "min_outward_rad": [
+          0.18533436515335272,
+          "handoffs",
+          294
+        ],
+        "paired_inward_rad": [
+          -0.2604314841420829,
+          "handoffs",
+          717
+        ],
+        "platform_rad_s": [
+          1.500628477635041,
+          "handoffs",
+          1740
+        ],
+        "translation_mm_tick": [
+          1.0000000000000002,
+          "handoffs",
+          1722
+        ]
+      },
+      "off": {
+        "antenna_rad_s": [
+          11.647909978335857,
+          "handoffs",
+          1840
+        ],
+        "antenna_rad_tick": [
+          0.23295819956671715,
+          "handoffs",
+          1840
+        ],
+        "body_deg_tick": [
+          0.5778766378020213,
+          "handoffs",
+          1720
+        ],
+        "head_deg_s2": [
+          7703.33275615392,
+          "handoffs",
+          130
+        ],
+        "head_deg_tick": [
+          3.0000000000000115,
+          "handoffs",
+          130
+        ],
+        "min_joint_margin_rad": [
+          -0.02204796958355426,
+          "handoffs",
+          1739
+        ],
+        "min_lip_deg": [
+          17.729297145733085,
+          "handoffs",
+          1625
+        ],
+        "min_outward_rad": [
+          0.013335912883381798,
+          "handoffs",
+          294
+        ],
+        "paired_inward_rad": [
+          -0.2010787103552071,
+          "handoffs",
+          717
+        ],
+        "platform_rad_s": [
+          9.176670359479921,
+          "handoffs",
+          1740
+        ],
+        "translation_mm_tick": [
+          3.663550750625058,
+          "handoffs",
+          1720
+        ]
+      },
+      "on": {
+        "antenna_rad_s": [
+          12.422026407760365,
+          "handoffs",
+          1840
+        ],
+        "antenna_rad_tick": [
+          0.24844052815520729,
+          "handoffs",
+          1840
+        ],
+        "body_deg_tick": [
+          0.5778766378020213,
+          "handoffs",
+          1720
+        ],
+        "head_deg_s2": [
+          7712.279155496428,
+          "handoffs",
+          130
+        ],
+        "head_deg_tick": [
+          3.000000000000018,
+          "handoffs",
+          130
+        ],
+        "min_joint_margin_rad": [
+          -0.02206402765194726,
+          "handoffs",
+          1739
+        ],
+        "min_lip_deg": [
+          17.729297145733085,
+          "handoffs",
+          1625
+        ],
+        "min_outward_rad": [
+          0.013335912883381798,
+          "handoffs",
+          294
+        ],
+        "paired_inward_rad": [
+          -0.2010787103552071,
+          "handoffs",
+          717
+        ],
+        "platform_rad_s": [
+          9.177037742357353,
+          "handoffs",
+          1740
+        ],
+        "translation_mm_tick": [
+          3.663550750625058,
+          "handoffs",
+          1720
+        ]
+      }
+    },
+    "first_warning": {
+      "off_antenna_speed": [
+        "handoffs",
+        1840
+      ],
+      "off_platform_speed": [
+        "handoffs",
+        1740
+      ],
+      "off_position": [
+        "handoffs",
+        1737
+      ],
+      "on_antenna_speed": [
+        "handoffs",
+        1840
+      ],
+      "on_platform_speed": [
+        "handoffs",
+        1740
+      ],
+      "on_position": [
+        "handoffs",
+        1737
+      ]
+    },
+    "warnings": {
+      "off_antenna_speed": {
+        "handoffs": 1
+      },
+      "off_platform_speed": {
+        "handoffs": 1
+      },
+      "off_position": {
+        "handoffs": 3
+      },
+      "on_antenna_speed": {
+        "handoffs": 1
+      },
+      "on_platform_speed": {
+        "handoffs": 1
+      },
+      "on_position": {
+        "handoffs": 3
+      }
+    }
+  },
+  "recordings": 53,
+  "sdk": "1.16.0",
+  "switches": {
+    "counts": {
+      "different_head_targets": 5949,
+      "paired_ticks": 5952,
+      "signal_equal": 2976
+    },
+    "extrema": {
+      "difference": {
+        "antenna_rad": [
+          0.04796233575719741,
+          "excited",
+          389
+        ],
+        "head_deg": [
+          3.4947275605472146,
+          "excited",
+          762
+        ]
+      },
+      "gentle": {
+        "antenna_rad_s": [
+          7.500000000000001,
+          "excited",
+          93
+        ],
+        "antenna_rad_tick": [
+          0.15000000000000002,
+          "excited",
+          93
+        ],
+        "body_deg_tick": [
+          0.0,
+          "excited",
+          0
+        ],
+        "head_deg_s2": [
+          4688.392186824223,
+          "excited",
+          403
+        ],
+        "head_deg_tick": [
+          1.500000000000023,
+          "excited",
+          560
+        ],
+        "min_joint_margin_rad": [
+          0.5918435631801916,
+          "excited",
+          1673
+        ],
+        "min_lip_deg": [
+          23.734944501069553,
+          "sad",
+          1572
+        ],
+        "min_outward_rad": [
+          0.08135715572692329,
+          "excited",
+          105
+        ],
+        "paired_inward_rad": [
+          -0.12835604006066567,
+          "excited",
+          1136
+        ],
+        "platform_rad_s": [
+          1.061124076995379,
+          "excited",
+          1240
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "excited",
+          0
+        ]
+      },
+      "off": {
+        "antenna_rad_s": [
+          8.901515536788384,
+          "excited",
+          1922
+        ],
+        "antenna_rad_tick": [
+          0.1780303107357677,
+          "excited",
+          1922
+        ],
+        "body_deg_tick": [
+          0.0,
+          "excited",
+          0
+        ],
+        "head_deg_s2": [
+          5972.839562027098,
+          "excited",
+          1271
+        ],
+        "head_deg_tick": [
+          2.2662427202772886,
+          "excited",
+          124
+        ],
+        "min_joint_margin_rad": [
+          0.6244977378740875,
+          "excited",
+          1363
+        ],
+        "min_lip_deg": [
+          24.87958633096457,
+          "excited",
+          1572
+        ],
+        "min_outward_rad": [
+          0.08183942015806946,
+          "excited",
+          105
+        ],
+        "paired_inward_rad": [
+          -0.15664016040857842,
+          "excited",
+          17
+        ],
+        "platform_rad_s": [
+          1.5134049420576112,
+          "excited",
+          124
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "excited",
+          0
+        ]
+      },
+      "on": {
+        "antenna_rad_s": [
+          9.234033407813502,
+          "excited",
+          1798
+        ],
+        "antenna_rad_tick": [
+          0.18468066815627004,
+          "excited",
+          1798
+        ],
+        "body_deg_tick": [
+          0.0,
+          "excited",
+          0
+        ],
+        "head_deg_s2": [
+          6321.956250040923,
+          "excited",
+          1271
+        ],
+        "head_deg_tick": [
+          2.361411919753966,
+          "excited",
+          1705
+        ],
+        "min_joint_margin_rad": [
+          0.5918440353569532,
+          "excited",
+          1673
+        ],
+        "min_lip_deg": [
+          23.734952705600126,
+          "sad",
+          1572
+        ],
+        "min_outward_rad": [
+          0.08135715572692329,
+          "excited",
+          105
+        ],
+        "paired_inward_rad": [
+          -0.12835604006066567,
+          "excited",
+          1136
+        ],
+        "platform_rad_s": [
+          1.5919237559077148,
+          "excited",
+          124
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "excited",
+          0
+        ]
+      }
+    },
+    "first_warning": {
+      "off_antenna_speed": [
+        "excited",
+        93
+      ],
+      "off_only_antenna_speed": [
+        "excited",
+        186
+      ],
+      "on_antenna_speed": [
+        "excited",
+        62
+      ],
+      "on_only_antenna_speed": [
+        "excited",
+        62
+      ]
+    },
+    "warnings": {
+      "off_antenna_speed": {
+        "excited": 25,
+        "love": 25,
+        "sad": 25
+      },
+      "off_only_antenna_speed": {
+        "excited": 2,
+        "love": 4,
+        "sad": 3
+      },
+      "on_antenna_speed": {
+        "excited": 26,
+        "love": 25,
+        "sad": 24
+      },
+      "on_only_antenna_speed": {
+        "excited": 3,
+        "love": 4,
+        "sad": 2
+      }
+    }
+  },
+  "tones": {
+    "counts": {
+      "different_head_targets": 4956,
+      "paired_ticks": 5280,
+      "priority_equal": 312,
+      "signal_equal": 2484
+    },
+    "extrema": {
+      "difference": {
+        "antenna_rad": [
+          0.06398315217478528,
+          "idle",
+          212
+        ],
+        "head_deg": [
+          2.1493438620739664,
+          "speaking",
+          805
+        ]
+      },
+      "gentle": {
+        "antenna_rad_s": [
+          5.249999999999999,
+          "thinking",
+          0
+        ],
+        "antenna_rad_tick": [
+          0.10499999999999998,
+          "thinking",
+          0
+        ],
+        "body_deg_tick": [
+          0.0,
+          "idle",
+          0
+        ],
+        "head_deg_s2": [
+          502.7358724967396,
+          "thinking",
+          2
+        ],
+        "head_deg_tick": [
+          1.499999999999997,
+          "thinking",
+          0
+        ],
+        "min_joint_margin_rad": [
+          0.6045815855581604,
+          "thinking",
+          184
+        ],
+        "min_lip_deg": [
+          23.237267516148172,
+          "idle",
+          814
+        ],
+        "min_outward_rad": [
+          0.07067704642192885,
+          "ready",
+          1127
+        ],
+        "paired_inward_rad": [
+          -0.07067704642192885,
+          "ready",
+          1127
+        ],
+        "platform_rad_s": [
+          0.9168079731251888,
+          "thinking",
+          1
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "idle",
+          0
+        ]
+      },
+      "off": {
+        "antenna_rad_s": [
+          5.249999999999999,
+          "thinking",
+          0
+        ],
+        "antenna_rad_tick": [
+          0.10499999999999998,
+          "thinking",
+          0
+        ],
+        "body_deg_tick": [
+          0.0,
+          "idle",
+          0
+        ],
+        "head_deg_s2": [
+          655.7615052309617,
+          "thinking",
+          1
+        ],
+        "head_deg_tick": [
+          1.7486973472825715,
+          "thinking",
+          0
+        ],
+        "min_joint_margin_rad": [
+          0.6237938997230749,
+          "thinking",
+          732
+        ],
+        "min_lip_deg": [
+          24.727000570301577,
+          "speaking",
+          119
+        ],
+        "min_outward_rad": [
+          0.07067704642192885,
+          "ready",
+          1127
+        ],
+        "paired_inward_rad": [
+          -0.07067704642192885,
+          "ready",
+          1127
+        ],
+        "platform_rad_s": [
+          1.059474249072373,
+          "thinking",
+          0
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "idle",
+          0
+        ]
+      },
+      "on": {
+        "antenna_rad_s": [
+          5.249999999999999,
+          "thinking",
+          0
+        ],
+        "antenna_rad_tick": [
+          0.10499999999999998,
+          "thinking",
+          0
+        ],
+        "body_deg_tick": [
+          0.0,
+          "idle",
+          0
+        ],
+        "head_deg_s2": [
+          655.7615052309617,
+          "thinking",
+          1
+        ],
+        "head_deg_tick": [
+          1.7486973472825715,
+          "thinking",
+          0
+        ],
+        "min_joint_margin_rad": [
+          0.6045815855581604,
+          "thinking",
+          184
+        ],
+        "min_lip_deg": [
+          23.237267516148172,
+          "idle",
+          814
+        ],
+        "min_outward_rad": [
+          0.07067704642192885,
+          "ready",
+          1127
+        ],
+        "paired_inward_rad": [
+          -0.07067704642192885,
+          "ready",
+          1127
+        ],
+        "platform_rad_s": [
+          1.059474249072373,
+          "thinking",
+          0
+        ],
+        "translation_mm_tick": [
+          0.0,
+          "idle",
+          0
+        ]
+      }
+    },
+    "first_warning": {},
+    "warnings": {}
+  },
+  "urdf_sha256": "0a95c5e5506019e1f049d8b9ea9d9c5af941824d8579afc32c08547375b6b744"
+}

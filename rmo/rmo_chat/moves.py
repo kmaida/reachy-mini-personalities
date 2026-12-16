@@ -237,3 +237,37 @@ def demonstration(move, t):
             return create_head_pose(pitch=-11 * swing)
         return create_head_pose(yaw=17 * swing)
     return None
+
+
+# Extra rotation at the characteristic beat of each understated recording.
+# Seconds, roll, pitch, yaw (degrees). Preserve the recorded path and timing.
+_ACCENTS = {
+    "enthusiastic1": (.78, 0, -9, 0), "success2": (1.45, -5, 0, 0),
+    "proud2": (2.52, 0, -4, 0), "success1": (1.55, 0, -10, 0),
+    "laughing2": (2.20, 0, 9, 0), "laughing1": (2.56, 0, -4, 0),
+    "loving1": (1.60, 0, 6, 0), "grateful1": (.85, 0, 11, 0),
+    "welcoming2": (2.92, 0, -5, 0), "inquiring1": (1.36, 0, -4, 0),
+    "inquiring2": (1.68, 0, -7, 0), "inquiring3": (1.50, 4, 0, 0),
+    "thoughtful1": (3.26, 0, -4, 0), "thoughtful2": (3.42, 0, -4, 0),
+    "uncertain1": (3., 0, 0, -9), "surprised1": (1.65, 0, 0, -8),
+    "surprised2": (1.65, 0, -3, 0), "amazed1": (.75, -3, 0, 0),
+    "oops1": (1.36, 0, 0, 8), "oops2": (.65, 0, 0, 10),
+    "downcast1": (4.78, 0, 4, 0), "sad2": (2.40, 0, 4, 0),
+    "uncomfortable1": (2.84, 0, 5, 0), "scared1": (2.42, 0, 0, -3),
+    "displeased1": (1.08, 0, 4, 0), "irritated1": (.72, 0, 3, 0),
+    "impatient1": (1.98, 0, 10, 0), "tired1": (2.06, 0, -4, 0),
+    "dance1": (1.10, 0, 10, 0),
+}
+
+
+def accent(head, move, t):
+    profile = _ACCENTS.get(move.name) if isinstance(move, _Recording) else None
+    if profile is None:
+        return head
+    peak, roll, pitch, yaw = profile
+    # Zero speed at entry, peak and exit. Rotate locally without adding travel.
+    width = min(1.2, peak, move.duration - peak)
+    if abs(t - peak) >= width:
+        return head
+    k = .5 + .5 * np.cos(np.pi * (t - peak) / width)
+    return head @ create_head_pose(roll=k * roll, pitch=k * pitch, yaw=k * yaw)

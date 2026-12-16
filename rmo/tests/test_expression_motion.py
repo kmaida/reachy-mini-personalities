@@ -9,6 +9,13 @@ from rmo_chat import motion as m
 
 
 class ExpressionMotion(unittest.TestCase):
+    def test_deliberate_gestures_are_visible(self):
+        from imitation.visibility import audit
+        rows = audit()
+        self.assertEqual(len(rows), 53)
+        for row in rows:
+            self.assertGreaterEqual(row["range_deg"], row["previous_deg"], row["recording"])
+
     def setUp(self):
         clock = patch.object(m, "time")
         self.now = clock.start().monotonic

@@ -132,6 +132,11 @@ class Reader:
         options.intra_op_num_threads = 2
         self._session = ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
 
+    @property
+    def detector(self):
+        """Existing local detector only. No signature extraction or model loading."""
+        return self._detector
+
     def __call__(self, frame: np.ndarray) -> list[tuple[np.ndarray, float, float]]:
         """Every face big enough to read: its signature (length 1), where it
         is across the frame (0 to 1), and its width in pixels."""

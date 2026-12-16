@@ -1,0 +1,28 @@
+{
+  "hz": 50,
+  "counts": {
+    "ticks": 78354,
+    "complete": 36,
+    "recovery_ticks": 10080,
+    "interrupted": 216
+  },
+  "warnings": {},
+  "extrema": {
+    "translation_mm_tick": 0.0,
+    "head_deg_tick": 0.6749662509284794,
+    "antenna_rad_tick": 0.02999999999999997,
+    "body_deg_tick": 0.6749662509284734,
+    "min_lip_deg": 20.99999999999999,
+    "min_outward_rad": 0.4,
+    "paired_inward_rad": -0.55,
+    "min_joint_margin_rad": 0.6525041798282295,
+    "platform_rad_s": 0.5890191709272047,
+    "antenna_rad_s": 1.4999999999999987,
+    "head_deg_s2": 73.98912064746402,
+    "min_nod_range_deg": 6.997989553160223,
+    "recovery_deg_s2": 84.18352387989609,
+    "cancel_deg_s2": 632.9072065202828,
+    "min_shake_range_deg": 13.99687356799472,
+    "min_tilt_range_deg": 6.997989553160223
+  }
+}

@@ -178,7 +178,8 @@ class Body(unittest.TestCase):
         Motion(FakeMini(), None).play(DANCE_ALONG)  # a body that can't dance along does nothing
 
     def test_listening_is_dancing(self):
-        motion = self.body()
+        # Exact recording coordinates. Gentle scaling is covered by ExpressionMotion.
+        motion = self.body(gentle=False)
         motion.listen()
         now = 50.0
         breathing = motion._want(now)

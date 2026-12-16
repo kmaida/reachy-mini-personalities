@@ -262,6 +262,8 @@ class Stream(test_daily._Case):
 
 @patch.dict(os.environ, {"RMO_SOCIAL": "1", "RMO_EXPRESSION": "1"})
 class Loop(_App):
+    household = True
+
     def test_requested_timer_does_not_open_quiet_gate(self):
         played = self.run_app(50, [(4, "Armo, set a timer."), (11, "Armo, quiet please."), (30, "Let's play."),
                           (36, "Armo, how many?")],

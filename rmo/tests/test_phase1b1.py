@@ -206,6 +206,8 @@ class ConversationTests(test_daily._Case):
 
 @patch.dict(os.environ, FLAGS)
 class App(test_timers._App):
+    household = True
+
     def test_open_late_and_expired(self):
         played = self.run_app(55, [(4, "Armo, wave."), (21, "Did you hear me?"), (51, "Did you hear me?")],
                               ["I will try.", "Yes I did."])

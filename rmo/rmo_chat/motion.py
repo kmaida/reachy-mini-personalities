@@ -86,7 +86,7 @@ from reachy_mini.utils.interpolation import linear_pose_interpolation
 from scipy.spatial.transform import Rotation
 
 from .dance import DanceAlong
-from .moves import DANCE_ALONG, STOP_DANCING, Moves, demonstration
+from .moves import DANCE_ALONG, STOP_DANCING, Moves, accent, demonstration
 
 log = logging.getLogger("rmo.motion")
 
@@ -366,6 +366,8 @@ class Motion:
         self.state = STILL
         self._state_at = 0.0
         self._lock = threading.Lock()
+        self._lesson = None
+        self._lesson_end = -float("inf")
         self._expression: _Expression | None = None
         self._restrained = False
         self._queued: tuple[Move, float] | None = None  # a move, and when to start it
@@ -388,14 +390,55 @@ class Motion:
 
     @property
     def idle(self) -> bool:
-        return (not self._restrained and self.state == LISTENING and not self.ready and not self._dancing
+        return (self._lesson is None and not self._restrained and self.state == LISTENING and not self.ready and not self._dancing
                 and self._move is None and self._queued is None)
+
+    def reserve_lesson(self, move, now):
+        from .imitation_motion import Window
+
+        with self._lock:
+            if (not self.gentle or not self.idle or self._attend is not None
+                    or self._stop.is_set() or now < self.notice_until):
+                raise ValueError("RMO is busy. Try again after the conversation.")
+            self._expression = None
+            self._lesson = Window(move, now + 14.)
+            return self._lesson
+
+    def release_lesson(self, window):
+        with self._lock:
+            if self._lesson is window:
+                if window.previous is not None:
+                    self._lesson_end = window.previous
+                window.cancelled = window.cancelled or not window.finished
+                self._lesson = None
+
+    def _lesson_tick(self, window, tick, pose):
+        if window.cancelled or window.finished or (self.hearing and self.hearing()):
+            if not window.finished:
+                window.cancelled = True
+            return None
+        self._follow(False)
+        measured = self._where()
+        next_pose = window.step(tick, measured, pose, self.step)
+        with self._lock:
+            if (window is not self._lesson or window.cancelled or next_pose is None or self._stop.is_set()
+                    or self._restrained or self.state != LISTENING or self.ready or self._dancing):
+                if not window.finished:
+                    window.cancelled = True
+                return None
+            head, antennas, yaw = next_pose
+            self.mini.set_target(head=head, antennas=antennas.tolist(), body_yaw=float(yaw))
+            self._face = self._face_target = yaw
+            window.finished = window.final_command
+            return next_pose
 
     def restrained(self, quiet: bool) -> None:
         """Withdraw optional motion without changing the gate's readiness signals."""
         with self._lock:
             self._restrained = quiet
             if quiet:
+                if self._lesson is not None:
+                    self._lesson.cancelled = True
                 self._queued = self._move = self._expression = None
                 self.notice_until = 0.0
         # Beat shutdown may join a worker. Never hold the motion lock here.
@@ -430,7 +473,7 @@ class Motion:
         replacing whatever move is running then. The two tags for dancing
         along start and stop that instead, at once: it is no recording, and
         shows whenever RMO listens."""
-        if self._restrained and tag != STOP_DANCING:
+        if self._lesson is not None or (self._restrained and tag != STOP_DANCING):
             return
         if tag in (DANCE_ALONG, STOP_DANCING):
             if self.dance is not None:
@@ -441,13 +484,15 @@ class Motion:
             log.info("no move for [%s]", tag)
             return
         label, move = picked
-        log.info("move [%s]: %s, %.1fs", tag, label, move.duration)
         with self._lock:
-            if not self._restrained:
-                self._queued = (move, time.monotonic() if at is None else at)
+            if self._restrained or self._lesson is not None:
+                return
+            self._queued = (move, time.monotonic() if at is None else at)
             if self.refined:
                 self._sample = (tag, move, self._queued[1], None, 0.)
                 self._feedback = (time.monotonic(), tag, "queued")
+
+        log.info("move [%s]: %s, %.1fs", tag, label, move.duration)
 
     def hold_to_look(self) -> None:
         """Stop any move and settle in the looking pose, steady enough for a
@@ -475,6 +520,8 @@ class Motion:
     def cancel(self) -> None:
         """Drop the running move and any waiting one (someone talked over RMO)."""
         with self._lock:
+            if self._lesson is not None:
+                self._lesson.cancelled = True
             self._queued = self._move = self._expression = None
 
     def stop(self) -> None:
@@ -541,7 +588,12 @@ class Motion:
         pose = None  # where the robot was last sent: head, antennas, body yaw
         while not self._stop.is_set():
             tick = time.monotonic()
+            window = self._lesson
             try:
+                if window is not None:
+                    pose = self._lesson_tick(window, tick, pose)
+                    self._stop.wait(max(0., 1 / RATE_HZ - (time.monotonic() - tick)))
+                    continue
                 want, ease = self._want(tick)
                 if self.refined:
                     self._observe(tick)
@@ -550,6 +602,8 @@ class Motion:
                 # Letting go hands the head back wherever the face had it, so
                 # the loop starts again from where the head really is.
                 watching = (IDLE_FACES or self.state != LISTENING or self.ready) and not self._dancing
+                if tick - self._lesson_end < .35 and self.idle:
+                    watching = False
                 if self._follow(want is not None and self._move is None and watching) or self._with_face(tick):
                     pose = None
                 if want is None:
@@ -560,7 +614,11 @@ class Motion:
                     pose = self.step(pose, want, ease)
                     self.mini.set_target(head=pose[0], antennas=pose[1].tolist(), body_yaw=float(pose[2]))
             except Exception as e:  # motion is decoration: never let it take the app down
-                log.warning("motion failed: %s", e)
+                if window is not None:
+                    window.cancelled = True
+                    log.warning("teaching motion unavailable")
+                else:
+                    log.warning("motion failed: %s", e)
                 pose = None
                 self._stop.wait(1.0)
             self._stop.wait(max(0.0, 1 / RATE_HZ - (time.monotonic() - tick)))
@@ -663,8 +721,13 @@ class Motion:
                 demo = demonstration(move, t)
                 if demo is not None:
                     head, yaw = demo, 0.
+                else:
+                    head = accent(head, move, t)
             outward = np.array([-1., 1.])
             antennas = outward * np.clip(.18 + .4 * outward * antennas, .05, 1.3)
+        # Ramp back to breathing only. Speech, stop and alarms keep priority.
+        if now - self._lesson_end < .35 and self.idle:
+            ease *= max(0., (now - self._lesson_end) / .35) ** 2
         self._turn(now)
         return (_turned(clear_of_lip(head), self._face), antennas, yaw + self._face), ease
 

@@ -167,6 +167,30 @@ class Camera:
             log.warning("couldn't read the camera: %s", e)
             return None
 
+    def teaching_frame(self):
+        """Pull from the same open SDK 1.16 reader, retaining presentation time.
+
+        Camera.frame drops timestamps. Reject unsupported readers, late or
+        unclocked frames instead of assuming the poll time is capture time.
+        """
+        if not self.is_open:
+            raise ValueError("Camera is asleep.")
+        reader = self.media.camera
+        sink = getattr(reader, "_appsink_video", None)
+        sample = sink.try_pull_sample(20_000_000) if sink is not None else None
+        if sample is None:
+            raise ValueError("No timestamped frame available.")
+        buf = sample.get_buffer()
+        pipeline = reader.pipeline
+        now = pipeline.get_clock().get_time() - pipeline.get_base_time()
+        if buf is None or not -20_000_000 <= now - buf.pts <= 200_000_000:
+            raise ValueError("Camera frame is stale.")
+        w, h = reader.resolution
+        if buf.get_size() != w * h * 3:
+            raise ValueError("Unsupported camera layout.")
+        data = buf.extract_dup(0, buf.get_size())
+        return buf.pts / 1e9, np.frombuffer(data, dtype=np.uint8).reshape(h, w, 3)
+
     def picture(self) -> bytes | None:
         """One picture, taken now: a small JPEG in memory. None if the camera
         gave no frame; the log says why."""
