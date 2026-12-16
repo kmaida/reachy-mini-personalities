@@ -83,10 +83,11 @@ import numpy as np
 
 from audio import resample
 
-from .ambient import Ambient
+from .ambient import PAUSE_FRAMES, Ambient, Sound
 from .gate import has_name, only_name, thinking_sound
-from .robot_audio import RobotAudio
+from .robot_audio import ECHO_TAIL_S, RobotAudio
 from .words import Words
+from .yamnet import Yamnet
 
 log = logging.getLogger("rmo.listen")
 
@@ -167,6 +168,17 @@ class Written(str):
         written.tries = tries
         return written
 
+    @classmethod
+    def from_segments(cls, segments: list[dict]) -> Written:
+        """Apply the same silence and confidence checks to live and replayed audio."""
+        kept = [s for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
+        line = cls(" ".join(s["text"].strip() for s in kept).strip(), (marks(segments),))
+        if kept and all("avg_logprob" in s for s in kept):
+            line.score = min(s["avg_logprob"] for s in kept)
+            line.failed = line.score < -1 or any(
+                s.get("temperature", 0) > 0 or s.get("compression_ratio", 0) > 2.4 for s in kept)
+        return line
+
 
 def marks(segments: list[dict]) -> str:
     """Whisper's own marks for one try at a line, the worst of each over its
@@ -215,6 +227,10 @@ class Turn:
     name_in: np.ndarray | None = None  # its opening, or its draft, if RMO's name was heard in that as it began
     loud_db: float | None = None  # how loud its speech was (`db`)
     room_db: float | None = None  # how loud the room's quiet was just then; None if no quiet has been heard yet
+    alternative: Written | None = None  # reuse a local check, never a gate input
+    reviewed: bool = False
+    yamnet_background: bool | None = None  # True background, False speech, None abstention
+    sound: Sound = Sound.UNKNOWN
 
 
 def hint(words: str) -> str:
@@ -345,6 +361,7 @@ class Listener:
     # The last opening or draft RMO's name was heard in: when its line began, and its audio.
     _name_in: tuple[float, np.ndarray] | None = None
     ambient: Ambient | None = None  # receives only idle frames after VAD
+    yamnet: Yamnet | None = None
     # Handed every chunk the mic hears (mono float32 at RATE), when it arrived
     # (time.monotonic()), and whether RMO's own voice was in the air.
     on_sound: Callable[[np.ndarray, float, bool], None] | None = None
@@ -435,6 +452,8 @@ class Listener:
             check = self._write_down(turn.audio, None)
         except Exception:
             return  # An optional second listen must never cost the first.
+        turn.alternative = check
+        turn.reviewed = True
         text.tries += check.tries
         text.doubtful_name = (not check.failed and check.score is not None and check.score > text.score
                               and check.casefold() == rest.casefold())
@@ -468,6 +487,7 @@ class Listener:
         pre = deque(maxlen=BARGE_IN_FRAMES + round(BARGE_IN_PRE_ROLL_S / FRAME_S))
         frames: list[np.ndarray] = []
         pending = np.zeros(0, dtype=np.float32)
+        echo_frames = 0  # classifier-only echo tail after interrupted playback
         run = 0  # voiced frames in a row
         started = interrupted = opened = False
         voiced = quiet = 0
@@ -496,10 +516,14 @@ class Listener:
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
                 power = float(np.mean(np.square(frame)))
+                eligible = self.head_start and not echo_frames and not mic.echoing and not mic.hold
+                if echo_frames:
+                    echo_frames -= 1
+                if self.yamnet is not None:
+                    self.yamnet.hear(frame if eligible else None, now, p >= SPEECH_PROB)
                 if self.ambient is not None:
-                    idle = (self.head_start and not music and not mic.echoing and not mic.answering
-                            and not mic.hold and not self.busy and p < QUIET_PROB)
-                    self.ambient.hear(frame if idle else None, now)
+                    idle = eligible and not music and not mic.answering and not self.busy and p < QUIET_PROB
+                    self.ambient.hear(frame if idle else None, now, eligible=eligible, voiced=p >= SPEECH_PROB)
                 if p < QUIET_PROB and not mic.echoing:
                     room.append(power)
                 if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing and not music:
@@ -519,6 +543,10 @@ class Listener:
                 if (talking or mic.answering) and run >= BARGE_IN_FRAMES and not music and mic.stop():
                     log.info("someone spoke over RMO: stopped talking" if talking else
                              "someone spoke while RMO was working on its answer: keeping it back")
+                    if talking:
+                        # stop() clears the playback clock. Exclude residual echo
+                        # from both classifiers without delaying VAD or Whisper.
+                        echo_frames = math.ceil(ECHO_TAIL_S / FRAME_S)
                     interrupted, talking = True, False
                 mic.duck(self._possible_speech and DUCK_FRAMES <= run < BARGE_IN_FRAMES)
                 if not started:
@@ -530,6 +558,7 @@ class Listener:
                         paused = False
                         self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
+                        last_voice_frame = len(frames)
                         began = now - len(frames) * FRAME_S
                     continue
                 frames.append(frame)
@@ -542,10 +571,15 @@ class Listener:
                     quiet = 0
                     taken = None
                     last_voiced = now
+                    last_voice_frame = len(frames)
                 elif p < QUIET_PROB:
                     quiet += 1
                 # A draft stands only while every frame after it is quiet.
                 calm = calm + 1 if p < QUIET_PROB else 0
+                # Speculate during the pause, before Whisper gets its draft.
+                if (self.ambient is not None and len(frames) - last_voice_frame == PAUSE_FRAMES
+                        and voiced * FRAME_S >= MIN_SPEECH_S):
+                    self.ambient.submit(frames, now)
                 # An opening, once per turn, and not in a pause: that may be the line's
                 # end, with a draft on its way that mustn't wait behind this. Not for a
                 # line said over RMO, which RMO is turned to already, nor during a nap.
@@ -568,7 +602,9 @@ class Listener:
                     if voiced * FRAME_S >= MIN_SPEECH_S:
                         self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
                                              began, draft, loud_db=db(loud / voiced),
-                                             room_db=db(float(np.median(room))) if room else None))
+                                             room_db=db(float(np.median(room))) if room else None,
+                                             sound=self.ambient.sound if self.ambient else Sound.UNKNOWN,
+                                             yamnet_background=self.yamnet.background if self.yamnet else None))
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
                     self.vad.reset_states()
@@ -603,7 +639,7 @@ class Listener:
         return Written(text, tuple(mark for t in tries for mark in getattr(t, "tries", ())))
 
     @staticmethod
-    def _write_down(audio: np.ndarray, told: str | None) -> Written:
+    def _write_down(audio: np.ndarray, told: str | None, *, greedy: bool = False) -> Written:
         import mlx_whisper
 
         out = mlx_whisper.transcribe(
@@ -612,12 +648,6 @@ class Listener:
             language="en",
             condition_on_previous_text=False,
             initial_prompt=told,
+            **({"temperature": 0.0} if greedy else {}),
         )
-        segments = out.get("segments", [])
-        kept = [s for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH_PROB]
-        line = Written(" ".join(s["text"].strip() for s in kept).strip(), (marks(segments),))
-        if kept and all("avg_logprob" in s for s in kept):
-            line.score = min(s["avg_logprob"] for s in kept)
-            line.failed = line.score < -1 or any(
-                s.get("temperature", 0) > 0 or s.get("compression_ratio", 0) > 2.4 for s in kept)
-        return line
+        return Written.from_segments(out.get("segments", []))

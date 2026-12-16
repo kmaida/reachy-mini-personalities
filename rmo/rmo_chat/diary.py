@@ -59,6 +59,8 @@ WRITER = """You keep the diary of Armo, a small talking robot that lives with a 
 
 Write Armo's diary entry for that day: one to {lines} short lines, each starting with "- " and under 150 characters, in plain words, with "Armo" for the robot and people's names when you know them. Keep what a friend would want to remember next week: who talked with Armo, what they did together (games and their topics, songs, things looked up), plans and promises for a later day, with real dates, and news about the family.
 
+Say who actually did what in each activity. Suggesting it, asking about it or agreeing to it alone doesn't mean someone took part.
+
 Leave out:
 - health, money, passwords or codes, addresses, phone numbers, trouble at school or work, and arguments;
 - surprises, gifts and secrets: anything someone might want kept from someone else in the house;
@@ -102,19 +104,26 @@ class Days:
         return self.folder / f"{day.isoformat()}.jsonl"
 
     @staticmethod
-    def read(path: Path) -> list[dict]:
+    def read(path: Path, *, last: int | None = None) -> list[dict]:
+        """On restart decode only the last requested valid exchanges."""
+        if last is not None and last <= 0:
+            return []
         try:
             rows = _rows(path)
         except FileNotFoundError:
             return []
         out = []
-        for row in rows:
+        for row in rows if last is None else reversed(rows):
             try:
                 item = json.loads(row)
             except ValueError:
                 continue
             if isinstance(item, dict) and isinstance(item.get("user"), str) and isinstance(item.get("reply"), str):
                 out.append(item)
+                if len(out) == last:
+                    break
+        if last is not None:
+            out.reverse()
         return out
 
     def add(self, user: str, reply: str) -> None:
@@ -150,7 +159,7 @@ class Days:
 
     def recent(self, n: int) -> list[dict]:
         """Today's last `n` exchanges, oldest first."""
-        return self.read(self._file(day_of(self.now())))[-n:]
+        return self.read(self._file(day_of(self.now())), last=n)
 
     def finished(self) -> list[tuple[date, Path]]:
         """The files of days that are over (for SETTLE), oldest first."""
@@ -294,10 +303,13 @@ class Diarist:
         """Every finished day into the diary, then drop what is too old."""
         oldest = day_of(self.diary.now()) - timedelta(days=KEEP_DAYS)
         for day, path in self.days.finished():
-            talk = Days.read(path) if day >= oldest else []
-            if talk and self.fails.get(day, 0) >= FAILS:
+            if day < oldest or day in self.diary.load():
+                path.unlink(missing_ok=True)
+                self.fails.pop(day, None)
                 continue
-            if talk and day not in self.diary.load():
+            if self.fails.get(day, 0) >= FAILS:
+                continue
+            if talk := Days.read(path):
                 try:
                     lines = self.writer(day, talk)
                 except Exception as e:  # tried again at the next check
@@ -307,6 +319,7 @@ class Diarist:
                 self.diary.put(day, lines)
                 log.info("diary for %s written", day)
             path.unlink(missing_ok=True)
+            self.fails.pop(day, None)
         self.diary.prune()
 
     def start(self, stop: threading.Event) -> None:

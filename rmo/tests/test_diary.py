@@ -14,6 +14,7 @@ Claude is replaced here by stand-ins.
 
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -54,6 +55,17 @@ class Files(unittest.TestCase):
         for when, day in [(datetime(2026, 12, 11, 3, 59), date(2026, 12, 10)),
                           (datetime(2026, 12, 11, 4, 0), TODAY), (datetime(2026, 12, 11, 23, 59), TODAY)]:
             self.assertEqual(day_of(when), day, when)
+
+    def test_recent_skips_broken_rows_and_stops_after_enough_valid_ones(self):
+        for i in range(20):
+            self.days.add(str(i), "Heard")
+        with self.days._file(TODAY).open("a") as f:
+            f.write('{"user":1}\n{broken\n')
+        with mock.patch("rmo_chat.diary.json.loads", wraps=json.loads) as decode:
+            self.assertEqual([r["user"] for r in self.days.recent(2)], ["18", "19"])
+            self.assertEqual(decode.call_count, 4)
+        self.assertEqual(self.days.recent(0), [])
+        self.assertEqual(len(Days.read(self.days._file(TODAY))), 20)
 
     def test_diary_keeps_seven_days_and_shows_them_by_how_long_ago(self):
         for ago in range(1, KEEP_DAYS + 3):
@@ -110,7 +122,8 @@ class Files(unittest.TestCase):
         self.diary.put(TODAY - timedelta(days=1), ["Already here."])
         self.talk_on(NOW - timedelta(days=1))
         self.talk_on(NOW - timedelta(days=KEEP_DAYS + 1))
-        self.diarist(lambda day, talk: self.fail("no request")).catch_up()
+        with mock.patch.object(Days, "read", side_effect=AssertionError("redundant read")):
+            self.diarist(lambda day, talk: self.fail("no request")).catch_up()
         self.assertEqual(self.diary.load(), {TODAY - timedelta(days=1): ["Already here."]})
         self.assertEqual(list((self.dir / "days").glob("*.jsonl")), [])
 
@@ -126,7 +139,13 @@ class Files(unittest.TestCase):
         for _ in range(FAILS + 2):
             diarist.catch_up()
         self.assertEqual(len(tries), FAILS)
-        self.assertEqual(len(self.days.finished()), 1)  # still there for the next restart
+        self.assertEqual(len(self.days.finished()), 1)
+        with mock.patch.object(Days, "read", side_effect=AssertionError("exhausted retries")):
+            diarist.catch_up()
+            self.clock.now += timedelta(days=KEEP_DAYS)
+            diarist.catch_up()
+        self.assertEqual(diarist.fails, {})
+        self.assertEqual(self.days.finished(), [])
 
 
 class Talking(unittest.TestCase):

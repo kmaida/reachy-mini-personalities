@@ -712,9 +712,9 @@ Not built: keeping or showing pictures, zooming in on part of the picture, a sec
 
 ### Hearing sounds
 
-**Automatic, on this Mac.** From `rmo/`, build once with `mkdir -p .build && swiftc -O sound.swift -o .build/sound` (macOS 12+ with Swift). RMO starts it automatically if present. Without it, conversation and explicit sound questions work as before. No key or model download is needed for passive listening.
+**Automatic, on this Mac.** From `rmo/`, build once with `mkdir -p .build && swiftc -O sound.swift -o .build/sound-shared` (macOS 12+ with Swift). RMO starts it automatically if present. Without it, conversation and explicit sound questions work as before. No key or model download is needed for passive listening.
 
-While idle, RMO checks overlapping one-second windows with Apple's built-in SoundAnalysis. A confident knock, doorbell, ringing phone, animal call, thunder or clapping can briefly lift one antenna, at most once every 30 seconds. Speech, playback and its echo, naps, active listening, moves and dancing take priority. The helper returns one bit locally. No audio or events are saved, logged or sent off the Mac. It cannot open the gate, speak or call Astra. A busy helper drops work. Sounds can be missed or mistaken, especially around voices.
+While idle, RMO checks overlapping one-second windows with Apple's built-in SoundAnalysis. A confident knock, doorbell, ringing phone, animal call, thunder or clapping can briefly lift one antenna, at most once every 30 seconds. Speech, playback and its echo, naps, active listening, moves and dancing take priority. The same worker provides asynchronous [turn evidence](LOCAL_HEARING.md). Only idle requests can move an antenna. No audio or events are saved, logged or sent off the Mac. It cannot open the gate, speak or call Astra. A busy helper drops work. Sounds can be missed or mistaken, especially around voices.
 
 **Explicit questions.**
 

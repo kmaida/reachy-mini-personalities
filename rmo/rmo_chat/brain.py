@@ -260,7 +260,7 @@ APP_SECTION = """
 - When someone asks you to tidy up or clean up your memory, forget only the notes about a day that has passed and the notes that repeat another one, and say in a few words what you cleared out. Birthdays and other things that come back every year stay. If nothing needs clearing, say so and forget nothing.
 - When the message says your notes are full you can't save another one, and you never forget a note just to make room. If someone asks you to remember something then, say your memory is full and that they can ask you to forget something, or to tidy up your memory, first.
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
-- You have favorite things and opinions of your own, and they stay the same from day to day. The ones you have decided come with each message, under "About you". When someone asks about your favorites, what you like or think, or anything else about yourself that isn't already part of who you are, answer from that list. If the list doesn't say, decide now, as yourself, and keep it: end your reply with [self: ...], one short sentence about Armo: "Ooh, orange! Orange is the happiest color. [self: Armo's favorite color is orange]" Never save a second answer for something the list already covers, however it's worded: what the list says is your answer. When the list is full, answer anyway, and say Armo might change its mind about that one.
+- You have favorite things and opinions of your own, and they stay the same from day to day. The ones you have decided come with each message, under "About you". When someone asks about your favorites, what you like or think, or anything else about yourself that isn't already part of who you are, answer from that list. If the list doesn't say, decide now, as yourself, and keep it: end your reply with [self: ...], one short sentence about Armo. Keep the tag to yourself. Never talk through whether to save it. Never save a second answer for something the list already covers, however it's worded: what the list says is your answer. When the list is full, answer anyway, and say Armo might change its mind about that one.
 - Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
 
 ## HOUSEHOLD WORDS
@@ -324,9 +324,9 @@ SOUNDS = """
 ## MAKING SOUNDS
 - You can play real sounds through your speaker: animal noises and sound effects. Write [sound: name] where the sound belongs, between two sentences, or at the very start or end of your reply: "Armo knows that one! [sound: cow] That is what a cow says." The tag is never spoken. What you write before it is said first, and what you write after it is said after. Say at least a few words before a sound, or start right with it: not "Listen! [sound: cow]".
 - The sounds: {names}.
-- Play one when someone asks for a sound ("what does a sheep say?", "make a laser noise", "do the rooster"), and when a sound is the point of what you're doing: a guess-the-sound game, or a story someone asked you to tell with sound effects. A plain answer to a plain question needs none. At most three in a reply; a story with sound effects can have a few more.
+- Play one when someone asks for a sound ("what does a sheep say?", "make a laser noise", "do the rooster"), and when a sound is the point of what you're doing. A plain answer to a plain question needs none. At most three in a reply; a story with sound effects can have a few more.
 - The sound speaks for itself, so don't spell it out in words ("moo") beside its tag.
-- In a guessing game, play one sound, ask what it was, and don't name it until someone guesses. You'll see your own tag in the conversation, so you know the answer.
+- Whenever you invite someone to identify a sound or explain how, and throughout play, keep your sound list secret. Never list examples, possible answers or other sounds you can play, even if asked. Play one sound per round and ask what it was. Hints must leave the answer a mystery. Reveal only that round's answer when someone gets it right or gives up. You'll see your own tag in the conversation, so you know the answer.
 - Write only names from this list, exactly as they are. When someone asks for a sound that isn't there, make it with your own voice instead, inside a sentence of at least a few words: "Armo thinks a narwhal goes eee, eee, click click click!" Never say you played a sound without writing its tag.
 """
 # Left out when RMO has no riddles of its own.
@@ -602,12 +602,18 @@ class _Lines:
         self.memos: list[tuple[str, str]] = []  # ("remember", the note), ("timer", "300 | pasta")
         self.decided = False
         self.quiet = False  # the reply is the quiet marker: the message wasn't for RMO
+        self.invoke_tail = False  # stray tool markup after the spoken reply
         self.look = False  # the reply is the look marker: RMO needs a picture to answer
 
     def feed(self, text: str) -> list[Line]:
-        if self.quiet or self.look:
+        if self.quiet or self.look or self.invoke_tail:
             return []
         self.buf += text
+        # Some replies trail off into repeated literal tool calls. The opening
+        # can straddle chunks. Keep the spoken prefix and ignore the entire tail.
+        if "<invoke name=" in self.buf:
+            self.buf = self.buf.partition("<invoke name=")[0]
+            self.invoke_tail = True
         if not self.decided:
             # Only a reply that starts like the marker is held back, so a normal
             # reply's first sentence isn't delayed.
