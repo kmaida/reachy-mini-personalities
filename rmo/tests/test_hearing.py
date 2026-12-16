@@ -1,5 +1,6 @@
 """Offline checks for the local second listen and the unchanged gate."""
 
+import select
 import sys
 import unittest
 from types import SimpleNamespace
@@ -11,7 +12,8 @@ from test_timers import _App
 
 from audio import resample
 from rmo_chat.app import RMOChat
-from rmo_chat.hearing import HELPER, Hearing, Sound, correction, evidence, incidental
+from rmo_chat.ambient import HELPER, Ambient
+from rmo_chat.hearing import Hearing, Sound, correction, evidence, incidental
 from rmo_chat.listen import RATE, Listener, Turn, Written
 
 
@@ -134,15 +136,25 @@ class Privacy(_App):
 
 class Helper(unittest.TestCase):
     def test_missing_helper(self):
-        with patch("rmo_chat.hearing.subprocess.run", side_effect=FileNotFoundError):
-            self.assertEqual(evidence(line()), Sound.UNKNOWN)
+        self.assertEqual(evidence(line()), Sound.UNKNOWN)
 
-    @unittest.skipUnless(HELPER.with_name("turn-sound").exists(), "requires the optional Mac helper")
+    @unittest.skipUnless(HELPER.exists(), "requires the optional Mac helper")
     def test_local_clips(self):
+        worker = Ambient.start(SimpleNamespace(idle=False))
+        self.addCleanup(worker.close)
+        self.assertFalse(worker.channel.getblocking())
         for name, expected in [("baby laughing", Sound.EVENT), ("doorbell", Sound.EVENT),
                                ("drums", Sound.MUSIC), ("wind", Sound.UNKNOWN), ("applause", Sound.EVENT)]:
             rate, pcm = wavfile.read(HELPER.parents[1] / "sounds" / f"{name}.wav")
             samples = resample(pcm.astype("f") / 32768, rate, RATE)
             # The opening of the applause clip is ambiguous. Check sustained clapping.
             end = 3.4 if name == "applause" else .9
-            self.assertEqual(evidence(Turn(samples, end, .6, True, 0)), expected, name)
+            end = round((end + .12) * RATE)
+            audio = np.pad(samples[:end], (0, 128))
+            frames = [audio[i:i+512] for i in range(0, len(audio), 512)]
+            for i in range(len(frames)):
+                worker.hear(None, 1. - (len(frames) - i - 1) * .032, voiced=True)
+            worker.submit(frames, 1.)
+            self.assertTrue(select.select([worker.channel], [], [], 2)[0])
+            worker.hear(None, 1.032)
+            self.assertEqual(worker.sound, expected, name)

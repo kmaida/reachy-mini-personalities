@@ -16,14 +16,34 @@ A quiet voice or a new direction alone never discards a line. Recent
 directions from answered turns expire after 30 seconds. Multiple positions
 can be familiar. No identity is assigned.
 
-The optional Mac helper uses one local window near the end of doubtful
-speech. To build it from this directory, run
+## Shared Apple SoundAnalysis worker
+
+Build once on the Mac from this directory, before starting RMO.
 
     mkdir -p .build
-    swiftc -O sound.swift -o .build/turn-sound
+    swiftc -O sound.swift -o .build/sound-shared
 
-This leaves the idle antenna helper at `.build/sound` alone. A missing or
-slow helper yields unknown. A strong music or environmental label raises
+One persistent process handles both idle antenna reactions and turn evidence.
+It reuses Apple's model request with a fresh analyzer per independent window.
+The one-byte response carries the idle bit and a two-bit category. The listener
+uses only the part it requested. Without this build, an existing `.build/sound`
+still handles idle reactions only. RMO no longer launches `.build/turn-sound`.
+
+For a turn with enough voiced audio, the listener submits once per pause
+128 ms after the last voiced frame. It uses up to 16,384 mono Float32 samples
+ending 120 ms past that frame and pads short windows on the right. This
+tracks sample positions even if input chunks arrive in bursts. Naps, playback
+and echo, protected announcements and gaps over 200 ms break the window.
+Only the clean suffix after a playback interruption can contribute.
+
+The listener polls the nonblocking socket on subsequent frames. One request
+can be in flight. Busy means skip, and a result 160 ms late or older is
+unknown. Renewed speech or a window break invalidates pending and completed
+turn evidence. Only the final pause's verdict travels with that turn. A short
+write, disconnect, invalid reply or two-second stall disables the helper for
+the session. There is no synchronous fallback. No audio or labels are saved.
+
+A strong music or environmental label raises
 the score improvement needed for a correction. RMO can also resume an
 interrupted reply over a short failed laugh-like transcript if the helper
 detects a nonverbal event and an unprompted decode returns no words.
@@ -55,7 +75,7 @@ or a reset. A result arriving 160 ms or more after submission is ignored. If a w
 stalls for two seconds while listening, disconnects or fails to start, the
 existing Apple checks continue alone. No reply waits for the worker.
 
-After the original gate, the correction check only launches Apple when
+After the original gate, the correction check only consults the Apple verdict when
 the proposed edit meets the normal margin but falls short of the stricter
 0.40 margin. If Apple reports unknown and YAMNet's strongest
 class is a listed background sound at 0.90 or higher, with all six speech
@@ -77,7 +97,7 @@ setup step uses public downloads. RMO never fetches the model at runtime.
 The worker verifies the model SHA-256 before loading it. Run the offline
 checks from this folder with
 
-    PYTHONPATH=tests HF_HUB_OFFLINE=1 .venv/bin/python -B -m unittest test_yamnet test_hearing test_gate
+    PYTHONPATH=tests HF_HUB_OFFLINE=1 .venv/bin/python -B -m unittest test_ambient test_yamnet test_hearing test_gate
 
 The real model check skips if the optional installation is absent. To
 disable YAMNet, move .build/yamnet out of that path before launching RMO.

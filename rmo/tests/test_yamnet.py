@@ -171,6 +171,7 @@ class GateOrder(_App):
         def flagged(ears, *args, **kwargs):
             turn = original(ears, *args, **kwargs)
             if turn is not None:
+                turn.sound = Sound.SPEECH
                 turn.yamnet_background = True
             return turn
 

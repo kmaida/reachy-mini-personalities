@@ -83,11 +83,11 @@ import numpy as np
 
 from audio import resample
 
-from .ambient import Ambient
+from .ambient import Ambient, Sound
 from .gate import has_name, only_name, thinking_sound
 from .robot_audio import RobotAudio
 from .words import Words
-from .yamnet import Yamnet
+from .yamnet import TAIL, Yamnet
 
 log = logging.getLogger("rmo.listen")
 
@@ -230,6 +230,7 @@ class Turn:
     alternative: Written | None = None  # reuse a local check, never a gate input
     reviewed: bool = False
     yamnet_background: bool | None = None  # True background, False speech, None abstention
+    sound: Sound = Sound.UNKNOWN
 
 
 def hint(words: str) -> str:
@@ -514,13 +515,12 @@ class Listener:
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
                 power = float(np.mean(np.square(frame)))
+                eligible = self.head_start and not mic.echoing and not mic.hold
                 if self.yamnet is not None:
-                    eligible = self.head_start and not mic.echoing and not mic.hold
                     self.yamnet.hear(frame if eligible else None, now, p >= SPEECH_PROB)
                 if self.ambient is not None:
-                    idle = (self.head_start and not music and not mic.echoing and not mic.answering
-                            and not mic.hold and not self.busy and p < QUIET_PROB)
-                    self.ambient.hear(frame if idle else None, now)
+                    idle = eligible and not music and not mic.answering and not self.busy and p < QUIET_PROB
+                    self.ambient.hear(frame if idle else None, now, eligible=eligible, voiced=p >= SPEECH_PROB)
                 if p < QUIET_PROB and not mic.echoing:
                     room.append(power)
                 if p < SPEECH_PROB and run >= NEAR_MISS_FRAMES and mic.echoing and not music:
@@ -551,6 +551,7 @@ class Listener:
                         paused = False
                         self.hearing = True
                         frames = list(pre) if interrupted else list(pre)[-(run + PRE_ROLL_FRAMES):]
+                        last_voice_frame = len(frames)
                         began = now - len(frames) * FRAME_S
                     continue
                 frames.append(frame)
@@ -563,10 +564,15 @@ class Listener:
                     quiet = 0
                     taken = None
                     last_voiced = now
+                    last_voice_frame = len(frames)
                 elif p < QUIET_PROB:
                     quiet += 1
                 # A draft stands only while every frame after it is quiet.
                 calm = calm + 1 if p < QUIET_PROB else 0
+                # Speculate during the pause, before Whisper gets its draft.
+                if (self.ambient is not None and len(frames) - last_voice_frame == TAIL
+                        and voiced * FRAME_S >= MIN_SPEECH_S):
+                    self.ambient.submit(frames, now)
                 # An opening, once per turn, and not in a pause: that may be the line's
                 # end, with a draft on its way that mustn't wait behind this. Not for a
                 # line said over RMO, which RMO is turned to already, nor during a nap.
@@ -590,6 +596,7 @@ class Listener:
                         self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
                                              began, draft, loud_db=db(loud / voiced),
                                              room_db=db(float(np.median(room))) if room else None,
+                                             sound=self.ambient.sound if self.ambient else Sound.UNKNOWN,
                                              yamnet_background=self.yamnet.background if self.yamnet else None))
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)

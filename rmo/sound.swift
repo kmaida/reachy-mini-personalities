@@ -1,9 +1,7 @@
-// One independent window of mono Float32 PCM in, one reaction byte out.
+// One independent window of mono Float32 PCM in, one packed byte out.
 // No microphone or files. Labels stay inside this process.
 import AVFoundation
 import SoundAnalysis
-
-let context = CommandLine.arguments.contains("--context")
 
 final class Result: NSObject, SNResultsObserving {
     let done = DispatchSemaphore(value: 0)
@@ -11,8 +9,7 @@ final class Result: NSObject, SNResultsObserving {
     var evidence: UInt8 = 0
     func request(_ request: SNRequest, didProduce result: SNResult) {
         guard let top = (result as? SNClassificationResult)?.classifications.first else { return }
-        if context {
-            guard top.confidence >= 0.90 else { return }
+        if top.confidence >= 0.90 {
             switch top.identifier {
             case "speech": evidence = 1
             case "music", "singing", "choir_singing": evidence = 2
@@ -22,7 +19,6 @@ final class Result: NSObject, SNResultsObserving {
                 evidence = 3
             default: break
             }
-            return
         }
         switch top.identifier {
         case "knock": react = top.confidence >= 0.99  // footsteps sometimes resemble knocks
@@ -55,6 +51,6 @@ while true {
         analyzer.analyze(buffer, atAudioFramePosition: 0)
         analyzer.completeAnalysis()
         guard result.done.wait(timeout: .now() + 2) == .success else { exit(1) }
-        FileHandle.standardOutput.write(Data([context ? result.evidence : (result.react ? 1 : 0)]))
+        FileHandle.standardOutput.write(Data([(result.evidence << 1) | (result.react ? 1 : 0)]))
     }
 }

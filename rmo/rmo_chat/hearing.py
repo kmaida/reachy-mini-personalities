@@ -2,14 +2,10 @@
 
 import logging
 import re
-import subprocess
 from collections import deque
 from dataclasses import dataclass
-from enum import IntEnum
 
-import numpy as np
-
-from .ambient import HELPER
+from .ambient import Sound
 from .ear import asks_to_listen
 from .gate import (
     asks_to_look,
@@ -23,30 +19,9 @@ from .gate import (
 from .listen import RATE, Listener, Turn, Written, too_many_words
 
 
-class Sound(IntEnum):
-    UNKNOWN = 0
-    SPEECH = 1
-    MUSIC = 2
-    EVENT = 3
-
-
 def evidence(turn: Turn) -> Sound:
-    """One window ending just after the last voiced frame, including any pauses.
-    The independent helper has no network client, file output or microphone."""
-    size = 16384
-    end = min(len(turn.audio), round((turn.speech_end - turn.started + .12) * RATE))
-    if end <= 0:
-        return Sound.UNKNOWN
-    samples = np.zeros(size, dtype=np.float32)
-    window = turn.audio[max(0, end - size):end]
-    samples[:len(window)] = window
-    try:
-        result = subprocess.run([HELPER.with_name("turn-sound"), "--context"],
-                                input=samples.tobytes(), stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, env={}, timeout=.45, check=True)
-        return Sound(result.stdout[0]) if len(result.stdout) == 1 else Sound.UNKNOWN
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return Sound.UNKNOWN
+    """Only the listener's completed snapshot for this turn. Never wait for a worker."""
+    return turn.sound
 
 
 def retry(turn: Turn, first: Written) -> Written | None:
@@ -174,7 +149,7 @@ class Hearing:
         self.stats.higher_score += int(other.score > text.score)
         margin = .15 if distance is not None and distance <= 12 else .20
         revised = correction(text, other, len(turn.audio) / RATE, margin)
-        # Only launch SoundAnalysis if its stricter margin could change the choice.
+        # Only consult SoundAnalysis if its stricter margin could change the choice.
         if revised is text:
             return text
         if other.score < text.score + .40:
