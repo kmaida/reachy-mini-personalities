@@ -341,6 +341,11 @@ class RMOChat(ReachyMiniApp):
                     hearing.places.clear()
 
             brain.on_social = coordinate
+        lessons = None
+        if teaching is not None:
+            from .voice_lessons import VoiceLessons
+            lessons = VoiceLessons(teaching)
+            log.info("voice movement lessons available")
         hearing = Hearing()
         stats = hearing.stats
         napping = False
@@ -371,18 +376,23 @@ class RMOChat(ReachyMiniApp):
                         or (available and not napping and brain.has_trivia_news)
                         or (available and dance is not None and dance.news(time.monotonic()) is not None))
 
-            def busy():
+            def lesson_busy():
                 return (stop_event.is_set() or napping or not available or listener.dead or listener.busy
-                        or mic.speaking or gate.open_until > time.monotonic() or brain.guessing
-                        or (dance is not None and dance.on) or due())
+                        or bool(waiting) or brain.guessing or (dance is not None and dance.on) or due())
+
+            def busy():
+                return lesson_busy() or mic.speaking or gate.open_until > time.monotonic() or lessons.pending()
 
             def while_idle():
                 if teaching is not None:
+                    lessons.pending()  # expire abandoned demonstrations even in silence
                     teaching.poll(busy)
                 return due()
 
             turn = waiting.popleft() if waiting else listener.next_turn(stop_event, or_when=while_idle)
             if turn is None:
+                if lessons:
+                    lessons.reset()
                 if stop_event.is_set() or listener.dead:
                     break
                 if timers.due(PREPARE_S):
@@ -455,6 +465,8 @@ class RMOChat(ReachyMiniApp):
                 log.info("heard %.1fs of speech but no words", turn.voiced_s)
                 continue
             if order == "sleep":
+                if lessons:
+                    lessons.reset()
                 log.info("told to nap: sleeping until the wake phrase")
                 if social and intent(text) == "quiet":
                     brain.boundary(text, turn.audio, eyes)
@@ -496,6 +508,19 @@ class RMOChat(ReachyMiniApp):
             # RMO looked up at its name as this line began, but the whole line was written down without it.
             if why is None and not ambiguous_name(text) and listener.name_began(turn):
                 why = "name"
+            command = None
+            if lessons and not dancing:
+                # Literal RMO is sometimes transcribed as initials. Keep this
+                # extra spelling local to explicit movement commands.
+                initials = text.lower().lstrip().startswith(("rmo ", "rmo,", "r.m.o.", "hey rmo ", "hey rmo,"))
+                addressed = why == "name" or turn.started < called_until or initials
+                command = lessons.command(text, addressed)
+                if command and not getattr(text, "doubtful_name", False):
+                    why = "movement lesson"
+                else:
+                    command = None
+                    if not only_name(text):
+                        lessons.reset()
             if why is None:
                 log.info("heard %d words without RMO's name: not sent", len(text.split()))
                 continue
@@ -503,6 +528,8 @@ class RMOChat(ReachyMiniApp):
                 kind = intent(text, social.may_decline)
                 if kind in ("quiet", "decline", "depart", "stop") and not (
                         kind == "stop" and dancing and stop_dancing(text)):
+                    if lessons:
+                        lessons.reset()
                     motion.cancel()
                     motion.attend(turn.started)
                     brain.boundary(text, turn.audio, eyes)
@@ -559,6 +586,20 @@ class RMOChat(ReachyMiniApp):
                 self._say(mic, motion, voice, line)
                 brain.spoke_at = time.monotonic()
                 gate.spoke(brain.spoke_at, brain.guessing)
+                continue
+            if command:
+                # Keep lesson words and names out of conversation logs and model requests.
+                if lesson_busy():
+                    lessons.reset()
+                    if available and brain.guessing:
+                        self._say(mic, motion, voice, "Let's finish the game first.")
+                    continue
+                gate.close()
+                called_until = 0.
+                answered = None
+                lessons.turn(command, lambda line: self._say(mic, motion, voice, line),
+                             mic, motion, lesson_busy, SAMPLE_RATE)
+                log.info("voice movement command handled")
                 continue
             # Only review words after the original passed every gate and local command check.
             where = motion.direction(turn.started, turn.speech_end)

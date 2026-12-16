@@ -1,4 +1,17 @@
-# Movement Studio for RMO
+# Teach RMO a movement by voice
+
+Josh can teach, save and replay a movement without a computer. Movement Studio is an optional Mac window for visual previews, editing and deletion.
+
+1. Say **“Armo, I want to teach you a move.”** Face RMO alone in good light. Keep the area around RMO clear.
+2. After the beep, hold still for half a second. Demonstrate a slow nod, side-to-side shake or tilt. Return to center and pause before four seconds are up.
+3. Listen for the gesture RMO recognized. If it is wrong, say **“Try again”** or **“Cancel.”** If a slower replay is needed RMO describes the duration before saving. Timing changes preserve the relative pauses and peaks.
+4. Say **“Save it as Moon Walk.”** Choose a short, distinctive name. A duplicate name cannot overwrite a saved move.
+5. RMO describes the saved motion. With clear space and someone able to stop the robot, say **“Yes, replay it.”** A confirmation plays it once. Say **“Stop”** to interrupt.
+6. Later, say **“Armo, replay Moon Walk.”** Listen to the description and confirm again. Saved movements survive restarts.
+
+The spoken commands use the household wake and follow-up rules. They are shared household controls, not speaker authentication. A pending demonstration or replay confirmation expires after 30 seconds. New speech cancels active capture or playback. If another conversation interrupts the lesson, start again. A lesson cannot override quiet mode, a nap, a game, a dance or an alarm.
+
+## Deployment history
 
 The household app loaded release `df6458b` on December 16 at 15:09 EST. Calibrated gestures, teaching, preview and saving are enabled. At 15:14 EST the app restarted with physical replay enabled for nods, shakes and tilts. Each replay requires confirmation in Movement Studio. The first in-room demonstration and physical replay remain unverified. The previous household source is committed at `d257302`.
 
@@ -6,7 +19,7 @@ The household app loaded release `df6458b` on December 16 at 15:09 EST. Calibrat
 
 From the rmo directory on the Mac, run `.venv/bin/python -B -m rmo_chat.teach --demo`. Choose Nod, Shake or Tilt in the dropdown. The simulated head and timeline show direction, pauses and rhythm. Use Seconds and Retime to try another duration. Demo data lives in a temporary directory. Demo mode never connects to RMO.
 
-## How Josh teaches a movement
+## Optional desktop controls
 
 Teaching is on by default with the household social and gentle settings. On the Mac running RMO, double-click [Movement Studio.command](../Movement%20Studio.command) in Finder under the same account. From the rmo directory you can also run `.venv/bin/python -B -m rmo_chat.teach`. The app and studio communicate over a Unix socket in the account's private directory. Anyone with access to that account can operate the controls. There is no network listener or remote command API.
 
@@ -28,6 +41,10 @@ The daemon restarted the app for deployment and again for replay activation. The
 - For the first physical test, try one slow nod. Check direction, rhythm, comfort and neutral return. Stop for noise, jitter, contact or unexpected behavior. Check shake and tilt individually. Each axis peaks at 7° from neutral.
 - To withdraw replay, stop the session and clear the replay list. To withdraw teaching entirely, set `RMO_IMITATION=0` and clear the replay list. Restart the app to load changed settings. Restore the saved baseline for a complete source rollback. Saved movements stay private and can be deleted in the studio.
 
+## Voice regression checks
+
+The voice release uses fingerprint `d41d66285fb1e9496907a6a287404972afebaf682b36b1816f075becd8c4504e`. The previous app revision is `7aa4063`. Tests use synthetic frames, scripted transcriptions and simulated motion. Actual recognition, camera timing and physical imitation still need an in-room demonstration.
+
 ## Offline evidence
 
 See the [visibility comparison](REVIEW.md) for all 53 current gestures and the larger-motion experiments. Replay can reject a quick gesture even if the studio can preview it. Use the suggested duration with Retime and review it again. Capture lasts four seconds. Edited playback can last two to nine seconds.
@@ -44,7 +61,7 @@ Reproduce the focused checks and audit from the candidate rmo directory in an of
 unset RMO_IMITATION_REPLAY
 export RMO_IMITATION=1
 export HF_HUB_OFFLINE=1 RMO_SOCIAL=1 RMO_EXPRESSION=1 RMO_GENTLE_MOTION=1 RMO_PHASE_1B1=1
-PYTHONPATH=tests .venv/bin/python -B -m unittest test_household_launch test_household_context test_social test_gate test_expression_motion test_phase1b1 phase1b.test_preflight phase1b1.test_imitation phase1b1.test_release test_imitation_engine test_imitation_session
+PYTHONPATH=tests .venv/bin/python -B -m unittest test_household_launch test_household_context test_social test_gate test_expression_motion test_phase1b1 phase1b.test_preflight phase1b1.test_imitation phase1b1.test_release test_imitation_engine test_imitation_session test_voice_lessons test_app_updates
 .venv/bin/python -B -m imitation.visibility
 .venv/bin/python -B -m phase1b.motion_validation
 .venv/bin/python -B -m phase1b.transition_validation

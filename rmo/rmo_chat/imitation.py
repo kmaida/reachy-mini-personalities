@@ -1,4 +1,4 @@
-"""Owner-local teaching. Called only while the app is waiting for a turn.
+"""Local teaching from a gated voice command or an idle desktop request.
 
 One bounded request at a time. No listener or worker survives the app. No
 remote commands, model calls, voice enrolment or access to household memory.
@@ -157,7 +157,7 @@ class Teaching:
                 req = json.loads(raw)
                 if not isinstance(req, dict) or not 0 <= time.monotonic() - req["at"] <= .75:
                     raise Cancelled
-                self._handle(conn, req, busy)
+                self.perform(req, busy, conn=conn)
             except Exception as exc:
                 # No socket data, private names, pixels or detector errors in logs.
                 try:
@@ -168,8 +168,15 @@ class Teaching:
                 except OSError:
                     pass
 
-    def _handle(self, conn, req, busy):
-        if busy() or select.select([conn], [], [], 0)[0]:
+    def perform(self, req, busy, *, conn=None, cue=None):
+        """Share motion reservation, verification and cancellation across both interfaces."""
+        readers = [] if conn is None else [conn]
+
+        def notify(**values):
+            if conn is not None:
+                conn.sendall(packet(**values))
+
+        if busy() or select.select(readers, [], [], 0)[0]:
             raise Cancelled
         action = req["action"]
         move = None
@@ -190,7 +197,7 @@ class Teaching:
             move = compile_move(entry.curve, replay=True)
         else:
             raise Cancelled
-        if busy() or select.select([conn], [], [], 0)[0]:
+        if busy() or select.select(readers, [], [], 0)[0]:
             raise Cancelled
         window = self.motion.reserve_lesson(move, time.monotonic())
 
@@ -198,38 +205,42 @@ class Teaching:
             while True:
                 left = until - time.monotonic()
                 if (busy() or window.cancelled or time.monotonic() >= window.deadline
-                        or select.select([conn], [], [], min(.02, max(0., left)))[0]):
+                        or select.select(readers, [], [], min(.02, max(0., left)))[0]):
                     raise Cancelled
                 if left <= 0:
                     return
 
         try:
             deadline = time.monotonic() + 4.
-            conn.sendall(packet(state="settling"))
+            notify(state="settling")
             while not window.ready:
                 if time.monotonic() >= deadline:
                     raise ValueError("Could not verify a steady pose.")
                 checkpoint(time.monotonic() + .02)
             if move is None:
-                start = time.monotonic() + 3.
-                conn.sendall(packet(state="countdown", start=start, duration=CAPTURE_SECONDS))
-                checkpoint(start)
+                if cue is not None:
+                    cue(checkpoint)
+                else:
+                    start = time.monotonic() + 3.
+                    notify(state="countdown", start=start, duration=CAPTURE_SECONDS)
+                    checkpoint(start)
                 if not window.ready:
                     raise Cancelled
                 curve = capture(self.camera, self.detector, checkpoint)
                 checkpoint(time.monotonic())
-                conn.sendall(packet(state="review", curve=asdict(curve)))
+                notify(state="review", curve=asdict(curve))
+                return curve
             else:
                 checkpoint(time.monotonic())
                 if version() != saved or self.store.get(entry.id) != entry:
                     raise Cancelled
                 start = time.monotonic()
-                conn.sendall(packet(state="playing", start=start, duration=move.duration))
+                notify(state="playing", start=start, duration=move.duration)
                 window.start(start)
                 while not window.finished:
                     checkpoint(time.monotonic() + .02)
                     if not window.finished and version() != saved:
                         raise Cancelled
-                conn.sendall(packet(state="finished"))
+                notify(state="finished")
         finally:
             self.motion.release_lesson(window)

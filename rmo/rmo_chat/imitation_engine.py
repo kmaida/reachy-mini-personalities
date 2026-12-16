@@ -131,6 +131,7 @@ class _Move:
     _axis: str
     _spline: PchipInterpolator
     retime_hint: str
+    minimum_seconds: float
 
     def degrees(self, t: float) -> float:
         return float(self._spline(min(self.duration, max(0., _number(t)))))
@@ -169,6 +170,7 @@ def compile_move(curve: Curve, *, replay=False) -> _Move:
     # An interruption can remove the full velocity in one 50 Hz tick.
     # Keep editing available so the owner can choose a slower duration.
     hint = ""
+    seconds = curve.duration
     if peak_speed * 50 > 650:
         # Uniform retiming scales velocity inversely. Round up to a usable tenth.
         seconds = math.ceil(10 * curve.duration * peak_speed * 50 / 650) / 10
@@ -176,7 +178,7 @@ def compile_move(curve: Curve, *, replay=False) -> _Move:
                 if seconds <= MAX_REPLAY_SECONDS else "Teach a slower or simpler gesture for replay.")
         if replay:
             raise ValueError(hint)
-    return _Move(curve.duration, axis, spline, hint)
+    return _Move(curve.duration, axis, spline, hint, seconds)
 
 
 def retime(curve: Curve, duration: float) -> Curve:
