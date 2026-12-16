@@ -83,11 +83,11 @@ import numpy as np
 
 from audio import resample
 
-from .ambient import Ambient, Sound
+from .ambient import PAUSE_FRAMES, Ambient, Sound
 from .gate import has_name, only_name, thinking_sound
-from .robot_audio import RobotAudio
+from .robot_audio import ECHO_TAIL_S, RobotAudio
 from .words import Words
-from .yamnet import TAIL, Yamnet
+from .yamnet import Yamnet
 
 log = logging.getLogger("rmo.listen")
 
@@ -487,6 +487,7 @@ class Listener:
         pre = deque(maxlen=BARGE_IN_FRAMES + round(BARGE_IN_PRE_ROLL_S / FRAME_S))
         frames: list[np.ndarray] = []
         pending = np.zeros(0, dtype=np.float32)
+        echo_frames = 0  # classifier-only echo tail after interrupted playback
         run = 0  # voiced frames in a row
         started = interrupted = opened = False
         voiced = quiet = 0
@@ -515,7 +516,9 @@ class Listener:
                 p = float(self.vad(self._torch.from_numpy(frame), RATE).item())
                 now = time.monotonic()
                 power = float(np.mean(np.square(frame)))
-                eligible = self.head_start and not mic.echoing and not mic.hold
+                eligible = self.head_start and not echo_frames and not mic.echoing and not mic.hold
+                if echo_frames:
+                    echo_frames -= 1
                 if self.yamnet is not None:
                     self.yamnet.hear(frame if eligible else None, now, p >= SPEECH_PROB)
                 if self.ambient is not None:
@@ -540,6 +543,10 @@ class Listener:
                 if (talking or mic.answering) and run >= BARGE_IN_FRAMES and not music and mic.stop():
                     log.info("someone spoke over RMO: stopped talking" if talking else
                              "someone spoke while RMO was working on its answer: keeping it back")
+                    if talking:
+                        # stop() clears the playback clock. Exclude residual echo
+                        # from both classifiers without delaying VAD or Whisper.
+                        echo_frames = math.ceil(ECHO_TAIL_S / FRAME_S)
                     interrupted, talking = True, False
                 mic.duck(self._possible_speech and DUCK_FRAMES <= run < BARGE_IN_FRAMES)
                 if not started:
@@ -570,7 +577,7 @@ class Listener:
                 # A draft stands only while every frame after it is quiet.
                 calm = calm + 1 if p < QUIET_PROB else 0
                 # Speculate during the pause, before Whisper gets its draft.
-                if (self.ambient is not None and len(frames) - last_voice_frame == TAIL
+                if (self.ambient is not None and len(frames) - last_voice_frame == PAUSE_FRAMES
                         and voiced * FRAME_S >= MIN_SPEECH_S):
                     self.ambient.submit(frames, now)
                 # An opening, once per turn, and not in a pause: that may be the line's

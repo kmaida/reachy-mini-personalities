@@ -17,18 +17,16 @@ from rmo_chat.listen import Listener, Written
 class Counters(unittest.TestCase):
     def test_only_definite_comparisons_and_no_decision_change(self):
         hearing = Hearing()
-        with patch.object(Listener, "_write_down", return_value=reading("Why are hats purple?", -.55)), \
-                patch("rmo_chat.hearing.evidence") as apple:
-            for opinion, apple.return_value, edited in [
+        with patch.object(Listener, "_write_down", return_value=reading("Why are hats purple?", -.55)):
+            for opinion, sound, edited in [
                 (None, Sound.SPEECH, True), (False, Sound.SPEECH, True),
                 (True, Sound.SPEECH, True), (False, Sound.EVENT, False),
                 (True, Sound.UNKNOWN, False), (None, Sound.UNKNOWN, True),
             ]:
-                turn = line()
+                turn = line(sound=sound)
                 turn.yamnet_background = opinion
                 original = reading(score=-.81)
                 self.assertEqual(hearing.review(turn, original, None) != original, edited)
-        self.assertEqual(apple.call_count, 6)
         s = hearing.stats
         self.assertEqual((s.retries, s.higher_score, s.edits), (6, 6, 4))
         self.assertEqual((s.comparisons, s.disagreements), (3, 2))

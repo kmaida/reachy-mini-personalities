@@ -19,11 +19,6 @@ from .gate import (
 from .listen import RATE, Listener, Turn, Written, too_many_words
 
 
-def evidence(turn: Turn) -> Sound:
-    """Only the listener's completed snapshot for this turn. Never wait for a worker."""
-    return turn.sound
-
-
 def retry(turn: Turn, first: Written) -> Written | None:
     if not turn.reviewed:
         turn.reviewed = True
@@ -43,7 +38,7 @@ def incidental(turn: Turn, text: str) -> bool:
             and turn.voiced_s <= .85 and turn.name_in is None
             and re.fullmatch(r"(?:ha|heh)(?:[ ,.-]*(?:ha|heh)){0,3}[.!?, ]*", text, re.IGNORECASE)):
         return False
-    if evidence(turn) != Sound.EVENT:
+    if turn.sound != Sound.EVENT:
         return False
     other = retry(turn, text)
     return other is not None and str(other) == ""
@@ -153,7 +148,7 @@ class Hearing:
         if revised is text:
             return text
         if other.score < text.score + .40:
-            sound = evidence(turn)
+            sound = turn.sound
             background = sound in (Sound.MUSIC, Sound.EVENT)
             if sound != Sound.UNKNOWN and turn.yamnet_background is not None:
                 self.stats.comparisons += 1

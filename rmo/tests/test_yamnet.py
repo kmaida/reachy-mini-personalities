@@ -153,13 +153,11 @@ class SecondOpinion(unittest.TestCase):
         good = reading(score=-.2)
         weak = reading(score=-.81)
         alternate = reading("Why are hats purple?", -.55)
-        with patch.object(Listener, "_write_down", return_value=alternate) as decode, \
-                patch("rmo_chat.hearing.evidence", return_value=Sound.UNKNOWN) as apple:
+        with patch.object(Listener, "_write_down", return_value=alternate) as decode:
             self.assertIs(hearing.review(turn, good, None), good)
             decode.assert_not_called()
-            apple.assert_not_called()
             self.assertIs(hearing.review(turn, weak, None), weak)
-            apple.return_value = Sound.SPEECH
+            turn.sound = Sound.SPEECH
             self.assertEqual(hearing.review(turn, weak, None), alternate)
             decode.assert_called_once()
 

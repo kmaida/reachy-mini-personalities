@@ -12,7 +12,7 @@ MODEL = RUNTIME / "yamnet.tflite"
 PYTHON = RUNTIME / "bin" / "python"
 SAMPLES = 15600  # 975 ms at 16 kHz
 VOTES = {b"\x00": None, b"\x01": True, b"\x02": False}  # unknown, background, speech
-TAIL = 4  # 128 ms after the last voiced frame, before the 320 ms Whisper draft
+TAIL = 4  # 128 ms after the last voiced frame, before the Whisper draft
 
 
 class Yamnet:

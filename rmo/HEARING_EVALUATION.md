@@ -90,3 +90,37 @@ Both revised paths use the same cached result measurement. There was no
 second decode, network, Claude, speaker, microphone or robot. This isolates
 the classifier cost and does not measure live end-to-end latency. Small
 samples and machine load limit the precision of tail estimates.
+
+### Pause scheduling and interrupted playback follow-up
+
+Apple now submits at 256 ms. YAMNet stays at 128 ms. The table counts
+Apple requests for one synthetic turn containing four equal internal pauses
+and one closing pause. Each voiced segment lasted 480 ms.
+
+| Internal pause | 128 ms submission | 224 ms submission | 256 ms submission |
+|---|---:|---:|---:|
+| 96 ms | 1 | 1 | 1 |
+| 128 or 192 ms | 5 | 1 | 1 |
+| 224 ms | 5 | 5 | 1 |
+| 256 or 288 ms | 5 | 5 | 5 |
+
+At 256 ms the listener can poll once before issuing its earliest Whisper
+draft at 288 ms. The draft never waits. The previous 320 ms comment in
+YAMNet was inaccurate. The listener rounds 300 ms to nine 32 ms frames.
+The earlier conversation proxy used a fixed six-frame interval and remains
+a proxy. We did not measure a new end-to-end conversation speedup.
+
+Replaying the same 61 local clips twice with frame-aligned endpoints gave
+identical Apple verdict sequences at all three schedules. With simultaneous
+local Whisper and Qwen generation, warm median / p95 request latency was
+19.8 / 21.1 ms before and 20.1 / 22.0 ms after. Helper CPU per request was
+18.3 and 18.6 ms respectively. All 121 warm results in the final run arrived
+within 32 ms. First use took 73 ms. Slow results can still miss the draft
+or expire. The savings depend on the frequency of short pauses in practice.
+
+Across 2,210 synthetic combinations of turn length and clean suffix length,
+the new timing preserved the prior 120 ms audio endpoint and padding or
+abstained when no clean speech remained. A playback interruption now excludes
+the next 13 frames from both classifiers, which can remove evidence for short
+interruptions. Tests verified the interruption still stops playback and the
+listener retains the voiced frames. Actual room echo was not measured.

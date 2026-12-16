@@ -30,11 +30,15 @@ uses only the part it requested. Without this build, an existing `.build/sound`
 still handles idle reactions only. RMO no longer launches `.build/turn-sound`.
 
 For a turn with enough voiced audio, the listener submits once per pause
-128 ms after the last voiced frame. It uses up to 16,384 mono Float32 samples
+256 ms after the last voiced frame, one frame before the earliest Whisper
+draft. Shorter pauses cost no Apple inference. It uses up to 16,384 mono Float32 samples
 ending 120 ms past that frame and pads short windows on the right. This
 tracks sample positions even if input chunks arrive in bursts. Naps, playback
 and echo, protected announcements and gaps over 200 ms break the window.
-Only the clean suffix after a playback interruption can contribute.
+After an interruption cuts playback short, both classifiers skip another
+13 frames (416 ms, the 400 ms echo tail rounded up). If speech ends within
+that interval, they abstain. Stopping a reply still in preparation adds no
+echo guard when playback is quiet. VAD and Whisper keep the full turn.
 
 The listener polls the nonblocking socket on subsequent frames. One request
 can be in flight. Busy means skip, and a result 160 ms late or older is
@@ -64,8 +68,8 @@ The optional worker runs on this Mac in a separate Python process with one
 LiteRT inference thread. It reuses the listener's mono 16 kHz audio. It has
 no microphone client, network client, transcript, identity, cloud credentials
 or audio log. The listener keeps rolling audio in memory and sends the last
-975 ms once per pause, 128 ms after the last voiced frame. This aligns
-the window with the Apple helper before the Whisper draft. During naps,
+975 ms once per pause, 128 ms after the last voiced frame. Apple submits
+later but uses audio ending just 8 ms earlier. During naps,
 playback and its echo, and protected announcements the listener clears the
 window. A gap over 200 ms also resets it.
 

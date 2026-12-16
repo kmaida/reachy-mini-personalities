@@ -7,10 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .yamnet import TAIL
-
 HELPER = Path(__file__).resolve().parents[1] / ".build" / "sound-shared"
-WINDOW = 32  # 512-sample VAD frames, 1.024 s at 16 kHz
+WINDOW = 32  # VAD frames, 1.024 s at 16 kHz
+WINDOW_SAMPLES = 16_384  # fixed PCM input size in sound.swift
+TAIL_SAMPLES = 1920  # 120 ms after the last voice, independent of submission time
+PAUSE_FRAMES = 8  # 256 ms
 COOLDOWN_S = 30
 
 
@@ -61,17 +62,15 @@ class Ambient:
 
     def submit(self, frames, now):
         """A single turn window. Drop it if the idle request is still running."""
-        if self.disabled or not self.shared or self.pending is not None:
+        if self.disabled or not self.shared or self.pending is not None or self.clean <= PAUSE_FRAMES:
             return
-        # Four 32 ms frames include 128 samples beyond the old 120 ms tail.
-        # Keep the original right padding on short turns. Never include echo.
-        if self.clean <= TAIL:
-            return
-        audio = np.concatenate(frames[-min(self.clean, WINDOW + 1):])
-        end = len(audio) - (TAIL * 512 - 1920)
-        samples = audio[max(0, end - 16384):end]
-        if samples.size < 16384:
-            samples = np.pad(samples, (0, 16384 - samples.size))
+        # Limit the copy to a single window plus the pause. The classifier
+        # always sees the same 120 ms tail, even when we submit later.
+        audio = np.concatenate(frames[-min(self.clean, WINDOW + PAUSE_FRAMES):])
+        end = len(audio) - (PAUSE_FRAMES * frames[-1].size - TAIL_SAMPLES)
+        samples = audio[max(0, end - WINDOW_SAMPLES):end]
+        if samples.size < WINDOW_SAMPLES:
+            samples = np.pad(samples, (0, WINDOW_SAMPLES - samples.size))
         self._send(samples, now, "turn")
 
     def _poll(self, now):
@@ -85,7 +84,6 @@ class Ambient:
         self.pending = None
         if not result or result[0] > 7:
             raise OSError
-        # None marks a cancelled request. Drain it without reusing either verdict.
         if kind == "turn" and now - sent < .16:
             self.sound = Sound(result[0] >> 1)
         elif kind == "idle" and result[0] & 1 and sent >= self.next_at and now - sent < .5:
@@ -107,8 +105,9 @@ class Ambient:
             self.clean += 1
         if voiced or not eligible or gap:
             self.sound = Sound.UNKNOWN
-            if self.pending is not None and self.pending[1] == "turn":
-                self.pending = self.pending[0], None
+            if self.pending is not None and self.pending[1] != "discard":
+                # Still drain the byte before accepting another request.
+                self.pending = self.pending[0], "discard"
         idle = frame is not None and self.motion.idle and not (self.frames and gap)
         if not idle:
             self.frames.clear()

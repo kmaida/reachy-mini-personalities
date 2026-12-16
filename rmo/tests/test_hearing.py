@@ -12,9 +12,9 @@ from test_timers import _App
 
 from audio import resample
 from rmo_chat.app import RMOChat
-from rmo_chat.ambient import HELPER, Ambient
-from rmo_chat.hearing import Hearing, Sound, correction, evidence, incidental
-from rmo_chat.listen import RATE, Listener, Turn, Written
+from rmo_chat.ambient import HELPER, PAUSE_FRAMES, Ambient
+from rmo_chat.hearing import Hearing, Sound, correction, incidental
+from rmo_chat.listen import FRAME, RATE, Listener, Turn, Written
 
 
 def reading(words="Why are cats purple?", score=-.92):
@@ -24,8 +24,8 @@ def reading(words="Why are cats purple?", score=-.92):
     return text
 
 
-def line(start=10, interrupted=False):
-    return Turn(np.zeros(2 * RATE, dtype="f"), start + 1, .6, interrupted, start)
+def line(start=10, interrupted=False, sound=Sound.UNKNOWN):
+    return Turn(np.zeros(2 * RATE, dtype="f"), start + 1, .6, interrupted, start, sound=sound)
 
 
 class Review(unittest.TestCase):
@@ -34,8 +34,6 @@ class Review(unittest.TestCase):
         self.first = reading()
         self.other = reading("Why are hats purple?", -.25)
         self.turn = line()
-        self.sound = patch("rmo_chat.hearing.evidence", return_value=Sound.UNKNOWN).start()
-        self.addCleanup(patch.stopall)
 
     def test_cached_model_without_prompt_or_sampling_only_once(self):
         whisper = Mock()
@@ -71,7 +69,6 @@ class Review(unittest.TestCase):
         self.turn.loud_db, self.turn.room_db = -65, -70
         good = reading(score=-.15)
         self.assertIs(self.hearing.review(self.turn, good, None), good)
-        self.sound.assert_not_called()
         with patch.object(Listener, "_write_down", return_value=self.other):
             self.assertEqual(self.hearing.review(self.turn, reading(score=-.56), None), self.other)
 
@@ -91,21 +88,18 @@ class Review(unittest.TestCase):
             short = reading("Purple cats?", -1.2)
             self.assertIs(self.hearing.review(line(), short, None), short)
             decode.assert_not_called()
-            self.assertEqual(self.hearing.review(line(), self.first, None), self.other)
+            self.assertEqual(self.hearing.review(line(sound=Sound.MUSIC), self.first, None), self.other)
             decode.return_value = reading("Did you say that?", -.1)
             self.assertIs(self.hearing.review(line(), self.first, None), self.first)
-        self.sound.assert_not_called()
 
     def test_music_requires_more_evidence_and_interruptions_get_a_retry(self):
         first = reading(score=-.47)
         with patch.object(Listener, "_write_down", return_value=self.other):
             self.assertEqual(self.hearing.review(line(10, True), first, None), self.other)
-            self.sound.return_value = Sound.MUSIC
-            self.assertIs(self.hearing.review(line(10, True), first, None), first)
+            self.assertIs(self.hearing.review(line(10, True, Sound.MUSIC), first, None), first)
 
     def test_resume_needs_both_event_and_empty_decode(self):
-        self.sound.return_value = Sound.EVENT
-        turn = line(10, True)
+        turn = line(10, True, Sound.EVENT)
         first = reading("Ha ha!", -1.5)
         with patch.object(Listener, "_write_down", return_value=Written("")) as decode:
             for words in ["Help!", "Armo!", "Stop!", "Yes", "No", "Wait"]:
@@ -119,11 +113,10 @@ class Review(unittest.TestCase):
             self.assertTrue(RMOChat._thinking_sound(SimpleNamespace(stopped_at=10), Mock(), ears, waiting, Mock()))
             self.assertEqual(waiting, [])
             decode.assert_called_once()
-        self.sound.return_value = Sound.UNKNOWN
+        turn.sound = Sound.UNKNOWN
         self.assertFalse(incidental(turn, first))
-        self.sound.return_value = Sound.EVENT
         with patch.object(Listener, "_write_down", return_value=reading("Hi")):
-            self.assertFalse(incidental(line(10, True), first))
+            self.assertFalse(incidental(line(10, True, Sound.EVENT), first))
 
 
 class Privacy(_App):
@@ -136,7 +129,7 @@ class Privacy(_App):
 
 class Helper(unittest.TestCase):
     def test_missing_helper(self):
-        self.assertEqual(evidence(line()), Sound.UNKNOWN)
+        self.assertEqual(line().sound, Sound.UNKNOWN)
 
     @unittest.skipUnless(HELPER.exists(), "requires the optional Mac helper")
     def test_local_clips(self):
@@ -149,11 +142,11 @@ class Helper(unittest.TestCase):
             samples = resample(pcm.astype("f") / 32768, rate, RATE)
             # The opening of the applause clip is ambiguous. Check sustained clapping.
             end = 3.4 if name == "applause" else .9
-            end = round((end + .12) * RATE)
-            audio = np.pad(samples[:end], (0, 128))
-            frames = [audio[i:i+512] for i in range(0, len(audio), 512)]
+            size = (round(end * RATE / FRAME) + PAUSE_FRAMES) * FRAME
+            audio = np.pad(samples[:size], (0, max(0, size - len(samples))))
+            frames = audio.reshape(-1, FRAME)
             for i in range(len(frames)):
-                worker.hear(None, 1. - (len(frames) - i - 1) * .032, voiced=True)
+                worker.hear(None, 1. - (len(frames) - i - 1) * .032, voiced=i < len(frames) - PAUSE_FRAMES)
             worker.submit(frames, 1.)
             self.assertTrue(select.select([worker.channel], [], [], 2)[0])
             worker.hear(None, 1.032)
