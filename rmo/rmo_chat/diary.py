@@ -11,6 +11,11 @@ Two kinds of file on this Mac, in memory/ (gitignored):
   memory/diary.md  one entry per day, a few "- " lines under a "## 2026-12-10"
       heading, for the last KEEP_DAYS days. Anyone can change it in an editor.
 
+  memory/days/2026-12-11.earlier.json  a few lines about today's talk from
+      before the last exchanges, written again every few exchanges while the
+      day goes on (`Earlier`), so RMO can say what was talked about this
+      afternoon after those exchanges have left its history. Gone with its day.
+
 `Diarist` turns each finished day's file into a diary entry, on a thread of
 its own: one Claude request per day, then the day's file is deleted. A day is
 finished SETTLE after it ends. The diarist looks every CHECK_S, so nothing
@@ -56,21 +61,44 @@ message. Keep each day's heading as it is ("## 2026-12-10").
 
 """
 
+LEAVE_OUT = """Leave out:
+- health, money, passwords or codes, addresses, phone numbers, trouble at school or work, and arguments;
+- surprises, gifts and secrets: anything someone might want kept from someone else in the house;
+- anything said about a person that they might not like kept;
+- anything someone asked Armo to forget or not to keep, and everything before "forget everything";
+- small talk with nothing to remember, like the time or the weather.
+"""
+
 WRITER = """You keep the diary of Armo, a small talking robot that lives with a family. Below is everything said between the family and Armo on {day}, in order, each with its time. A note such as [In Sam's voice.] tells who spoke; without one, you don't know who it was. Bracketed tags in Armo's lines are things Armo did, such as [riddle: 12] or [trivia: dinosaurs], not words it said.
 
 Write Armo's diary entry for that day: one to {lines} short lines, each starting with "- " and under 150 characters, in plain words, with "Armo" for the robot and people's names when you know them. Keep what a friend would want to remember next week: who talked with Armo, what they did together (games and their topics, songs, things looked up), plans and promises for a later day, with real dates, and news about the family.
 
 Say who actually did what in each activity. Suggesting it, asking about it or agreeing to it alone doesn't mean someone took part.
 
-Leave out:
-- health, money, passwords or codes, addresses, phone numbers, trouble at school or work, and arguments;
-- surprises, gifts and secrets: anything someone might want kept from someone else in the house;
-- anything said about a person that they might not like kept;
-- anything someone asked Armo to forget or not to keep, and everything before "forget everything";
-- small talk with nothing to remember, like the time or the weather.
-
+""" + LEAVE_OUT + """
 If nothing is worth keeping, write one line that says what kind of day it was, such as "- A quiet day: Armo was asked for the weather twice." Write only the lines, nothing else.
 
+{talk}"""
+
+
+# Earlier today: what RMO keeps of today's talk once it is no longer in the history word for word.
+EARLIER_BACK = 6  # today's last exchanges are left to the history (brain.py keeps HISTORY_TURNS of them, quiet ones too)
+EARLIER_BATCH = 6  # this many more must have gone by before the lines are written again
+EARLIER_LINES = 8
+EARLIER_CHECK_S = 30.0
+EARLIER_WRITER = """You keep the short-term memory of Armo, a small talking robot that lives with a family. Below is what Armo remembers of today so far, a few lines that may be empty, and then the next things said between the family and Armo today, in order, each with its time. A note such as [In Sam's voice.] tells who spoke; without one, you don't know who it was. Bracketed tags in Armo's lines are things Armo did, such as [riddle: 12] or [trivia: dinosaurs], not words it said.
+
+Write what Armo remembers of today now: one to {lines} short lines, each starting with "- " and under 150 characters, oldest first, in plain words, with "Armo" for the robot and people's names when you know them. Begin each with about when it was, such as "Around 3 PM". Keep what someone may ask Armo about later today: what was talked about, played or asked, what Armo said about it, anything Armo was told or promised, and a game or question left open. Put the earlier lines and the new talk together. When that is too much, shorten or drop what is oldest and matters least.
+
+Say who actually did what in each activity. Suggesting it, asking about it or agreeing to it alone doesn't mean someone took part.
+
+""" + LEAVE_OUT + """
+Write only the lines, nothing else.
+
+What Armo remembers of today so far:
+{before}
+
+The next things said:
 {talk}"""
 
 
@@ -345,6 +373,116 @@ def write_entry(day: date, talk: list[dict], client, model: str, effort: str = "
     if not lines:
         raise ValueError(f"no line to keep (stop={final.stop_reason})")
     return lines
+
+
+def write_earlier(before: list[str], talk: list[dict], client, model: str, effort: str = "medium",
+                  *, stopping: Callable[[], bool] | None = None) -> list[str]:
+    """The lines about earlier today, from Claude: the lines so far and the
+    exchanges that have gone by since, made into new lines. Raises on a
+    failed request, or a reply with no line to keep."""
+    said = "\n".join(f"[{clock(item.get('at'))}] Person: {item['user']}\nArmo: {item['reply']}" for item in talk)
+    prompt = EARLIER_WRITER.format(lines=EARLIER_LINES, before="\n".join(f"- {line}" for line in before) or "(nothing yet)",
+                                   talk=said)
+    if stopping and stopping():
+        raise InterruptedError("stopped")
+    final = client.beta.messages.create(
+        model=model,
+        max_tokens=1024,
+        messages=[{"role": "user", "content": prompt}],
+        output_config={"effort": effort},
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+    )
+    reply = "".join(block.text for block in final.content if block.type == "text")
+    lines = [" ".join(row.strip()[1:].split()) for row in reply.splitlines() if row.strip().startswith("-")]
+    lines = [line for line in lines if line and len(line) <= MAX_CHARS][:EARLIER_LINES]
+    log.info("earlier today: %d lines from %d before and %d exchanges (%d in, %d out, stop=%s)", len(lines), len(before),
+             len(talk), final.usage.input_tokens, final.usage.output_tokens, final.stop_reason)
+    if not lines:
+        raise ValueError(f"no line to keep (stop={final.stop_reason})")
+    return lines
+
+
+class Earlier:
+    """A few lines about today's talk from before the exchanges RMO still has
+    word for word, so that "what did we talk about this afternoon?" has an
+    answer. Written on a thread of its own, like the diary: nothing about it
+    waits on a reply.
+
+    memory/days/2026-12-17.earlier.json holds the lines and how many of the
+    day's exchanges, from its first, they cover. Whenever EARLIER_BATCH more
+    have gone by, all but the day's last EARLIER_BACK, the writer makes the
+    lines again from the lines so far and those exchanges. The file belongs
+    to its day: the next day starts with none, and the diarist writes the
+    finished day into the diary from the day's own file, as before."""
+
+    def __init__(self, days: Days, writer: Callable[[list[str], list[dict]], list[str]] | None = None):
+        self.days, self.writer = days, writer
+        self.lock = threading.Lock()  # the file: written on the thread, read for every message
+        self._failed: tuple[int, int] = (0, 0)  # how far the lines would have reached, and how often that failed
+
+    def _file(self, day: date) -> Path:
+        return self.days.folder / f"{day.isoformat()}.earlier.json"
+
+    def load(self) -> tuple[int, list[str]]:
+        """How many of today's exchanges the lines cover, and the lines (0 and none: nothing yet)."""
+        with self.lock:
+            try:
+                data = json.loads(self._file(day_of(self.days.now())).read_text(errors="replace"))
+                covered, lines = data["covered"], data["lines"]
+            except (OSError, ValueError, KeyError, TypeError):
+                return 0, []
+        if type(covered) is not int or covered < 0 or not isinstance(lines, list):
+            return 0, []
+        return covered, [line for line in lines if isinstance(line, str) and line.strip()]
+
+    def listing(self) -> str:
+        """For the message that carries the time; nothing while there are no lines."""
+        _, lines = self.load()
+        if not lines:
+            return ""
+        return ("Earlier today, before the talk you can still see word for word (a few lines; it is all you remember"
+                " of it):\n" + "\n".join(f"- {line}" for line in lines))
+
+    def catch_up(self, stop: threading.Event | None = None) -> bool:
+        """Write the lines again if enough of today's talk has gone by. True if it did."""
+        today = day_of(self.days.now())
+        for path in self.days.folder.glob("*.earlier.json"):  # a day that is over keeps none
+            if path != self._file(today):
+                path.unlink(missing_ok=True)
+        talk = Days.read(self.days._file(today))
+        covered, before = self.load()
+        if covered > len(talk):  # the day's file was changed by hand: start over
+            covered, before = 0, []
+        reach = len(talk) - EARLIER_BACK
+        if self.writer is None or reach - covered < EARLIER_BATCH:
+            return False
+        if self._failed[0] == reach and self._failed[1] >= FAILS:
+            return False  # tried again once more talk has gone by
+        try:
+            lines = self.writer(before, talk[covered:reach])
+        except Exception as e:
+            if not (stop and stop.is_set()):
+                self._failed = (reach, self._failed[1] + 1 if self._failed[0] == reach else 1)
+                log.error("earlier today not written (try %d of %d): %s", self._failed[1], FAILS, e)
+            return False
+        if stop and stop.is_set():
+            return False
+        with self.lock:
+            _write(self._file(today), json.dumps({"covered": reach, "lines": lines}, ensure_ascii=False, indent=1))
+        log.info("earlier today written: %d lines for the day's first %d exchanges", len(lines), reach)
+        return True
+
+    def start(self, stop: threading.Event) -> None:
+        def run() -> None:
+            while not stop.is_set():
+                try:
+                    self.catch_up(stop)
+                except Exception as e:  # the lines wait; the conversation goes on
+                    log.error("earlier today check failed: %s", e)
+                stop.wait(EARLIER_CHECK_S)
+
+        threading.Thread(target=run, name="earlier-today", daemon=True).start()
 
 
 def clock(at) -> str:

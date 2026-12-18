@@ -1252,6 +1252,26 @@ picked the animal guessing game again. It did not keep the like for good (it tri
 changes nothing), and on day one it made up a story's ending without noticing a like. No like was mentioned in the
 five replies where nobody had left a choice to it.
 
+### Earlier today
+
+Of what was said to it and by it, RMO has the last 12 exchanges word for word (`HISTORY_TURNS`), reloaded from today's
+file after a restart, and its diary for the seven days before. Until 2026-12-17 the rest of today was out of its
+reach until the next morning's diary entry: asked in the evening about the afternoon, it had nothing.
+
+Now a thread of its own (`Earlier` in `diary.py`, like the diarist) keeps up to 8 lines about today's earlier talk in
+`memory/days/<day>.earlier.json`. Every 6 exchanges it makes the lines again from the lines so far and the exchanges
+that have gone by, all but the day's last 6, with one request to Claude under the diary's own rules for what is left
+out. The lines go beside each message as "Earlier today". Nothing about it waits on a reply. The file goes with its
+day; the diary is written from the day's own file as before. The household trial keeps none.
+
+When someone asks about something that is in none of the three, RMO is told not to guess and not to say it never
+happened, but to say the same thing every time: "Armo doesn't remember that one. Can you remind Armo?"
+
+Tried once on a copy of the memory folder, off the robot (2026-12-17, 29 exchanges that day): three requests left
+eight lines covering the first 18 exchanges, each with its time ("Around 9:21 PM, someone asked if Armo dreamed during
+its nap..."). Asked what was talked about earlier, the copy answered from the evening; asked about something never
+said, it gave the line above.
+
 ## Files
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.

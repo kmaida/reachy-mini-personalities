@@ -131,7 +131,7 @@ from .ambient import Ambient
 from .brain import CITY, Brain, Line
 from .camera import Camera, slow_in_dim_light
 from .daily import Daily
-from .diary import Diarist, Days, Diary, write_entry
+from .diary import Diarist, Days, Diary, Earlier, write_earlier, write_entry
 from .dance import LINES as DANCE_LINES
 from .dance import STOPPED as DANCE_STOPPED
 from .dance import DanceAlong
@@ -249,7 +249,8 @@ class RMOChat(ReachyMiniApp):
                       sounds=list(sounds), words=words, riddles=riddles, trivia=trivia, daily=Daily(),
                       me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary,
                       messages=None if trial else Messages(), social=trial,
-                      likes=None if trial else Likes())  # the trial lets no reply change what RMO keeps
+                      likes=None if trial else Likes(),  # the trial lets no reply change what RMO keeps
+                      earlier=None if trial else Earlier(days))  # and is shown nothing of earlier talk
         brain.dancing = lambda: dance.on
         # Expression by itself (RMO_EXPRESSION=1). In the household trial, the trial has its own.
         brain.mood = None if trial else Mood.configured()
@@ -289,6 +290,10 @@ class RMOChat(ReachyMiniApp):
                      trial is not None, bool(trial.expressive if trial else brain.mood), motion.gentle)
             Diarist(days, diary, lambda day, talk: write_entry(
                 day, talk, brain.client, brain.model, stopping=stop_event.is_set)).start(stop_event)
+            if brain.earlier is not None:  # today's talk from before the history, a few lines, as the day goes on
+                brain.earlier.writer = lambda before, talk: write_earlier(
+                    before, talk, brain.client, brain.model, stopping=stop_event.is_set)
+                brain.earlier.start(stop_event)
             # Movement teaching (imitation.py) is its own switch, in either profile:
             # RMO_IMITATION, and gentle motion, which its replays need.
             try:
