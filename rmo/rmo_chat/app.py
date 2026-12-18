@@ -25,6 +25,11 @@
             RMO says "hmm" once, in a clip of its own voice (hum.py), so that
             a slow answer isn't taken for a line RMO didn't hear. Only for a
             line with its name
+    tone    when the ten seconds in which a line needs no name run out and
+            nobody has spoken, RMO plays two soft falling notes, once
+            (close_tone.py), as its antennas drop: in a dim room nobody sees
+            them. Not when the listening ended some other way, and not
+            while a guess is waited for
     notes   a reply that ends with [remember: ...] or [forget: ...] changes
             what RMO knows about the family from one conversation to the next
             (memory.py); the tags are never spoken
@@ -130,6 +135,7 @@ from .again import Again
 from .ambient import Ambient
 from .brain import CITY, Brain, Line
 from .camera import Camera, slow_in_dim_light
+from .close_tone import load as load_close_tone
 from .daily import Daily
 from .diary import Diarist, Days, Diary, Earlier, write_earlier, write_entry
 from .dance import LINES as DANCE_LINES
@@ -304,7 +310,8 @@ class RMOChat(ReachyMiniApp):
             except Exception:
                 log.warning("local teaching unavailable")
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
-                           dance, Again(told=lambda: hint(words.hint())), hum, teaching=teaching)
+                           dance, Again(told=lambda: hint(words.hint())), hum, teaching=teaching,
+                           close_tone=load_close_tone())
         finally:
             stop_event.set()  # a listener failure can end the loop before the SDK requests a stop
             if teaching is not None:
@@ -325,7 +332,8 @@ class RMOChat(ReachyMiniApp):
 
     def _converse(self, reachy_mini, mic, motion, voice, listener, brain, gate, timers, eyes, stop_event,
                   sounds: dict[str, np.ndarray] | None = None, dance: DanceAlong | None = None,
-                  again: Again | None = None, hum: Hum | None = None, teaching=None) -> None:
+                  again: Again | None = None, hum: Hum | None = None, teaching=None,
+                  close_tone: np.ndarray | None = None) -> None:
         """Greet, then take turns until stopped. (Apart from `run` so that
         the tests can drive it with stand-ins and no robot.) `eyes` is used
         in `_respond`, for a line that got this far: awake, past the gate,
@@ -337,7 +345,8 @@ class RMOChat(ReachyMiniApp):
         RMO's name gets past the gate. `again` is told each sentence RMO
         says in reply to a line, and keeps the line's sound if RMO asked to
         hear it again. `hum` is RMO's "hmm" for an answer Claude is slow to
-        start on."""
+        start on. `close_tone` is what RMO plays when the time for a
+        follow-up runs out (None: nothing)."""
         beeps = sounds or {}
         # run() chooses the profile once, along with the matching trivia and memory stores.
         social = brain.social if isinstance(getattr(brain, "social", None), Social) else None
@@ -382,14 +391,16 @@ class RMOChat(ReachyMiniApp):
                 log.info("listening")
             # Waits for someone to speak, or, in a moment when nobody is
             # speaking, for a timer to come due, the time for guessing a
-            # riddle to run out, trivia questions to be ready, or the music
-            # RMO was dancing to to be over.
+            # riddle to run out, trivia questions to be ready, the music
+            # RMO was dancing to to be over, or the time for a follow-up to
+            # run out.
             available = not social or not (social.restrained or social.silent)
 
             def due():
                 return (bool(timers.due(PREPARE_S)) or (available and gate.waited_out(time.monotonic()))
                         or (available and not napping and brain.has_trivia_news)
-                        or (available and dance is not None and dance.news(time.monotonic()) is not None))
+                        or (available and dance is not None and dance.news(time.monotonic()) is not None)
+                        or (available and close_tone is not None and gate.ran_out(time.monotonic())))
 
             def lesson_busy():
                 return (stop_event.is_set() or napping or not available or listener.dead or listener.busy
@@ -446,8 +457,16 @@ class RMOChat(ReachyMiniApp):
                     brain.stopped_dancing(line)
                     brain.spoke_at = time.monotonic()
                     gate.spoke(brain.spoke_at, brain.guessing)  # "it was on!" right after needs no name
+                elif close_tone is not None and gate.ran_out(time.monotonic()):
+                    gate.marked()
+                    log.info("no follow-up came: a line needs RMO's name again (tone)")
+                    # Held, so that a voice over it is no interruption: that line needs the name like any other.
+                    self._play(mic, None, close_tone, hold=True)
                 continue
             heard_at = time.monotonic()
+            # Someone made a sound: no tone for this follow-up window, whatever becomes of the line (a "hmm"
+            # is dropped, and the tone would come right after it). RMO speaking again starts a new one.
+            gate.marked()
             if turn.interrupted and turn.started <= unstopped:
                 turn.interrupted = False
             text = listener.words(turn)  # often written down already, during the quiet that ended the turn

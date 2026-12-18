@@ -72,6 +72,9 @@ LATE_S = 25.0
 # How long after RMO speaks a guess at its open riddle needs no name. Long
 # enough to think one through; RMO says aloud when it is over.
 GUESS_S = 120.0
+# How long after the follow-up window runs out RMO may still mark it with its tone (close_tone.py). Later
+# than this, someone was speaking when it ran out, and the moment has passed.
+RAN_OUT_FRESH_S = 1.0
 
 NAMES = ["armo", "arno", "anno", "arlo", "arvo", "amo", "ammo", "ormo", "armour", "armor", "armand", "arnold",
          "harlow", "remo", "elmo", "reachy mini", "reachy"]
@@ -280,6 +283,7 @@ class Gate:
         self._reply_until = 0.0
         self._asked = False  # RMO's last reply had a question in it
         self._guess_until = 0.0  # 0: nobody is being waited on for a guess
+        self._unmarked = False  # a follow-up window was opened, and RMO hasn't marked its end (`ran_out`)
 
     def spoke(self, now: float, guessing: bool = False, asked: bool = False) -> None:
         """RMO finished speaking: follow-ups may come, and for a while after
@@ -290,6 +294,7 @@ class Gate:
         self._guess_until = now + self.guess_s if guessing else 0.0
         self._reply_until = now + LATE_S
         self._asked = asked
+        self._unmarked = True
 
     def recent_reply(self, started):
         return started < self._reply_until
@@ -304,16 +309,30 @@ class Gate:
         """Someone said just RMO's name: follow-ups may come. The time for
         guessing isn't started again, because RMO said nothing."""
         self._open_until = now + self.follow_up_s
+        self._unmarked = True
 
     def quiet(self) -> None:
         """Claude judged the last line wasn't for RMO: no more follow-ups.
         People thinking aloud over a riddle can still guess."""
         self._reply_until = self._open_until = 0.0
+        self._unmarked = False
 
     def close(self) -> None:
         """Nothing more without the name: someone said "not you", or RMO is
         going to sleep."""
         self._reply_until = self._open_until = self._guess_until = 0.0
+        self._unmarked = False
+
+    def ran_out(self, now: float) -> bool:
+        """The follow-up window has just run out by itself, and RMO hasn't
+        marked it yet (`marked`). Not when it was closed (`quiet`, `close`),
+        not while a guess is waited for (`waited_out` is for that), and not
+        once RAN_OUT_FRESH_S have passed."""
+        return self._unmarked and self._guess_until == 0.0 and 0.0 <= now - self._open_until <= RAN_OUT_FRESH_S
+
+    def marked(self) -> None:
+        """RMO has let the room know that the follow-up window ran out."""
+        self._unmarked = False
 
     @property
     def open_until(self) -> float:
