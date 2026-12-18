@@ -8,7 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from rmo_chat.gate import FOLLOW_UP_S, Gate, has_name, nap_command, not_you, only_name, same_words, thinking_sound  # noqa: E402
+from rmo_chat.gate import (  # noqa: E402
+    FOLLOW_UP_S, LATE_S, Gate, continues, has_name, nap_command, not_you, only_name, same_words, thinking_sound,
+)
 
 
 class Name(unittest.TestCase):
@@ -124,6 +126,56 @@ class Window(unittest.TestCase):
 
     def test_talking_over_rmo_passes(self):
         self.assertEqual(Gate().passes("Stop, stop.", started=50.0, interrupted=True), "spoken over RMO")
+
+
+class Late(unittest.TestCase):
+    """After the follow-up window, for a while, a line whose words carry on."""
+
+    def test_words_that_carry_on(self):
+        for line in ("Why?", "Why not?", "How so?", "And then?", "What next?", "What about Germany?", "How about Tuesday?",
+                     "And what about the rest of the week, do you know?", "And tomorrow?", "But how do you know?",
+                     "And who won?", "Can you say that again?", "What did you say?", "Say that again, please.",
+                     "Hey, what about tomorrow?"):
+            self.assertTrue(continues(line), line)
+
+    def test_words_people_say_to_each_other(self):
+        for line in ("We should go to the store.", "Not yet, after dinner.", "Mom, what about dinner?", "Dad, why?",
+                     "Hey guys, and then?", "Josh, can you pass the salt?", "Did you feed the cat?", "Can you pass the salt?",
+                     "So how was school today? Did the math test go all right in the end?", "Are you coming?",
+                     "Did you say that again?", "It didn't work.", "Then what happened?", "And then we left.",
+                     "But I already did.", "Why is the door open?", "What time is it?", "Yes.", "No, that's it.",
+                     "I think so.", "", "Hmm."):
+            self.assertFalse(continues(line), line)
+
+    def test_an_answer_only_when_rmo_asked(self):
+        for line in ("Yes.", "Nope.", "I think it was the blue one.", "It was Tuesday.", "Yeah, go on."):
+            self.assertTrue(continues(line, asked=True), line)
+            self.assertFalse(continues(line), line)
+        self.assertFalse(continues("Mom, yes.", asked=True))
+
+    def test_from_the_follow_up_window_to_its_own_end(self):
+        gate = Gate()
+        self.assertFalse(gate.late("And then?", started=5.0))  # RMO hasn't spoken
+        gate.spoke(100.0)
+        self.assertIsNone(gate.passes("And then?", started=100.0 + FOLLOW_UP_S + 0.1))  # the gate proper is as it was
+        self.assertTrue(gate.late("And then?", started=100.0 + FOLLOW_UP_S + 0.1))
+        self.assertTrue(gate.late("And then?", started=100.0 + LATE_S - 0.1))
+        self.assertFalse(gate.late("And then?", started=100.0 + LATE_S + 0.1))
+        self.assertFalse(gate.late("We should go to the store.", started=100.0 + FOLLOW_UP_S + 0.1))
+
+    def test_what_rmo_asked_counts_for_its_own_reply_only(self):
+        gate = Gate()
+        gate.spoke(100.0, asked=True)
+        self.assertTrue(gate.late("Yes.", started=115.0))
+        gate.spoke(200.0)
+        self.assertFalse(gate.late("Yes.", started=215.0))
+
+    def test_quiet_and_not_you_close_it(self):
+        for close in (Gate.quiet, Gate.close):
+            gate = Gate()
+            gate.spoke(100.0)
+            close(gate)
+            self.assertFalse(gate.late("And then?", started=112.0))
 
 
 if __name__ == "__main__":

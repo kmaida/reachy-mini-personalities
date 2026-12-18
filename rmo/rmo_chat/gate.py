@@ -7,6 +7,15 @@ it. Two things keep that on the Mac:
                   within FOLLOW_UP_S after RMO last spoke (so "And tomorrow?"
                   needs no name), or was spoken over RMO. Anything else is
                   dropped: not sent, not kept, its words not logged.
+  late follow-up  from FOLLOW_UP_S to LATE_S after RMO last spoke, a line with
+                  no name goes to Claude only if its words look like someone
+                  carrying on with RMO (`continues`): "Why?", "And then?", "What
+                  about Germany?", "But how do you know?", "say that again",
+                  a yes or no to a question RMO asked. The patterns decide
+                  only what is sent. Whether
+                  it is for RMO is Claude's to judge, as for any line without
+                  the name, and its [quiet] closes this window too. Other talk
+                  in that time stays on the Mac.
   nap mode        "Armo, go to sleep" and RMO stops reacting to anything except
                   "Armo, wake up". Both phrases are matched here, with the name
                   required, so "Sarah, go to sleep" does nothing.
@@ -58,6 +67,8 @@ from .numbers import spoken_numbers
 # 20 was tried first (2026-12-06): long enough that the table had moved on and RMO
 # answered lines that weren't for it. A later follow-up just needs the name.
 FOLLOW_UP_S = 10.0
+# From FOLLOW_UP_S until this long after RMO spoke, a line that plainly carries on (`continues`) needs no name.
+LATE_S = 25.0
 # How long after RMO speaks a guess at its open riddle needs no name. Long
 # enough to think one through; RMO says aloud when it is over.
 GUESS_S = 120.0
@@ -191,6 +202,57 @@ def _words(text: str) -> list[str]:
     return re.sub(r"[^\w\s]", "", _HAS_NAME.sub(" ", spoken_numbers(text).lower())).split()
 
 
+def normalized(text: str) -> str:
+    """A line's words without capitals, punctuation, RMO's name or a greeting in front."""
+    words = " ".join(_words(text.replace("’", "'")))
+    return re.sub(r"^(?:(?:hey|hi|hello|ok|okay|oh|yo|rmo) )+", "", words)
+
+
+# How a line that asks something begins; a line that asks RMO to say it again; one that starts with somebody else.
+_QUESTION = re.compile(
+    r"(?:(?:and|but|so|then|well|now|wait|yeah|also) )*(?:what|whats|whatd|when|where|why|"
+    r"who|whos|how|which|whose|will|could|would|do|does|did|didnt|can|is|isnt|are|was|were|"
+    r"should|have|has|tell me|explain|show me|try again|repeat|say that again)\b")
+_REPEAT = re.compile(
+    r"(?:(?:sorry|please|wait) )?(?:(?:can|could|would|will) you )?(?:please )?"
+    r"(?:what(?: did|d) you (?:just )?say|what were you (?:just )?saying|"
+    r"do you remember what you (?:just )?said|repeat(?: that| it| yourself)?|"
+    r"say (?:that|it) again|come again|finish (?:that|your thought))(?: please)?")
+_OTHER = re.compile(r"^(?:hey )?(?:mom|dad|mama|papa|alexa|siri|google|guys|everybody)\b")
+_GO_ON = ("why", "why not", "how so", "and then", "what next")
+_ANSWER = re.compile(r"(?:yes|yeah|no|nope|it|that|i think)\b")
+_AND = re.compile(r"(?:and|but) (.+)")
+_WHAT_ABOUT = re.compile(r"(?:(?:and|but) )?(?:what|how) about \S")
+
+
+def continues(text: str, asked: bool = False) -> bool:
+    """The line's words look like someone carrying on with RMO a little after
+    it spoke:
+
+      - asking it to say that again ("What did you say?", "Say that again")
+      - "Why?", "Why not?", "How so?", "And then?", "What next?", and nothing more
+      - "What about ...", "How about ..."
+      - a question that starts with "and" or "but" ("And tomorrow?", "But how do you know?")
+      - when RMO's last reply `asked` something, a line that starts like an answer ("Yes", "No", "I think", "It", "That")
+
+    and never one that starts with somebody else ("Mom, ..."). This only picks
+    what may be sent: Claude judges whether it is for RMO.
+
+    The household trial's list (continuity.py's `late_reply`) was wider: any
+    question starting with "so", "then", "did you", "can you", "are you" and
+    the like, and remarks such as "it didn't". Those are how people at a table
+    talk to each other ("Did you feed the cat?", "So how was school today?"),
+    and a line that says "you" is the kind Claude answers, so they are left
+    out here: such a line needs the name."""
+    words = normalized(text)
+    if not words or _OTHER.search(words):
+        return False
+    if _REPEAT.fullmatch(words) or words in _GO_ON or _WHAT_ABOUT.match(words) or (asked and _ANSWER.match(words)):
+        return True
+    rest = _AND.fullmatch(words)
+    return bool(rest and (text.rstrip().endswith("?") or _QUESTION.match(rest[1])))
+
+
 def same_words(a: str, b: str) -> bool:
     """The same line twice, word for word. Capitals and punctuation don't
     count, and neither does RMO's name: speech-to-text spells it many ways,
@@ -216,18 +278,27 @@ class Gate:
         self.guess_s = guess_s
         self._open_until = 0.0
         self._reply_until = 0.0
+        self._asked = False  # RMO's last reply had a question in it
         self._guess_until = 0.0  # 0: nobody is being waited on for a guess
 
-    def spoke(self, now: float, guessing: bool = False) -> None:
-        """RMO finished speaking: follow-ups may come.
-        With `guessing` (a riddle is open, and RMO is listening for guesses)
-        so may guesses, for longer."""
+    def spoke(self, now: float, guessing: bool = False, asked: bool = False) -> None:
+        """RMO finished speaking: follow-ups may come, and for a while after
+        them lines that plainly carry on (`late`). With `guessing` (a riddle
+        is open, and RMO is listening for guesses) so may guesses, for
+        longer. `asked`: what RMO just said had a question in it."""
         self._open_until = now + self.follow_up_s
         self._guess_until = now + self.guess_s if guessing else 0.0
-        self._reply_until = now + 25
+        self._reply_until = now + LATE_S
+        self._asked = asked
 
     def recent_reply(self, started):
         return started < self._reply_until
+
+    def late(self, text: str, started: float) -> bool:
+        """A line with no name, begun after the follow-up window and within
+        LATE_S of RMO speaking, whose words carry on (`continues`): it may go
+        to Claude, which judges whether it is for RMO."""
+        return started < self._reply_until and continues(text, self._asked)
 
     def called(self, now: float) -> None:
         """Someone said just RMO's name: follow-ups may come. The time for

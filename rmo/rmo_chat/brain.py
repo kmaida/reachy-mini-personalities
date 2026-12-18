@@ -1734,6 +1734,12 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                  u.output_tokens, final.stop_reason, f", {what}" if what else "",
                  f", searched {searches}" if searches else "")
 
+    @property
+    def asked_something(self) -> bool:
+        """What RMO last said had a question in it: a short "yes" or "no" a
+        little later may be its answer (gate.py's late follow-up)."""
+        return "?" in self._said
+
     def told_not_you(self, user_text: str) -> None:
         """Someone said RMO's last answer wasn't for it. Nothing is sent now;
         Claude sees this with the next message. Whatever that answer saved,

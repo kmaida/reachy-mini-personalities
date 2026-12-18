@@ -3,7 +3,7 @@ import re
 import time
 from datetime import datetime, timedelta
 
-from .gate import ambiguous_name
+from .gate import _OTHER, _QUESTION, _REPEAT, ambiguous_name
 from .numbers import spoken_numbers
 from .social import normalized
 
@@ -25,18 +25,8 @@ _TOPICS = {
     "food": r"food|cooking|recipe|baking",
     "games": r"game|play|riddle|quiz|trivia",
 }
-_QUESTION = re.compile(
-    r"(?:(?:and|but|so|then|well|now|wait|yeah|also) )*(?:what|whats|whatd|when|where|why|"
-    r"who|whos|how|which|whose|will|could|would|do|does|did|didnt|can|is|isnt|are|was|were|"
-    r"should|have|has|tell me|explain|show me|try again|repeat|say that again)\b")
-_REPEAT = re.compile(
-    r"(?:(?:sorry|please|wait) )?(?:(?:can|could|would|will) you )?(?:please )?"
-    r"(?:what(?: did|d) you (?:just )?say|what were you (?:just )?saying|"
-    r"do you remember what you (?:just )?said|repeat(?: that| it| yourself)?|"
-    r"say (?:that|it) again|come again|finish (?:that|your thought))(?: please)?")
 _FEEDBACK = re.compile(r"\b(?:it|that|you|your head|your antennas?) (?:did|didnt|doesnt|moved|never|worked|still|stayed|was|is|are)\b|"
                        r"\b(?:i like|i love|nice|good|great) (?:how |your |that |job|one)")
-_OTHER = re.compile(r"^(?:hey )?(?:mom|dad|mama|papa|alexa|siri|google|guys|everybody)\b")
 _DEMO = re.compile(
     r"(?:please )?(?:(?:can|could|would|will) you )?(?:please )?(?:show me )?"
     r"(?:(?P<nod>nod(?:ding)?(?: your head)?|(?:move|tilt) your head up and down)|"

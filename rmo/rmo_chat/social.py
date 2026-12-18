@@ -6,7 +6,7 @@ import time
 
 from .expression import TONE as _TONE
 from .expression import Mood
-from .gate import GUESS_S, _words
+from .gate import GUESS_S, normalized  # noqa: F401  (others import `normalized` from here)
 
 # Explicit requests, never guesses about a person's mood. Match whole openings
 # so "why is it quiet?" and "don't stop" are still questions/ordinary speech.
@@ -39,11 +39,6 @@ _DIRECT = re.compile(
     r"(?:please )?(?:what|whats|where|when|who|whos|why|how|which|is|are|do|does|did|"
     r"tell me|answer|explain|calculate|look|listen|remind|set|start|cancel|stop|"
     r"timer|alarm|reminder|(?:can|could|would|will) you)\b")
-
-
-def normalized(text):
-    words = " ".join(_words(text.replace("’", "'")))
-    return re.sub(r"^(?:(?:hey|hi|hello|ok|okay|oh|yo|rmo) )+", "", words)
 
 
 def intent(text, invited=False):
