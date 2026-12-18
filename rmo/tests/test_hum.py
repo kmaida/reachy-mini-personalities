@@ -138,7 +138,7 @@ class InTheReplyLoop(unittest.TestCase):
             else:
                 timing["quiet"] = True
 
-        brain = SimpleNamespace(reply=answer, cut_short=lambda heard: None, spoke_at=0.0)
+        brain = SimpleNamespace(reply=answer, cut_short=lambda heard, **kw: None, spoke_at=0.0)
         turn = SimpleNamespace(speech_end=self.clock(), interrupted=False, audio="a line", started=self.clock())
         RMOChat.__new__(RMOChat)._respond(
             speaker, mock.MagicMock(), voice, ears, brain, mock.MagicMock(), "Armo, who wrote Hamlet?", turn,
@@ -169,7 +169,7 @@ class InTheReplyLoop(unittest.TestCase):
             yield
 
         speaker = _Speaker(self.clock)
-        brain = SimpleNamespace(reply=fails, cut_short=lambda heard: None, spoke_at=0.0)
+        brain = SimpleNamespace(reply=fails, cut_short=lambda heard, **kw: None, spoke_at=0.0)
         turn = SimpleNamespace(speech_end=self.clock(), interrupted=False, audio="a line", started=self.clock())
         with self.assertLogs("rmo", "ERROR"):
             RMOChat.__new__(RMOChat)._respond(

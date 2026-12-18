@@ -505,6 +505,12 @@ VOICE_STOPPED = "[Someone told you to stop while you were learning {name}'s voic
 # Added, in the history, to a message whose answer wasn't heard to the end:
 # someone talked over it, or the voice made nothing of it.
 CUT_OFF = ' [Nobody heard the end of your answer to this. You were about to say: "{rest}"]'
+# Beside a message that was said before RMO had made a sound in reply to the one before it (the app's `_more`).
+MORE_SAID = (' This was said before you had made a sound in reply. The unanswered messages just before it (their'
+             ' replies show as "...") belong to the same exchange. The speaker may be carrying on, correcting themselves'
+             " or taking it back, or people may be talking to each other. Give one reply to everything in this exchange"
+             " that is meant for you, and leave out what isn't. If it was taken back, or none of it is for you, write"
+             " [quiet].")
 # Added, in the history, to a message from earlier today that was picked up after a restart (diary.py).
 EARLIER = " [Earlier today, at {at}.]"
 # Added, in the history, to a message that came with a picture.
@@ -932,14 +938,17 @@ Use session timing and gesture feedback as the only evidence about startup, wake
 Use what you know, distinguish pretending from observing, and do not diagnose hardware.
 """
 
-    def _context(self, interrupting: bool, named: bool, saw: bool | None = None, who: str = "") -> str:
+    def _context(self, interrupting: bool, named: bool, saw: bool | None = None, who: str = "",
+                 more: bool = False) -> str:
         now = datetime.now().strftime("%A, %B %-d, %Y, %-I:%M %p")
         if self.spoke_at is None:
             last = "You haven't spoken yet."
         else:
             s = round(time.monotonic() - self.spoke_at)
             last = f"You last spoke {s} seconds ago." if s < 120 else f"You last spoke {s // 60} minutes ago."
-        if interrupting:
+        if more:
+            last += MORE_SAID
+        elif interrupting:
             last += (" Someone just spoke before you had finished answering, so you stopped. This message is what"
                      " they said; its first words may be missing, and it may not be for you.")
         if not named:
@@ -1264,13 +1273,15 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
     def reply(self, user_text: str, timing: dict | None = None, interrupting: bool = False, named: bool = True,
               eyes=None, see: bool = False, audio=None, ended: float | None = None,
               degrees: float | None = None, interrupted: Callable[[], bool] | None = None,
-              stopping: Callable[[], bool] | None = None) -> Iterator[Line]:
+              stopping: Callable[[], bool] | None = None, more: bool = False) -> Iterator[Line]:
         """Yield RMO's reply a line at a time, as it streams in. Yields
         nothing, and sets timing["quiet"], when Claude decides the message
         wasn't meant for RMO. On a search turn timing gets "search" and
         "answer": seconds from the request to the first search and to the first
         words after it. `interrupting` tells Claude this message cut RMO off;
-        `named` says whether the message had RMO's name in it. The optional
+        `named` says whether the message had RMO's name in it. `more`: the
+        message was said before RMO had made a sound in reply to the one
+        before it, and belongs with that one (the app's `_more`). The optional
         `interrupted` callback checks for a real interruption on the caller's
         thread, including during a network wait. `stopping` ends the wait
         even without a verdict. timing["answered"] tells the gate whether
@@ -1371,7 +1382,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                 saw = picture is not None
             if self.social:
                 check()  # recognition or media capture may have outlasted the turn
-            final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
+            final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who, more), lines,
                                          said, timing, t0, poll)
             if lines.look and saw is None and eyes is not None:
                 check()
@@ -1380,7 +1391,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                 saw, lines = picture is not None, _Lines(self.tags, self.sounds)
                 if self.social:
                     check()
-                final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
+                final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who, more), lines,
                                              said, timing, t0, poll)
             if lines.back and self.recalls:
                 # RMO needs today's talk word for word: it says that it is thinking back, and is asked again with
@@ -1392,7 +1403,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                 talk = self._today()
                 log.info("thinking back over today: %d characters of talk", len(talk))
                 lines = _Lines(self.tags, self.sounds)
-                again = self._messages(user_text, picture, interrupting, named, saw, who)
+                again = self._messages(user_text, picture, interrupting, named, saw, who, more)
                 again[-1]["content"] += THOUGHT_BACK.format(talk=talk) if talk else THOUGHT_BACK_NOTHING
                 final = yield from self._ask(again, lines, said, timing, t0, poll)
             # A directed question must not disappear because the model abstained.
@@ -1710,7 +1721,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         return line
 
     def _messages(self, user_text: str, picture: bytes | None, interrupting: bool, named: bool,
-                  saw: bool | None, who: str = "") -> list[dict]:
+                  saw: bool | None, who: str = "", more: bool = False) -> list[dict]:
         """The history, then this message (with its picture, if RMO looked)
         and what goes beside it: the time, who is there, the notes, the timers."""
         content: str | list = user_text
@@ -1720,7 +1731,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                        {"type": "text", "text": user_text}]
         return self.history + [
             {"role": "user", "content": content},
-            {"role": "system", "content": self._context(interrupting, named, saw, who)},
+            {"role": "system", "content": self._context(interrupting, named, saw, who, more)},
         ]
 
     def _output(self, lines, said):
@@ -1922,7 +1933,15 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
             return
         self._add_turn(f"[Nobody spoke. Your {what} came due, and your voice said this by itself.]", line)
 
-    def cut_short(self, heard: str) -> None:
+    def unanswered(self, user_text: str) -> None:
+        """RMO was stopped before Claude was asked about this line, and more
+        was said before it made a sound (the app's `_more`). The line is kept
+        as it is, with no answer, so that the reply to what was said next can
+        be to both."""
+        self._undo = []
+        self._add_turn(user_text, "")
+
+    def cut_short(self, heard: str, unanswered: bool = False) -> None:
         """Not all of RMO's reply was heard (someone talked over it, or its
         voice failed): the history keeps only the words that played. If none
         did, what the reply saved or set is taken back: nobody heard RMO say
@@ -1933,6 +1952,11 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         What RMO was about to say next is added to the message it was
         answering, marked as unheard (CUT_OFF): the person's next line is
         often about just that.
+
+        With `unanswered`, more was said before the answer began (the app's
+        `_more`): what the reply saved is taken back as usual, but the next
+        request isn't told what RMO was about to say. It thinks again from
+        the question.
 
         The daily question counts as asked once half of it was heard: an
         answer often comes before its last word. With less, it isn't asked
@@ -1970,7 +1994,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         # `heard` is the start of what the app took for the voice, and the
         # rest is what RMO was about to say. (If the voice made nothing of a
         # sentence in the middle, `heard` isn't the start, and nothing is added.)
-        if got == words[:len(got)] and len(got) < len(words):
+        if got == words[:len(got)] and len(got) < len(words) and not unanswered:
             self.history[-2]["content"] += CUT_OFF.format(rest=" ".join(words[len(got):]))
 
     def _add_turn(self, user_text: str, reply: str, keep: bool = True, *, audience: str | None = None) -> None:
