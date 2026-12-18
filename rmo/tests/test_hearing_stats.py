@@ -35,7 +35,7 @@ class Counters(unittest.TestCase):
     def test_replay_uses_live_silence_and_confidence_checks(self):
         text = Written.from_segments([
             {"text": "ignored", "no_speech_prob": .99, "avg_logprob": -2.},
-            {"text": "retained", "avg_logprob": -.5, "temperature": .2},
+            {"text": "retained", "avg_logprob": -.5, "compression_ratio": 2.6},
         ])
         self.assertEqual(text, "retained")
         self.assertEqual(text.score, -.5)

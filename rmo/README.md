@@ -130,10 +130,10 @@ Faint speech can also set Whisper repeating itself. On 2026-12-09 at 20:23 someo
 
 All three troubles above start the same way: talk too faint to make out, from the next room or a TV, reaches Whisper, and Whisper makes words up. One kind is still not stopped: "Armo," and then nonsense ("Armo, advantage to that."). On the evening of 2026-12-09 every one of RMO's seven "could you say that again?" replies answered such a line. The log couldn't say whether those lines were faint, or whether Whisper itself doubted them, and no sound was kept. So since 2026-12-10 the log has one more line for each line RMO hears, in numbers only:
 
-`a line's sound: 1.4s of speech, 21 dB over the room (-38 against -59); Whisper: score -0.31, repeats 1.20, loosened 0.0, no speech 0.02`
+`a line's sound: 1.4s of speech, 21 dB over the room (-38 against -59); Whisper: score -0.31, repeats 1.20, no speech 0.02`
 
 - **How loud** the speech in the line was against the room's own quiet just then: the middle level of the last ten seconds of quiet frames, the quiet between words included, RMO's own voice left out. Both in decibels, where 0 is the loudest the mic can give. The mic chip evens levels out by itself, so the difference between the two is the number to go by.
-- **Whisper's own marks** for what it wrote, the worst of each over the line: how likely it found its words (`score`, Whisper's `avg_logprob`: nearer 0 is surer, and under -1 it counts the try as failed), how much the words repeat themselves (`repeats`, its `compression_ratio`: over 2.4 is a failed try), how far it had to loosen up (`loosened`, its `temperature`: above 0 means an earlier try failed), and how likely it thought there was no speech at all. A line written down a second time has both sets: with the hint, then `without the hint:`.
+- **Whisper's own marks** for what it wrote, the worst of each over the line: how likely it found its words (`score`, Whisper's `avg_logprob`: nearer 0 is surer, and under -1 it counts the try as failed), how much the words repeat themselves (`repeats`, its `compression_ratio`: over 2.4 is a failed try), and how likely it thought there was no speech at all. (Until 2026-12-18 there was also `loosened`, Whisper's `temperature`: above 0 meant an earlier try had failed. Whisper now gets one try: see "One try at a line".) A line written down a second time has both sets: with the hint, then `without the hint:`.
 - **The line after it** in the log says what became of it: `heard (name): ...`, `heard 9 words without RMO's name: not sent`, and so on. A line that stays on the Mac still has no words in the log.
 - **Checking a doubtful name** (2026-12-15). On a finished named line with Whisper's failure marks, try once locally without the hint. Only a better, clean reading of the same line minus the leading hinted name can challenge that name. The original words stand. An opening with the name skips this check. Follow-ups still count, but a doubtful name cannot authorize sleep or wake. No new audio is kept. This can cost a decode and miss a real call if Whisper omits its name. Synthetic checks don't measure that rate.
 - **What will decide, written down before any of these numbers were looked at** (2026-12-10): a rule on them goes in only if, on one evening's log, a single cut-off would have kept out at least half of the lines RMO answered with "say that again", and none of the lines with its name that it answered properly. If no cut-off does both, the numbers come out of the log again.
@@ -1200,6 +1200,31 @@ Checked off the robot on 2026-12-18, each with its rule written first and one ru
 - **Claude's side moves by itself.** The same arm off the robot went from 0.72 seconds at 09:17 to 1.1 at 09:30 and 1.27 at 09:50 with nothing changed here: as much as the whole difference between 2026-12-14 and now.
 - **Not explained:** the code of 2026-12-14 was 0.17 to 0.19 seconds slower than main in two of the three runs.
 - **The log now says when Claude thought:** `claude claude-sonnet-5-5: 5411 in (19116 cached), 124 out, stop=end_turn, thought first`. Nothing was changed to stop it thinking: turning that off was tried on 2026-12-07 (above) and made the first word later and the answers worse.
+
+**One try at a line** (2026-12-18). Whisper, left to itself, tries a line that fails its own checks again, up to five more times, guessing more loosely each time. The listener now gives it one try each time it writes a line down, and that try may write only so much for the length of the sound (`_write_down` in `rmo_chat/listen.py`).
+
+- **What the log showed** (2026-12-12 to 18). Of 10,092 lines written down, 1,875 were tried again and 1,520 went all the way to the sixth try, 1,267 of them during a nap. They were short (0.7 seconds of speech, typical) and either faint or said over RMO, which the mic chip mangles even when it is loud. On 2026-12-16 and 17, 60 of 1,691 drafts took 1.5 seconds or more (8.1 at worst), and 59 of the 60 had been tried again. The listener's own second looks (without the hint, the name check) each started the six tries over.
+- **What the tries bought.** About 17 of those 1,875 lines went anywhere but "not sent" or a nap. Two were lines with RMO's name that came out of the sixth try and read like made-up ones.
+- **Who waited.** All of it runs on the app's one thread, so a finished line waits behind it. Of 506 answered lines, 11 waited more than 2.2 seconds for their words, 7 of them because of the tries. The worst came after someone interrupted RMO: 6 to 9 seconds of silence, then "Armo did not catch that one."
+- **The rule, written before the one run:** one try goes on only if, against six tries on the same clips, RMO's name is caught at most 3 times fewer near and at most 3 fewer from far, no more names are made up, the share of words out of the near clips is at most 0.03 lower, no clip takes 1.5 seconds or more, and "Armo, wake up." is taken as the wake command at most once fewer. Six tries had to be that slow on at least 20 clips, or the clips don't show the trouble. Plain one try, unless it fails only on time and the capped one passes everything.
+- **The run.** 11 Mac voices to files, nothing played: lines to RMO near and from far, short lines with and without the name, lines to someone else at three faint levels, lines with their start cut off (said over RMO) and lines stopped in the middle of a word (a draft or an opening). 660 clips, 527 of them a line to the listener's own detector. Rooms and levels were set in a pilot with two voices and lines of its own.
+
+| | Six tries | One try | One try, capped |
+| --- | --- | --- | --- |
+| Name caught, near (of 82) | 75 | 75 | 75 |
+| Name caught, from far (of 78) | 64 | 66 | 66 |
+| Names made up (of 288 not for RMO) | 3 | 1 | 1 |
+| Share of words out of the near clips | 0.967 | 0.967 | 0.967 |
+| "Armo, wake up." taken as the wake command (of 20) | 19 | 19 | 19 |
+| Clips at 1.5 seconds or more | 101 | 2 | 0 |
+| Slowest clip, seconds | 8.25 | 2.61 | 1.35 |
+| All 527 clips, seconds | 452 | 197 | 188 |
+
+- **So the capped one, by the rule.** Plain one try failed on time alone: two lines stopped in the middle of a word set Whisper repeating itself, 2.3 and 2.6 seconds. The cap is 18 tokens for each second of sound and 16 more, three times what `too_many_words` allows in words, and never more than Whisper's own 224. No line said to RMO came out with different words with it.
+- **The built listener, on fresh clips** (new lines and noise, 266 lines): name caught in 41 of 41 near and 39 of 40 from far, none made up in 145, 0.976 of the words out of the near clips, the wake phrase taken 19 times of 20, the slowest clip 0.86 seconds.
+- **What else changed.** A try counts as failed by its score or its repeats alone (`Written.failed`). The log's marks no longer have `loosened`. Every finished line now has its time in the log: `speech-to-text was done during the quiet wait (0.31s)` as before, or `speech-to-text was done after the line ended (0.30s)`. A draft or an opening that kept the thread a second or more says so: `a draft took 1.25s to write down`.
+- **What it doesn't show.** Mac voices in rooms made by a program are not the family, and a line said over RMO was only imitated by cutting its start off. The second listen in `rmo_chat/hearing.py` and its laugh rule now see a first try's words where they saw a sixth try's; its tests pass, and it has not been judged in the room either way. The rule, the rows and the scripts are in `logs/retry_check_2026-12-18/`.
+- **Not yet on the robot.** To judge it there: no `speech-to-text was done ...` line of 1.5 seconds or more, no `a draft took` line much over a second, and `heard (name)` lines no rarer than before.
 
 ### How it starts
 

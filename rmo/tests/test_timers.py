@@ -1122,27 +1122,28 @@ class Sound(_Listening):
     def test_what_the_log_says_has_numbers_and_no_words(self):
         turn = self.turn(self.ROOM + self.SPEECH + self.ROOM)
         marks = listen_mod.marks([
-            {"avg_logprob": -0.3, "compression_ratio": 1.1, "temperature": 0.0, "no_speech_prob": 0.02},
-            {"avg_logprob": -1.2, "compression_ratio": 2.6, "temperature": 0.4, "no_speech_prob": 0.01},
+            {"avg_logprob": -0.3, "compression_ratio": 1.1, "no_speech_prob": 0.02},
+            {"avg_logprob": -1.2, "compression_ratio": 2.6, "no_speech_prob": 0.01},
         ])
-        self.assertEqual(marks, "score -1.20, repeats 2.60, loosened 0.4, no speech 0.02")  # the worst of each
+        self.assertEqual(marks, "score -1.20, repeats 2.60, no speech 0.02")  # the worst of each
         self.assertEqual(listen_mod.marks([]), "nothing written")
         self.ears.transcribe = lambda audio: listen_mod.Written("Armo, navy slurs and pat.", (marks, "nothing written"))
         with self.assertLogs("rmo.listen") as logged:
             self.assertEqual((self.ears.words(turn), self.ears.words(turn)), ("Armo, navy slurs and pat.",) * 2)
         self.assertEqual([record.getMessage() for record in logged.records], [  # once, however often its words are asked for
+            "speech-to-text was done after the line ended (0.00s)",
             "a line's sound: 1.0s of speech, 19 dB over the room (-1 against -20); Whisper: score -1.20, repeats 2.60, "
-            "loosened 0.4, no speech 0.02; without the hint: nothing written"])
+            "no speech 0.02; without the hint: nothing written"])
         # Without a room, or with words from something that keeps no marks, it says so.
         other = Turn(np.zeros(7, dtype=np.float32), 0.0, 0.5, False, 0.0, loud_db=-30.2)
         self.ears.transcribe = lambda audio: "Yes."
         with self.assertLogs("rmo.listen") as logged:
             self.ears.words(other)
-        self.assertEqual(logged.records[0].getMessage(),
+        self.assertEqual(logged.records[-1].getMessage(),
                          "a line's sound: 0.5s of speech, at -30 dB, the room not heard yet; Whisper: no marks")
 
     def test_a_drafts_marks_are_its_turns(self):
-        marks = "score -0.20, repeats 1.00, loosened 0.0, no speech 0.01"
+        marks = "score -0.20, repeats 1.00, no speech 0.01"
         _, (draft, turn) = self.listen_to(self.ROOM + self.SPEECH + [0.0] * 30)
         self.ears.transcribe = lambda audio: listen_mod.Written("Armo, hello.", (marks,))
         self.ears._turns.put(draft)
@@ -1150,6 +1151,44 @@ class Sound(_Listening):
         with self.assertLogs("rmo.listen") as logged:
             self.ears.words(self.ears.next_turn(self.stop))
         self.assertTrue(logged.records[-1].getMessage().endswith("Whisper: " + marks))
+
+    def test_a_slow_draft_says_how_long_the_thread_was_busy(self):
+        # Numbers only: a line that ended while the app's thread wrote a draft down waited that long.
+        _, (draft, turn) = self.listen_to(self.ROOM + self.SPEECH + [0.0] * 30)
+        clock = iter([draft.at, draft.at + listen_mod.SLOW_WRITE_S + 0.25])
+        self.ears.transcribe = lambda audio: self.stop.set() or listen_mod.Written("Armo, hello.")  # and the wait ends
+        self.ears._turns.put(draft)
+        with mock.patch.object(listen_mod.time, "monotonic", lambda: next(clock, draft.at + 9.0)), \
+                self.assertLogs("rmo.listen") as logged:
+            self.assertIsNone(self.ears.next_turn(self.stop))
+        self.assertEqual([record.getMessage() for record in logged.records], ["a draft took 1.25s to write down"])
+
+
+class OneTry(unittest.TestCase):
+    """A line is written down with one try, never Whisper's own six, and no longer than its sound could need."""
+
+    def write(self, seconds: float, segments: list[dict]) -> tuple[listen_mod.Written, dict]:
+        whisper = mock.Mock()
+        whisper.transcribe.return_value = {"segments": segments}
+        with mock.patch.dict(sys.modules, mlx_whisper=whisper):
+            written = Listener._write_down(np.zeros(int(seconds * listen_mod.RATE), dtype=np.float32), "Armo.")
+        whisper.transcribe.assert_called_once()
+        return written, whisper.transcribe.call_args.kwargs
+
+    def test_one_try_and_only_as_long_as_the_sound_could_need(self):
+        clean = [{"text": " Armo, hello.", "avg_logprob": -0.3, "compression_ratio": 1.0, "no_speech_prob": 0.01}]
+        written, asked = self.write(2.0, clean)
+        self.assertEqual((written, written.failed), ("Armo, hello.", False))
+        self.assertEqual(asked["temperature"], 0.0)  # a number, not Whisper's ladder of six
+        self.assertEqual(asked["initial_prompt"], "Armo.")
+        self.assertEqual(asked["sample_len"], 2 * listen_mod.TOKENS_S + listen_mod.TOKENS_SPARE)
+        self.assertEqual(self.write(0.5, clean)[1]["sample_len"], 25)
+        self.assertEqual(self.write(30.0, clean)[1]["sample_len"], listen_mod.TOKENS_MOST)  # never past Whisper's own
+
+    def test_a_try_that_fails_whispers_checks_is_marked_and_not_tried_again(self):
+        for marks in ({"avg_logprob": -1.4, "compression_ratio": 1.0}, {"avg_logprob": -0.4, "compression_ratio": 2.7}):
+            written, _ = self.write(1.0, [{"text": " Diggles diggles.", "no_speech_prob": 0.0, **marks}])
+            self.assertTrue(written.failed)
 
 
 if __name__ == "__main__":
