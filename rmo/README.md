@@ -1293,11 +1293,19 @@ exchange itself; the first words (the ready-made line) came after 1.4 s and the 
 "What is eight plus seven?" and "What did we talk about last Sunday?" were answered without thinking back, the second
 from the diary. Asked about a dentist nobody had mentioned, it thought back and then said it didn't remember.
 
-On the robot the first try failed: asked the mattress question aloud (with a television's words in front of it), RMO
-said it remembered nothing about a mattress and asked to be reminded, without thinking back. Its rules gave the
-"doesn't remember" line first and thinking back after it. They now give thinking back first, and that line only
-for when it still isn't there. With the rules in that order, the same heard line on a copy of the memory folder
-brought the answer back, and so did the robot (below in the log of that evening).
+On the robot it failed twice before it worked. Asked the mattress question aloud, RMO said it remembered nothing
+about a mattress and asked to be reminded, without thinking back. Two things in what it was told worked against it:
+
+- its rules gave the "doesn't remember" line first and thinking back after it; they now give thinking back first, and
+  that line only for when it still isn't there;
+- the heading over the "Earlier today" lines said "it is all you remember of it". The lines written on the robot
+  happened to leave the mattress out, so RMO took them at their word. The heading now says they leave most of the day
+  out and that thinking back brings the rest.
+
+A brain built as the app builds it, on a copy of the memory folder, thought back 2 of 3 times with the old heading
+and 6 of 6 with the new one. On the robot, the third time of asking (00:03 on 2026-12-18): "Hmm, let Armo think
+back." 3.5 s after the question, then the answer from the afternoon's exchange. Whether to think back stays
+Claude's call, so it can still choose not to.
 
 ## Files
 
