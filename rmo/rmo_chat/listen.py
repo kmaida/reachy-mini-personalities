@@ -599,16 +599,24 @@ class Listener:
                 if quiet * FRAME_S >= quiet_to_end(taken, quick) or len(frames) * FRAME_S >= longest:
                     if quiet * FRAME_S >= UNFINISHED_SILENCE_S and taken is not None and unfinished(taken.text or ""):
                         log.info("a line sounded unfinished: waited %.1fs for more, and none came", quiet * FRAME_S)
+                    ended = None
                     if voiced * FRAME_S >= MIN_SPEECH_S:
-                        self._turns.put(Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
-                                             began, draft, loud_db=db(loud / voiced),
-                                             room_db=db(float(np.median(room))) if room else None,
-                                             sound=self.ambient.sound if self.ambient else Sound.UNKNOWN,
-                                             yamnet_background=self.yamnet.background if self.yamnet else None))
+                        ended = Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,
+                                     began, draft, loud_db=db(loud / voiced),
+                                     room_db=db(float(np.median(room))) if room else None,
+                                     sound=self.ambient.sound if self.ambient else Sound.UNKNOWN,
+                                     yamnet_background=self.yamnet.background if self.yamnet else None)
                     else:
                         log.debug("ignored %.2fs of sound", voiced * FRAME_S)
+                    # Nobody is in the middle of saying it any more, and that is so before the app has the
+                    # line. Handed over first, the line left `busy` true for some 10 ms more (the VAD reset
+                    # below lets the app's thread run), and the app, asking at once, dropped every spoken
+                    # movement lesson command as said into someone's speech (found 2026-12-17).
+                    self.hearing = False
+                    if ended is not None:
+                        self._turns.put(ended)
                     self.vad.reset_states()
-                    started = interrupted = self.hearing = False
+                    started = interrupted = False
                     run, frames = 0, []
                     pre.clear()
 
