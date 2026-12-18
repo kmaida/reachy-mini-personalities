@@ -1193,7 +1193,36 @@ RMO_TRIVIA_MODEL=claude-opus-5-5   # the model that writes trivia questions (see
 RMO_TRIVIA_EFFORT=high
 RMO_DANCE_EARLIER_S=0         # dancing to music: 0.05 if RMO nods a little late, -0.05 if early (see "Dancing along")
 RMO_EAR_MODEL=gpt-6.3-astra   # the model that says what a sound was; it needs OPENAI_API_KEY (see "Hearing sounds")
+RMO_GENTLE_MOTION=1           # smaller gestures (see "Expression and movement teaching")
+RMO_EXPRESSION=1              # RMO's gestures leave a passing mood in its pose and its next line
+RMO_IMITATION=1               # movement teaching by voice; needs RMO_GENTLE_MOTION=1
+RMO_IMITATION_REPLAY=nod,shake,tilt   # which head movements a taught move may replay
 ```
+
+### Expression and movement teaching
+
+Both were built inside the household trial (`RMO_SOCIAL=1`, see `phase1b/` and `phase1b1/`) and went off with it on
+2026-12-17, when the trial was rolled back: in the trial Claude gets no notes, diary, messages or history and RMO's
+questions are removed, and the family found RMO had gone quiet. Since that day each has its own switch and works on
+the normal profile, with RMO's memory and its questions as they were.
+
+**Expression** (`RMO_EXPRESSION=1`, `expression.py`). Each gesture tag Claude picks for a line (`[happy]`, `[curious]`,
+`[sad]` and twelve more) has an energy and a warmth. `Mood` blends the last few and fades by itself: to about a third
+in 14 seconds, gone after a minute. While it lasts, `motion.py` shades the idle and speaking poses with it (a higher
+head and a wider swing with more energy, a slow sideways tilt with more warmth), and the line beside the next message
+tells Claude how its last line felt ("a little lively and warm") and that it is never to be saved as a note. It comes
+from RMO's own gestures only, never from what a person said or looked like. It ends when someone talks over RMO, when
+RMO is told its answer wasn't for it, and with a nap. In the trial the trial holds the same `Mood` and adds its own
+limits.
+
+**Movement teaching** (`RMO_IMITATION=1`, with gentle motion on: `imitation.py`, `voice_lessons.py`,
+`movement_cues.py`, and the Movement Studio in `teach.py`). "Armo, copy me" starts a lesson; a move can be saved
+under a name, replayed, and tied to a cue ("when I say ...", "when you tell a joke", "when you see Kim"). Lesson words
+stay on this Mac. While a move is tied to jokes, Claude is asked to mark a joke's punchline with `[joke]`. Saved moves
+and cues are in `~/.rmo-lessons`.
+
+Still only in the trial: the conversation continuity and gesture refinement of Phase 1B.1 (`RMO_PHASE_1B1=1`), and
+the personality pilot.
 
 ## Files
 
