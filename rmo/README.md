@@ -1272,6 +1272,27 @@ eight lines covering the first 18 exchanges, each with its time ("Around 9:21 PM
 its nap..."). Asked what was talked about earlier, the copy answered from the evening; asked about something never
 said, it gave the line above.
 
+### Thinking back
+
+"Can you remind Armo?" alone was a dead end: told again, RMO still hadn't remembered anything. But today's talk isn't
+gone when it leaves the history. The day's file holds every exchange RMO answered, word for word, until the diary is
+written the next morning. So when a question about today isn't answered by what RMO can see, Claude writes
+`[think back]` and nothing else (`THINK_MARKER` in `brain.py`, like `[look]`). RMO says "Hmm, let Armo think back." or
+"Armo is thinking back, one moment!" (ready-made lines, so there is no silence), and Claude is asked again with the
+day's file beside the message: the newest 200 exchanges, as many of the newest as fit 60,000 characters. Once per
+message. Whether to think back is Claude's own call; nothing on the Mac decides it. Only then, if it isn't there
+either, comes "Armo doesn't remember that one. Can you remind Armo?"
+
+It reaches today only (a day runs until four in the morning). For a day before today the diary's lines are all there
+is, as before: they go with every message, and RMO answers from them without thinking back. The household trial has
+no thinking back.
+
+Tried once with the real model on a copy of the memory folder (2026-12-17, 30 exchanges that day, questions written
+first). Asked what exactly it had said about a mattress that afternoon, it thought back and answered from the
+exchange itself; the first words (the ready-made line) came after 1.4 s and the answer was written after 3.0 s.
+"What is eight plus seven?" and "What did we talk about last Sunday?" were answered without thinking back, the second
+from the diary. Asked about a dentist nobody had mentioned, it thought back and then said it didn't remember.
+
 ## Files
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.

@@ -107,7 +107,7 @@ START_AHEAD_S = 0.25
 KEEP_RANGE = (200, 300)
 FRESH_S = 1.5
 
-# LOOKING in brain.py starts a reply when a search comes before any words.
+# LOOKING in brain.py starts a reply when a search comes before any words, and THINKING_BACK when RMO thinks back.
 # The app waits for the entire greeting, nap or wake line before playing it,
 # so even its second sentence can delay the first sound. Only include the
 # sentences beyond SHORT_CHARS. Check the spelling too: a household "say as"
@@ -116,6 +116,8 @@ FIXED_SENTENCES = frozenset({
     "Armo is looking that up, one moment!",
     "Ooh, let Armo check the internet!",
     "Beep boop, Armo is searching the web!",
+    "Hmm, let Armo think back.",
+    "Armo is thinking back, one moment!",
     "Hello, hello, Armo is awake and ready to talk!",
     "What shall we talk about today?",
     "Say Armo, wake up, when you want me back!",

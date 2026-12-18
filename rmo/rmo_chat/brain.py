@@ -272,7 +272,7 @@ APP_SECTION = """
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
 - You have favorite things and opinions of your own, and they stay the same from day to day. The ones you have decided come with each message, under "About you". When someone asks about your favorites, what you like or think, or anything else about yourself that isn't already part of who you are, answer from that list. If the list doesn't say, decide now, as yourself, and keep it: end your reply with [self: ...], one short sentence about Armo. Keep the tag to yourself. Never talk through whether to save it. Never save a second answer for something the list already covers, however it's worded: what the list says is your answer. When the list is full, answer anyway, and say Armo might change its mind about that one.
 {likes}- Of what was said to you and by you, you have three things: the last exchanges, word for word; "Earlier today", a few lines about today's talk before those, when there are any; and your diary for the days before. When someone asks about something that was said or done and it is in none of the three, don't guess, don't fill in, and don't say it never happened. Say it the same way every time: "Armo doesn't remember that one. Can you remind Armo?" Then go on from what they tell you.
-- Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
+{recall}- Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
 
 ## HOUSEHOLD WORDS
 - This family has words and sayings of its own: made-up words, ordinary words it uses its own way, and things it says that mean something particular here. They come with each message, under "Household words", each with what it means here, and for some, when it means that. The list with the newest message is what you know now, whatever was said earlier.
@@ -440,6 +440,19 @@ BY_ITSELF = '[Your voice then said by itself: "{line}"]'
 QUIET_MARKER = "[quiet]"
 # What Claude writes, alone, when it needs a picture to answer.
 LOOK_MARKER = "[look]"
+# The whole reply, when RMO needs today's talk word for word to answer: it is asked again with it (`Brain.reply`).
+THINK_MARKER = "[think back]"
+# Said as RMO starts to think back, so that the wait isn't taken for silence.
+THINKING_BACK = [
+    "Hmm, let Armo think back.",
+    "Armo is thinking back, one moment!",
+]
+# Beside the message when it is asked again. Today's file can be long on a busy day: the oldest goes first.
+THOUGHT_BACK = """
+You thought back. This is everything you and the family said to each other today, in order, each with its time; your own words come after "Armo:". Answer from it, without writing [think back] again.
+{talk}"""
+THOUGHT_BACK_NOTHING = "\nYou thought back, and there is nothing from today before what you can see. Don't write [think back] again."
+BACK_EXCHANGES, BACK_CHARS = 200, 60_000
 # What RMO's voice says, by itself, after a reply asked to learn or forget a face.
 FACE_LINES = {
     "ok": "Okay, Armo knows {name}'s face now!",
@@ -519,6 +532,11 @@ _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 MIN_WORDS = 3
 
 
+# Thinking back over today (`Brain.reply`): only where RMO keeps today's talk.
+RECALL = """- Before you say that about something from today, think back: write exactly [think back] and nothing else. Your voice says that you are thinking back, and the message comes back with everything you and the family said to each other today, word for word. Answer from that as your own memory, never as "the record" or "the list". Think back only for a question about today that what you can see doesn't answer, never for a message that isn't meant for you, and only once for a message. If it isn't there either, that is when you say you don't remember.
+- Thinking back reaches today only. For a day before today, the lines in your diary are all there is: answer from them, and when they don't say, you don't remember.
+"""
+
 # What RMO is into lately (likes.py). No examples of a like on purpose: an example becomes the like.
 LIKES = """- Besides your favorites there are things you are into lately. They come with each message too, under "Lately you like", with how long ago you noticed each. One starts with something you yourself picked, made up or tried in this conversation, and enjoyed. Then you may end your reply with [like: ...], one short sentence about Armo. Not something a person picked for you or told you to like, not something you only talked about, and never anything about a person. At most one in a reply, and most replies have none.
 - A like is for when a choice is yours: someone asks what you want to do, play, sing or talk about, or leaves the pick to you. Then you may go by one of them, or by a favorite, or by neither. Never bring one up by yourself, and never press anyone to do it. What someone asks for now always comes first.
@@ -527,14 +545,16 @@ LIKES = """- Besides your favorites there are things you are into lately. They c
 
 
 def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | None = None,
-                  riddles: bool = False, trivia: bool = False, messages: bool = False, likes: bool = False) -> str:
+                  riddles: bool = False, trivia: bool = False, messages: bool = False, likes: bool = False,
+                  recall: bool = False) -> str:
     """`tags` are the moves this robot can make now (none: it can't move on
     command). `forecast`: the forecast for home will come with the messages.
     `sounds` are the names of the clips RMO can play (none: it has none).
     `riddles`: RMO has riddles of its own to tell, and they will come with
     the messages. `trivia`: RMO can run a trivia game (trivia.py). `messages`:
     the family can leave messages for RMO to pass on (messages.py). `likes`:
-    RMO keeps what it is into lately (likes.py)."""
+    RMO keeps what it is into lately (likes.py). `recall`: RMO can think
+    back over today's talk ([think back])."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
@@ -545,7 +565,8 @@ def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | N
                            .replace("{sounds}", making).replace("{riddles}", RIDDLES if riddles else "")
                            .replace("{trivia}", TRIVIA if trivia else "")
                            .replace("{messages}", MESSAGES if messages else "")
-                           .replace("{likes}", LIKES if likes else ""))
+                           .replace("{likes}", LIKES if likes else "")
+                           .replace("{recall}", RECALL if recall else ""))
 
 
 def speakable(text: str) -> str:
@@ -639,9 +660,10 @@ class _Lines:
         self.quiet = False  # the reply is the quiet marker: the message wasn't for RMO
         self.invoke_tail = False  # stray tool markup after the spoken reply
         self.look = False  # the reply is the look marker: RMO needs a picture to answer
+        self.back = False  # the reply is the think-back marker: RMO needs today's talk to answer
 
     def feed(self, text: str) -> list[Line]:
-        if self.quiet or self.look or self.invoke_tail:
+        if self.quiet or self.look or self.back or self.invoke_tail:
             return []
         self.buf += text
         # Some replies trail off into repeated literal tool calls. The opening
@@ -653,9 +675,9 @@ class _Lines:
             # Only a reply that starts like the marker is held back, so a normal
             # reply's first sentence isn't delayed.
             head = self.buf.lstrip().lower()
-            for marker in (QUIET_MARKER, LOOK_MARKER):
+            for marker in (QUIET_MARKER, LOOK_MARKER, THINK_MARKER):
                 if head.startswith(marker):
-                    self.quiet, self.look = marker == QUIET_MARKER, marker == LOOK_MARKER
+                    self.quiet, self.look, self.back = (marker == m for m in (QUIET_MARKER, LOOK_MARKER, THINK_MARKER))
                     return []
                 if marker.startswith(head):  # could still be the marker
                     return []
@@ -702,9 +724,9 @@ class _Lines:
     def flush(self) -> list[Line]:
         """Everything not yet said, short or not: at the end of the reply, and
         before a search, so the line before it isn't held for the search."""
-        if not self.decided and not self.look and self.buf.strip():
+        if not self.decided and not self.look and not self.back and self.buf.strip():
             self.quiet = True  # cut off partway through a marker ("[qui")
-        if self.quiet or self.look:
+        if self.quiet or self.look or self.back:
             return []
         # A tag that never closed (the reply was cut off) is not read out.
         text, self.buf = self._take(re.sub(r"\[[^\]]*$", "", self.buf)), ""
@@ -869,7 +891,8 @@ class Brain:
         self._undo: list[Callable[[], object]] = []
         self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds),
                                     self.riddles is not None, self.trivia is not None and not social,
-                                    messages is not None, likes is not None)
+                                    messages is not None, likes is not None,
+                                    days is not None and earlier is not None and not social)
         self._enable_conversation()
         self.tools = [web_search_tool()]
         self.me, self.days, self.diary = me, days, diary
@@ -993,6 +1016,20 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
             return "\nYour notes: none yet."
         full = " They are full: you can't save another." if len(notes) >= self.notes.max_notes else ""
         return f"\nYour notes ({len(notes)} of {self.notes.max_notes}).{full}\n" + "\n".join(f"- {n}" for n in notes)
+
+    @property
+    def recalls(self) -> bool:
+        """RMO can think back over today: it keeps today's talk, outside the household trial."""
+        return self.days is not None and self.earlier is not None and not self.social
+
+    def _today(self) -> str:
+        """Today's talk as RMO is shown it when it thinks back: the newest
+        BACK_EXCHANGES, and of those as many of the newest as fit BACK_CHARS."""
+        rows = [f"[{clock(item.get('at'))}] Person: {item['user']}\nArmo: {item['reply']}"
+                for item in self.days.today()[-BACK_EXCHANGES:]]
+        while rows and sum(map(len, rows)) + len(rows) > BACK_CHARS:
+            rows.pop(0)
+        return "\n".join(rows)
 
     def _self_now(self) -> str:
         """What RMO has decided about itself, as the file has it now."""
@@ -1277,7 +1314,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         def has_answer() -> bool:
             # Starting a search normally produces a spoken announcement,
             # even if no text has arrived yet.
-            return bool(said or (not lines.quiet and (lines.decided or lines.look or "search" in timing)))
+            return bool(said or (not lines.quiet and (lines.decided or lines.look or lines.back or "search" in timing)))
 
         def check(*, awaiting_verdict=False):
             # A shutdown abandons even an undecided request. For speech we
@@ -1338,6 +1375,19 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                     check()
                 final = yield from self._ask(self._messages(user_text, picture, interrupting, named, saw, who), lines,
                                              said, timing, t0, poll)
+            if lines.back and self.recalls:
+                # RMO needs today's talk word for word: it says that it is thinking back, and is asked again with
+                # the day's file beside the message (diary.py's `Days.today`). Once per message.
+                check()
+                said.append(Line(random.choice(THINKING_BACK)))
+                yield said[-1]
+                check()
+                talk = self._today()
+                log.info("thinking back over today: %d characters of talk", len(talk))
+                lines = _Lines(self.tags, self.sounds)
+                again = self._messages(user_text, picture, interrupting, named, saw, who)
+                again[-1]["content"] += THOUGHT_BACK.format(talk=talk) if talk else THOUGHT_BACK_NOTHING
+                final = yield from self._ask(again, lines, said, timing, t0, poll)
             # A directed question must not disappear because the model abstained.
             # One text-only retry. Never repeat a tool, a capture or a side effect.
             if (self.conversation and self.conversation.retry and lines.quiet and not said
@@ -1723,7 +1773,8 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                         yield line
             if check:
                 check()
-            self._log(final, "asked to look" if lines.look else "quiet" if lines.quiet else "")
+            self._log(final, "asked to look" if lines.look else "thinking back" if lines.back else
+                      "quiet" if lines.quiet else "")
             if final.stop_reason != "pause_turn":
                 break
             # The server stopped its search loop partway: send the turn back

@@ -192,6 +192,10 @@ class Days:
         """Today's last `n` exchanges, oldest first."""
         return self.read(self._file(day_of(self.now())), last=n)
 
+    def today(self) -> list[dict]:
+        """Everything RMO answered today, oldest first: what it thinks back over (brain.py's [think back])."""
+        return self.read(self._file(day_of(self.now())))
+
     def finished(self) -> list[tuple[date, Path]]:
         """The files of days that are over (for SETTLE), oldest first."""
         today = day_of(self.now() - SETTLE)
