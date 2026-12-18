@@ -53,7 +53,9 @@ and RMO has said something.
 What RMO has decided about itself (its favorites, memory.py's SELF_PATH) and
 its diary of the days before (diary.py) go with each message the same way.
 [self: Armo's favorite color is orange] keeps a new one; [forget diary: ...]
-takes a line out of the diary. Every exchange RMO answers is also written to
+takes a line out of the diary. What RMO is into lately (likes.py) goes along
+too: [like: ...] notices one, [drop like: ...] lets it go, and [keep like: ...]
+moves one RMO came back to on a later day in with the favorites. Every exchange RMO answers is also written to
 today's file on disk (`_add_turn`), so a restart picks up where it was; quiet
 ones are not, and "not you" takes the last one back out.
 
@@ -150,6 +152,7 @@ from .ear import asks_to_listen
 from .ear import note as heard_note
 from .faces import Faces, everyone, in_words
 from .gate import GUESS_S
+from .likes import Likes
 from .memory import Notes
 from .messages import Messages
 from .moves import DANCE_ALONG, TAGS, describe
@@ -266,7 +269,7 @@ APP_SECTION = """
 - When the message says your notes are full you can't save another one, and you never forget a note just to make room. If someone asks you to remember something then, say your memory is full and that they can ask you to forget something, or to tidy up your memory, first.
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
 - You have favorite things and opinions of your own, and they stay the same from day to day. The ones you have decided come with each message, under "About you". When someone asks about your favorites, what you like or think, or anything else about yourself that isn't already part of who you are, answer from that list. If the list doesn't say, decide now, as yourself, and keep it: end your reply with [self: ...], one short sentence about Armo. Keep the tag to yourself. Never talk through whether to save it. Never save a second answer for something the list already covers, however it's worded: what the list says is your answer. When the list is full, answer anyway, and say Armo might change its mind about that one.
-- Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
+{likes}- Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
 
 ## HOUSEHOLD WORDS
 - This family has words and sayings of its own: made-up words, ordinary words it uses its own way, and things it says that mean something particular here. They come with each message, under "Household words", each with what it means here, and for some, when it means that. The list with the newest message is what you know now, whatever was said earlier.
@@ -504,7 +507,7 @@ _SOURCE = re.compile(r"\s*\((?:source|sources|via|according to|from)\b[^)]*\)", 
 _DOMAIN = re.compile(r"\b([a-z0-9][a-z0-9-]*)(?:\.[a-z0-9-]+)*\.(?:com|org|net|gov|edu|io|co|uk|ca|de|fr|info|news|tv|ai)\b", re.I)
 _TAG = re.compile(r"\[([a-z][a-z ]*)\]", re.I)  # [laugh], [look left]
 # [remember: Sam's birthday is in May], [timer: 300 | pasta], [riddle: 12]: what a reply asks RMO to keep or drop
-_MEMO = re.compile(r"\[\s*(remember|self|forget face|forget voice|forget word|forget diary|forget|learn face|learn voice|timer|remind"
+_MEMO = re.compile(r"\[\s*(remember|self|keep like|drop like|like|forget face|forget voice|forget word|forget diary|forget|learn face|learn voice|timer|remind"
                    r"|cancel|word|say|riddle|trivia|players|passed on)\s*:\s*([^\[\]]*)\]", re.I)
 _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 # A line of one or two words ("Oh!", "Kim!") is voiced together with the next
@@ -513,14 +516,22 @@ _SOUND = re.compile(r"\[\s*sound\s*:\s*([^\[\]]*)\]", re.I)  # [sound: cow]
 MIN_WORDS = 3
 
 
+# What RMO is into lately (likes.py). No examples of a like on purpose: an example becomes the like.
+LIKES = """- Besides your favorites there are things you are into lately. They come with each message too, under "Lately you like", with how long ago you noticed each. One starts with something you yourself picked, made up or tried in this conversation, and enjoyed. Then you may end your reply with [like: ...], one short sentence about Armo. Not something a person picked for you or told you to like, not something you only talked about, and never anything about a person. At most one in a reply, and most replies have none.
+- A like is for when a choice is yours: someone asks what you want to do, play, sing or talk about, or leaves the pick to you. Then you may go by one of them, or by a favorite, or by neither. Never bring one up by yourself, and never press anyone to do it. What someone asks for now always comes first.
+- A like fades by itself two weeks after you noticed it. When you come back to one on a later day and still enjoy it, you may keep it for good: [keep like: ...], the line copied exactly. It joins your favorites and stays. When you have gone off one, [drop like: ...] lets it go. Keep these tags to yourself like the others, and never talk through whether to save, keep or drop one.
+"""
+
+
 def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | None = None,
-                  riddles: bool = False, trivia: bool = False, messages: bool = False) -> str:
+                  riddles: bool = False, trivia: bool = False, messages: bool = False, likes: bool = False) -> str:
     """`tags` are the moves this robot can make now (none: it can't move on
     command). `forecast`: the forecast for home will come with the messages.
     `sounds` are the names of the clips RMO can play (none: it has none).
     `riddles`: RMO has riddles of its own to tell, and they will come with
     the messages. `trivia`: RMO can run a trivia game (trivia.py). `messages`:
-    the family can leave messages for RMO to pass on (messages.py)."""
+    the family can leave messages for RMO to pass on (messages.py). `likes`:
+    RMO keeps what it is into lately (likes.py)."""
     text = PROFILE.read_text()
     body = text.split("+++", 2)[2] if text.startswith("+++") else text
     home = ", ".join(p for p in (CITY, REGION) if p)
@@ -530,7 +541,8 @@ def system_prompt(tags: list[str], forecast: bool = False, sounds: list[str] | N
     return body.strip() + (APP_SECTION.replace("{weather}", weather).replace("{moving}", moving)
                            .replace("{sounds}", making).replace("{riddles}", RIDDLES if riddles else "")
                            .replace("{trivia}", TRIVIA if trivia else "")
-                           .replace("{messages}", MESSAGES if messages else ""))
+                           .replace("{messages}", MESSAGES if messages else "")
+                           .replace("{likes}", LIKES if likes else ""))
 
 
 def speakable(text: str) -> str:
@@ -795,7 +807,7 @@ class Brain:
                  forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None,
                  riddles: Riddles | None = None, trivia: Trivia | None = None, daily: Daily | None = None,
                  me: Notes | None = None, days: Days | None = None, diary: Diary | None = None,
-                 messages: Messages | None = None, social=None):
+                 messages: Messages | None = None, social=None, likes: Likes | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -853,10 +865,11 @@ class Brain:
         self._undo: list[Callable[[], object]] = []
         self.system = system_prompt(list(tags or ()), forecast is not None, sorted(self.sounds),
                                     self.riddles is not None, self.trivia is not None and not social,
-                                    messages is not None)
+                                    messages is not None, likes is not None)
         self._enable_conversation()
         self.tools = [web_search_tool()]
         self.me, self.days, self.diary = me, days, diary
+        self.likes = likes  # what RMO is into lately (likes.py); None: it keeps none
         self.history: list[dict] = []
         self._logged = False  # whether the last turn in the history was written to `days`
         if days is not None and not social:
@@ -928,6 +941,8 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         riddles = "\n".join(part for part in (self.riddles.listing(GUESS_S) if self.riddles else "",
                                               self.trivia.listing(GUESS_S) if self.trivia else "") if part)
         mine = f"\n{self._self_now()}" if self.me is not None else ""
+        if self.likes is not None:
+            mine += f"\n{self.likes.listing()}"
         diary = f"\n{self.diary.listing()}" if self.diary is not None else ""
         left = f"\n{self.messages.listing()}" if self.messages is not None else ""
         mood = self.mood.note() if self.mood is not None else ""
@@ -980,6 +995,33 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         full = " The list is full: you can't keep another." if len(facts) >= self.me.max_notes else ""
         return f"About you ({len(facts)} of {self.me.max_notes}).{full}\n" + "\n".join(f"- {f}" for f in facts)
 
+    def _like(self, kind: str, text: str) -> None:
+        """Notice a like, let one go, or keep one for good among the favorites
+        (likes.py), and note in `_undo` how to put the likes back as they were."""
+        before = self.likes.load()
+        if kind == "like":
+            if why := self.likes.add(text, self.me.load() if self.me is not None else ()):
+                log.info("like not noticed: %s", why)
+                return
+            log.info("into lately: %s", text)
+        elif kind == "drop like":
+            if not self.likes.drop(text):
+                log.info("no such like to let go: nothing changed")
+                return
+            log.info("gone off: %s", text)
+        else:
+            like = self.likes.keepable(text)
+            if isinstance(like, str) or self.me is None:
+                log.info("like not kept for good: %s", like if isinstance(like, str) else "no favorites to join")
+                return
+            if why := self.me.add(like.text):
+                log.info("like not kept for good: favorites %s", why)
+                return
+            self.likes.drop(like.text)
+            log.info("kept for good, after %d days: %s", (self.likes.today() - like.day).days, like.text)
+            self._undo.append(lambda like=like: self.me.forget(like.text))
+        self._undo.append(lambda: self.likes.write(before))
+
     def _keep(self, memos: list[tuple[str, str]], asked: float | None = None) -> None:
         """Do what the note and timer tags at the end of a reply asked, and
         note in `_undo` how to take each back. Forgets and cancels go first,
@@ -1008,6 +1050,8 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
                     else:
                         log.info("decided about itself: %s", text)
                         self._undo.append(lambda text=text: self.me.forget(text))
+                elif kind in ("like", "drop like", "keep like") and self.likes is not None:
+                    self._like(kind, text)
                 elif kind == "forget diary" and self.diary is not None:
                     gone = self.diary.forget(text)
                     log.info("diary lines forgotten: %d", sum(map(len, gone.values())))

@@ -143,6 +143,7 @@ from .gate import (Gate, ambiguous_name, asks_to_look, has_name, nap_command, no
 from .hearing import Hearing, HearingStats, incidental
 from .hum import Hum
 from .hum import load as load_hums
+from .likes import Likes
 from .listen import Listener, Turn, hint
 from .memory import MAX_SELF, SELF_HEADER, SELF_PATH, Notes
 from .messages import PATH as MESSAGES_PATH, Messages
@@ -247,7 +248,8 @@ class RMOChat(ReachyMiniApp):
         brain = Brain(notes, timers, faces, voices, tags=moves.tags + list(ALONG), forecast=forecast,
                       sounds=list(sounds), words=words, riddles=riddles, trivia=trivia, daily=Daily(),
                       me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary,
-                      messages=None if trial else Messages(), social=trial)
+                      messages=None if trial else Messages(), social=trial,
+                      likes=None if trial else Likes())  # the trial lets no reply change what RMO keeps
         brain.dancing = lambda: dance.on
         # Expression by itself (RMO_EXPRESSION=1). In the household trial, the trial has its own.
         brain.mood = None if trial else Mood.configured()

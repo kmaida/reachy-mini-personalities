@@ -1224,6 +1224,33 @@ and cues are in `~/.rmo-lessons`.
 Still only in the trial: the conversation continuity and gesture refinement of Phase 1B.1 (`RMO_PHASE_1B1=1`), and
 the personality pilot.
 
+### What RMO is into lately
+
+RMO's favorites (`memory/self.md`) are decided once and stay. Beside them it keeps a few likes it picked up itself
+(`likes.py`, `memory/likes.md`), which turn over. A like starts when RMO itself picked, made up or tried something in
+a conversation and enjoyed it: Claude ends that reply with `[like: ...]`. The likes go with each message, under
+"Lately you like", with how long ago RMO noticed each, and RMO may go by one when a choice is its own ("you pick").
+It is told never to bring one up by itself or press anyone to do it.
+
+- At most 6 at a time; a new one past that takes the place of the oldest.
+- A like fades 14 days after RMO noticed it.
+- On a later day RMO may keep one for good, `[keep like: ...]`: it moves in with the favorites. The same day it can't.
+- `[drop like: ...]` lets one go.
+- "Not you" takes back what a reply changed, like any other memory tag. The household trial changes no likes.
+
+Why this and no more: in the studies of 2026-12-15 and 16 (`PROVISIONAL_RESULTS.md`,
+`personality_pilot/comparison/RESULTS.md`) likes RMO could add and keep changed what it later chose in 21 of 22
+comparisons, and it kept nearly everything it did twice, hence the cap, the fading and the later day. Separate
+"intentions" made RMO nag and ask the wrong person about someone else's news, and RMO starting activities by itself
+pressed people; neither was built.
+
+One example with the real model, off the robot, written before it was run and run once (2026-12-17): asked to pick on
+day two, RMO chose an animal guessing game and noticed it as a like; it went along with a riddle when asked for one
+instead, and its favorite color stayed orange; three days later, started fresh with no earlier conversation, it
+picked the animal guessing game again. It did not keep the like for good (it tried to notice it a second time, which
+changes nothing), and on day one it made up a story's ending without noticing a like. No like was mentioned in the
+five replies where nobody had left a choice to it.
+
 ## Files
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
