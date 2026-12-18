@@ -24,8 +24,8 @@ def retry(turn: Turn, first: Written) -> Written | None:
         turn.reviewed = True
         try:
             # The first pass already loaded this Whisper model. No family/name
-            # prompt, no temperature sampling and no extra fallback decodes.
-            turn.alternative = Listener._write_down(turn.audio, None, greedy=True)
+            # prompt; one try, like every write (see listen.py).
+            turn.alternative = Listener._write_down(turn.audio, None)
             first.tries += turn.alternative.tries
         except Exception:  # noqa: BLE001 - optional decoding must leave the first reading intact
             return None

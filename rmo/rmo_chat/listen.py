@@ -71,6 +71,15 @@ Each finished line's sound is measured (2026-12-10): how
 loud its speech was against the room just then, and Whisper's own marks for
 what it wrote. Faint talk from across the house is where Whisper makes words
 up. A doubtful hinted name gets one local check on the finished turn.
+
+Each time a line is written down, Whisper gets one try (`_write_down`). Left
+to itself it tries a line that fails its own checks five more times, guessing
+more loosely each time, and everything else waits on this thread while it
+does: a short line too faint to make out, or said over RMO, took 2 to 9
+seconds, and what the tries came up with was noise. The second looks that are
+worth having are the listener's own (`transcribe`, `_check_name`, hearing.py).
+One try may also write only so much for the length of its sound, so that a
+line that sets Whisper repeating itself is over quickly.
 """
 
 from __future__ import annotations
@@ -187,8 +196,7 @@ class Written(str):
         line = cls(" ".join(s["text"].strip() for s in kept).strip(), (marks(segments),))
         if kept and all("avg_logprob" in s for s in kept):
             line.score = min(s["avg_logprob"] for s in kept)
-            line.failed = line.score < -1 or any(
-                s.get("temperature", 0) > 0 or s.get("compression_ratio", 0) > 2.4 for s in kept)
+            line.failed = line.score < -1 or any(s.get("compression_ratio", 0) > 2.4 for s in kept)
         return line
 
 
@@ -196,14 +204,13 @@ def marks(segments: list[dict]) -> str:
     """Whisper's own marks for one try at a line, the worst of each over its
     parts: how likely it found its words (`avg_logprob`: nearer 0 is surer,
     and under -1 it calls the try failed), how much they repeat themselves
-    (`compression_ratio`: over 2.4 it calls the try failed), how far it had to
-    loosen up to get them (`temperature`: above 0 an earlier try failed), and
-    how likely it thought there was no speech at all."""
+    (`compression_ratio`: over 2.4 it calls the try failed), and how likely
+    it thought there was no speech at all."""
     if not segments:
         return "nothing written"
-    return "score %.2f, repeats %.2f, loosened %.1f, no speech %.2f" % (
+    return "score %.2f, repeats %.2f, no speech %.2f" % (
         min(s.get("avg_logprob", 0.0) for s in segments), max(s.get("compression_ratio", 0.0) for s in segments),
-        max(s.get("temperature", 0.0) for s in segments), max(s.get("no_speech_prob", 0.0) for s in segments))
+        max(s.get("no_speech_prob", 0.0) for s in segments))
 
 
 @dataclass(eq=False)
@@ -281,6 +288,19 @@ def looks_like_hint(text: str, told: str) -> bool:
 # over it, and 32 of 198 barely audible ones were. A line over it is written
 # down again without the hint, and if that is over it too the line has no words.
 MAX_WORDS_S = 6.0
+
+
+# One try may write this many tokens for each second of a line's sound, and this many more: three times what
+# MAX_WORDS_S allows in words, so nothing anyone says is cut, and a line that sets Whisper repeating itself
+# stops there instead of at Whisper's own limit of 224. Checked on 2026-12-18 with 11 Mac voices (see the
+# README, "One try at a line"): no line said to RMO came out differently, and the slowest line took 1.35 s
+# against 2.61 s without it.
+TOKENS_S = 18
+TOKENS_SPARE = 16
+TOKENS_MOST = 224  # Whisper's own limit for one try
+# A draft or an opening that took this long to write down is logged (numbers only): the app's thread was
+# busy with it that long, and a line that ended meanwhile waited.
+SLOW_WRITE_S = 1.0
 
 
 def too_many_words(text: str, seconds: float) -> bool:
@@ -427,13 +447,18 @@ class Listener:
                 item.writing = True
                 item.text = self.transcribe(item.audio)
                 item.took = time.monotonic() - t0
+                if item.took >= SLOW_WRITE_S:
+                    log.info("a draft took %.2fs to write down", item.took)
                 if self.on_name is None or not only_name(item.text):
                     continue
                 log.info("RMO's name alone so far: looked up, and the line is kept open for the rest")
-            elif self.on_name is not None and has_name(self.transcribe(item.audio)):
-                log.info("heard RMO's name as a line began (%.2fs to check)", time.monotonic() - t0)
             else:
-                continue
+                named = self.on_name is not None and has_name(self.transcribe(item.audio))
+                if time.monotonic() - t0 >= SLOW_WRITE_S:
+                    log.info("an opening took %.2fs to write down", time.monotonic() - t0)
+                if not named:
+                    continue
+                log.info("heard RMO's name as a line began (%.2fs to check)", time.monotonic() - t0)
             self._name_in = (item.started, item.audio)
             self.on_name(item.started)
         return None
@@ -458,7 +483,9 @@ class Listener:
                 log.info("speech-to-text was done during the quiet wait (%.2fs)", turn.draft.took)
                 turn.text = turn.draft.text
             else:
+                t0 = time.monotonic()
                 turn.text = self.transcribe(turn.audio)
+                log.info("speech-to-text was done after the line ended (%.2fs)", time.monotonic() - t0)
             if (isinstance(turn.text, Written) and turn.text.failed and not turn.interrupted
                     and turn.name_in is None and not only_name(turn.text)):
                 self._check_name(turn)
@@ -675,7 +702,10 @@ class Listener:
         return Written(text, tuple(mark for t in tries for mark in getattr(t, "tries", ())))
 
     @staticmethod
-    def _write_down(audio: np.ndarray, told: str | None, *, greedy: bool = False) -> Written:
+    def _write_down(audio: np.ndarray, told: str | None) -> Written:
+        """One try at a line, with `told` as the hint (None: no hint). One, because Whisper's own five
+        more are slow and come up with noise (see the top of this file), and no longer than a sound
+        this long could need."""
         import mlx_whisper
 
         out = mlx_whisper.transcribe(
@@ -684,6 +714,7 @@ class Listener:
             language="en",
             condition_on_previous_text=False,
             initial_prompt=told,
-            **({"temperature": 0.0} if greedy else {}),
+            temperature=0.0,
+            sample_len=min(TOKENS_MOST, int(TOKENS_S * audio.size / RATE) + TOKENS_SPARE),
         )
         return Written.from_segments(out.get("segments", []))
