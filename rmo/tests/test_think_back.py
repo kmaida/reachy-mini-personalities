@@ -112,8 +112,11 @@ class ThinkingBack(unittest.TestCase):
             self.assertNotIn("{recall}", brain.system)
         brain = self.brain()
         self.assertTrue(brain.recalls)
-        self.assertIn("write exactly [think back] and nothing else", brain.system)
+        self.assertIn("Write exactly [think back] and nothing else", brain.system)
         self.assertIn("the lines in your diary are all there is", brain.system)
+        # Thinking back comes first in the rules, and the one answer for what it can't recall only after it.
+        self.assertLess(brain.system.index("[think back]"), brain.system.index("Armo doesn't remember that one."))
+        self.assertIn("Armo doesn't remember that one.", self.brain(earlier=None).system)
         # Written anyway where it means nothing, the marker is not read out and asks nothing more.
         self.assertEqual(self.turn(self.brain(earlier=None), ["[think back]"]), [])
 
