@@ -1805,10 +1805,13 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         u = final.usage
         searches = [b.input.get("query") for b in final.content
                     if b.type == "server_tool_use" and isinstance(b.input, dict)]
-        log.info("claude %s: %d in (%d cached), %d out, stop=%s%s%s",
+        # Claude decides for itself whether to think before it answers, and its first word then comes about a
+        # second later (2026-12-18: 1.9 s against 0.7 in the log). So the log says when it did.
+        thought = any(b.type == "thinking" for b in final.content)
+        log.info("claude %s: %d in (%d cached), %d out, stop=%s%s%s%s",
                  final.model, u.input_tokens, u.cache_read_input_tokens or 0,
-                 u.output_tokens, final.stop_reason, f", {what}" if what else "",
-                 f", searched {searches}" if searches else "")
+                 u.output_tokens, final.stop_reason, ", thought first" if thought else "",
+                 f", {what}" if what else "", f", searched {searches}" if searches else "")
 
     @property
     def asked_something(self) -> bool:

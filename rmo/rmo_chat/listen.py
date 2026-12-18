@@ -24,6 +24,12 @@ being written down at END_SILENCE_S is waited for, which costs nothing: the
 turn's words would be waited for anyway. With no draft (the app was talking, a
 nap) a turn ends as it always did.
 
+A long line gets longer too. Someone telling RMO something stops to think
+between sentences as well as inside one, and carries on. So a line
+with LONG_SPEECH_S of speech in it so far ends after LONG_SILENCE_S of quiet,
+unless its words so far are a question. Shorter lines, and every question,
+end as before.
+
 RMO's name is listened for as a line begins. OPENING_S into a turn that is
 still being said, the listener hands over what it has (an opening), and the
 app's thread writes it down, as it does a draft. If RMO's name is in it,
@@ -113,6 +119,12 @@ QUESTION_SILENCE_S = 0.54  # 17 uninterrupted quiet frames (544 ms)
 # question about-", "The Aliens franchise.") was mostly 1.0 to 2.3 s, as far as
 # log times tell, and about 60 of 1,120 lines that reached Claude ended that way.
 UNFINISHED_SILENCE_S = 2.0
+# A long line that isn't a question gets this long. In the logs of 2026-12-13 to 18 (normal profile), 66 of
+# 459 lines that reached Claude were followed by more speech before RMO's answer or as it began: 6% of the
+# questions, 7% of other lines with under 1.5 s of speech, and 36% of other lines with 4 s or more. The speech
+# that followed began about 1.1 s after the line's last word (typical; 0.8 to 1.5 for the middle half).
+LONG_SPEECH_S = 4.0
+LONG_SILENCE_S = 1.5
 EARLY_S = 0.3  # quiet this long in a row, and speech-to-text starts on what there is so far
 # A draft the app takes up later than this after it was made isn't written
 # down: the turn may end before that is done, and would wait for it.
@@ -277,6 +289,7 @@ def too_many_words(text: str, seconds: float) -> bool:
 
 
 _CLOSED = re.compile(r"[.?!][\"')\]]*$")  # a full stop, question mark or exclamation mark, and any closing quote
+_ASKED = re.compile(r"\?[\"')\]]*$")  # a question mark, and any closing quote
 
 
 def unfinished(text: str) -> bool:
@@ -312,16 +325,23 @@ _OPEN_END = re.compile(
     r"\b(?:a|an|the|and|or|but|if|so|about|for|of|on|with|to|from|in|at|my|your|is|are|was|do|does|can|uh|um)\?$", re.I)
 
 
-def quiet_to_end(taken: Draft | None, quick: bool = False) -> float:
+def quiet_to_end(taken: Draft | None, quick: bool = False, spoken: float = 0.0) -> float:
     """How much quiet ends a turn, given the draft of it the app took up in
-    this quiet (None: it took up none). Longer when the draft's words sound
+    this quiet (None: it took up none) and how many seconds of speech the
+    turn has in it so far (`spoken`). Longer when the draft's words sound
     unfinished, and while they are still being written down: then the turn
-    waits to learn which."""
+    waits to learn which. Longer too for a long line, which is someone
+    telling RMO something and likely to go on after a pause; not when its
+    words are a question, which is over when it is asked. With no draft a
+    long line's words aren't known, and its length decides."""
+    long = spoken >= LONG_SPEECH_S
     if taken is None:
-        return END_SILENCE_S
+        return LONG_SILENCE_S if long else END_SILENCE_S
     text = taken.text
     if text is None or unfinished(text):
         return UNFINISHED_SILENCE_S
+    if long and not _ASKED.search(text.strip()):
+        return LONG_SILENCE_S
     if (quick and text.endswith("?") and len(text.split()) >= 4
             and re.search(r"\b(?:what|when|where|who|why|how)\b", text, re.I)
             and not re.search(r"\.\.|…|[-,]\?", text) and not _OPEN_END.search(text)
@@ -599,9 +619,14 @@ class Listener:
                 if draft is not None and draft.writing:
                     taken = draft
                 quick = not (paused or interrupted or music) and calm == quiet and draft is taken
-                if quiet * FRAME_S >= quiet_to_end(taken, quick) or len(frames) * FRAME_S >= longest:
+                # (Not over music RMO is dancing to: the singing is speech to the detector, and makes any line long.)
+                wait = quiet_to_end(taken, quick, 0.0 if music else voiced * FRAME_S)
+                if quiet * FRAME_S >= wait or len(frames) * FRAME_S >= longest:
                     if quiet * FRAME_S >= UNFINISHED_SILENCE_S and taken is not None and unfinished(taken.text or ""):
                         log.info("a line sounded unfinished: waited %.1fs for more, and none came", quiet * FRAME_S)
+                    elif quiet * FRAME_S >= wait == LONG_SILENCE_S:  # numbers only: what the longer wait costs
+                        log.info("a long line (%.1fs of speech): waited %.1fs for more, and none came",
+                                 voiced * FRAME_S, quiet * FRAME_S)
                     ended = None
                     if voiced * FRAME_S >= MIN_SPEECH_S:
                         ended = Turn(np.concatenate(frames), last_voiced, voiced * FRAME_S, interrupted,

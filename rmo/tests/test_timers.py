@@ -1041,6 +1041,50 @@ class Unfinished(_Listening):
             self.assertEqual(sum(isinstance(item, Turn) for item in handed), 1)
 
 
+class LongLine(_Listening):
+    """A long line that isn't a question gets LONG_SILENCE_S of quiet to go
+    on. Short lines, and every question, end as they did."""
+
+    LONG, SHORT = [0.9] * 140, [0.9] * 60  # four and a half seconds of speech, and under two
+    PAUSE = [0.0] * 35  # 1.1 s: someone between two sentences
+    END, ASKED = math.ceil(listen_mod.END_SILENCE_S / listen_mod.FRAME_S), 17  # quiet frames that end a turn
+    WAITED = math.ceil(listen_mod.LONG_SILENCE_S / listen_mod.FRAME_S)
+    UNFINISHED = math.ceil(listen_mod.UNFINISHED_SILENCE_S / listen_mod.FRAME_S)
+    CASES = [  # the line, its draft's words (None: the app took up no draft), over music RMO dances to
+        ("a long statement", LONG, "We went to the lake today.", False, WAITED),
+        ("a long line with no draft", LONG, None, False, WAITED),
+        ("a long question", LONG, "Armo, why is the lake so cold?", False, ASKED),
+        ("a long question in quotes", LONG, 'And he said, "Is it cold?"', False, END),
+        ("a long line that sounds unfinished", LONG, "And then we...", False, UNFINISHED),
+        ("a long line over music", LONG, "We went to the lake today.", True, END),
+        ("a short statement", SHORT, "Armo, tell me a joke.", False, END),
+        ("a short line with no draft", SHORT, None, False, END),
+        ("a short question", SHORT, "Armo, what time is it?", False, ASKED),
+    ]
+
+    def turns(self, frames, words, music=False) -> list[Turn]:
+        self.ears.music = (lambda: True) if music else None
+        _, handed = self.listen_to(frames, on_draft=written_as(words) if words else None)
+        return [item for item in handed if isinstance(item, Turn)]
+
+    def test_how_much_quiet_ends_each_line(self):
+        for case, speech, words, music, quiet in self.CASES:
+            with self.subTest(case), self.assertLogs("rmo.listen", level="INFO") as logs:
+                listen_mod.log.info("-")  # so that a case with nothing to log is no error
+                (turn,) = self.turns(speech + [0.0] * 90, words, music)
+                self.assertEqual(turn.audio.size, (len(speech) + quiet) * listen_mod.FRAME)
+                # What the longer wait cost goes to the log, in numbers, and only then.
+                said = [line for line in logs.output if "a long line" in line]
+                self.assertEqual(len(said), quiet == self.WAITED)
+                self.assertFalse(any(words and words in line for line in logs.output))
+
+    def test_a_pause_between_sentences_splits_only_those_that_end_as_before(self):
+        for case, speech, words, music, quiet in self.CASES:
+            with self.subTest(case):
+                turns = self.turns(speech + self.PAUSE + self.SHORT + [0.0] * 90, words, music)
+                self.assertEqual(len(turns), 1 if quiet > len(self.PAUSE) else 2)
+
+
 class Sound(_Listening):
     """Each finished line's sound is measured for the log: how loud its speech
     was against the room, and Whisper's marks for its words. Numbers only."""

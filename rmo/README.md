@@ -1013,6 +1013,24 @@ The rule was found on the 240 tries, so it was frozen and tried once on 400 new 
 - **A soft start to the next word doesn't end the wait** (2026-12-09). Speech often starts up again with a frame that is neither speech nor quiet. That ends the draft, whose words are no longer the turn's, and at first it ended the wait with it: a Mac voice's "Hey Armo." was held for 1.8 seconds and cut just as "Tell me a joke" began. The wait now goes by the last draft the app took up in that quiet (`taken` in `Listener._listen`), until real speech or 2 seconds of quiet.
 - `tests/test_timers.py` (`Unfinished`): what counts as unfinished; a pause splits a line only if its words sounded finished; a held turn ends with its draft's words and is no earlier to the gate; a murmur doesn't end the wait.
 
+**A long line gets longer to go on too** (2026-12-18). Someone telling RMO something stops between sentences for longer than 0.7 seconds, the line ends, and they carry on while RMO is already thinking. `_more` (see "Interrupting RMO") picks that up afterwards; this keeps it from happening. A line with 4 seconds or more of speech in it (`LONG_SPEECH_S`) now ends after 1.5 seconds of quiet (`LONG_SILENCE_S`), unless its words so far are a question. A shorter line ends as before, and so does every question. A long line with no draft (said over RMO) has no words to go by, and its length decides.
+
+- **Where the numbers come from.** On the normal profile from 2026-12-13 to 18, 66 of 459 lines that reached Claude were followed by more speech before RMO's answer or in its first second. By the line: 6 of 108 questions; of the other lines whose words were ready as they ended, 7% of those with under 1.5 seconds of speech and 36% of those with 4 seconds or more; and all 5 lines of 6 seconds or more that ended with no draft. The speech that followed began about 1.1 seconds after the line's last word (0.8 to 1.5 for the middle half). The rule would have held 60 of the 459 lines; 25 of them went on, 22 inside 1.5 seconds. The other 35 would have been answered 0.8 seconds later. The 4 seconds and the 1.5 were picked on these same lines, so the 22 is what the rule was fitted to, not a forecast.
+- **What it must not cost, written first:** a short question or a one-line command ends no later than before.
+- **Mac voices, straight from file, through the real listener** (3 voices, 72 clips, nothing played; each clip heard with the rule off and on, the pass marks written first):
+
+| | Rule off | Rule on |
+| --- | --- | --- |
+| 18 long lines with a 1.1 second pause after the first sentence: stayed one line | 0 | 18 (15 needed) |
+| 18 short questions: quiet before the line ended | 0.64 seconds (0.58 to 0.74) | 0.63 (0.59 to 0.74); none more than 0.04 later |
+| 18 one-line commands | 0.70 (0.70 to 0.74) | 0.70 (0.69 to 0.75) |
+| 9 long questions (5.6 to 6.3 seconds of speech) | 0.68 (0.66 to 0.72) | 0.68 (0.66 to 0.72) |
+| 9 long finished statements | 0.70 | 1.50: the cost |
+
+- **Not while RMO dances along to music:** the singing is speech to the detector and would make every line long.
+- **The log says** `a long line (5.5s of speech): waited 1.5s for more, and none came` each time the wait cost something, and `a line went on after 1.1s of quiet: kept as one line` each time it paid off (the same line as for an unfinished one). Numbers only. To judge it in real use: the share of accepted lines followed by `someone spoke while RMO was working on its answer` (14% before), against how often the first line appears.
+- `tests/test_timers.py` (`LongLine`): how much quiet ends a long statement, a long question, a long line with no draft, one that sounds unfinished, one over music, and the short ones; and which of them a 1.1 second pause splits.
+
 **RMO's name, a pause, and then the question is one line** (2026-12-09). "Armo." and a pause was a line of its own. Written down as just the name, that worked: RMO looked up silently and took the next line without the name (27 of 34 times in the logs). But the question then came as a second line, and when Whisper added a word ("The Armo."), the line went to Claude, which said "Hi there! Armo is here. Did you want something?" over the question. Now a draft that is only the name (`only_name`) counts as unfinished: RMO looks up as soon as it is written down, 0.3 seconds into the quiet, and the line stays open for 2 seconds, so the question is part of it. If nothing follows, it ends as the name alone, as before.
 
 - **Mac voices, straight from file** (3 voices, 5 lines, nothing played): 14 of 15 came out as expected. The name, a pause of 1.3 or 1.5 seconds and a question was one line 8 times of 9, `on_name` was told 1.3 to 1.6 seconds after the clip began, the bare name ended after 2 seconds, and "Armo, what time is it?" still ended after 0.7. The one miss: Whisper wrote one voice's "Armo." as "Oh no." On the robot, through the mini's speaker, "Armo?", a pause of 1.5 seconds and a question came as one line and was answered 2.1 seconds after it ended.
@@ -1145,6 +1163,28 @@ All 30 lines had a kept take by their fourth time (25 after the first). Speech-t
 *The "hmm"* (`rmo_chat/hum.py`). In 132 of 765 turns Claude had written nothing 2 seconds after it was asked, and the first word then came typically 1.2 seconds later (0.63 for Claude, 0.57 for the voice), with only the antenna tremble meanwhile. Now RMO says "hmm" at 2 seconds, once: a clip of its own voice, one of three, never the same twice in a row. Only for a line with RMO's name: without it Claude often decides the line wasn't for RMO, and 54 of 295 such decisions took over 2.2 seconds, which would have been RMO humming at the family's talk. Not when RMO has been stopped or someone has just begun to make a sound. The hum is not part of the reply (Claude isn't told, and it isn't said again after an interruption), and the time to first word in the log still counts to the answer's first word, with `hummed at 2.00` beside it. `RMO_HUM_AFTER_S` changes the wait, and 0 turns it off; so does an empty `voice/hums/`.
 
 The clips were made by `make_hums.py` and chosen by measurement, not by ear: 40 tries of "Hmm.", kept if speech-to-text wrote "hmm", the sound was 0.45 to 0.85 seconds long and the pitch read 200 to 300 Hz, then the three nearest 250 Hz. A hum comes out about half as loud as RMO's sentences, so a kept one is brought up to the quiet end of the voice (0.036). Every try is in `voice/candidates/hums/` to listen to; any `.wav` put in `voice/hums/` (one channel, 24 kHz) is a hum. Listen for: a hum that sounds like someone else, one too quiet or too loud beside the voice, the hum becoming a tic, and RMO stopping itself on its own hum (the log would say `stopped by a thinking sound` with nobody speaking).
+
+**Claude's first word got slower around 2026-12-15, and it isn't RMO's code** (looked into on 2026-12-18). In the log, Claude's first word (less the face and voice checks) came at a typical 0.75 seconds through 2026-12-14, 1.0 on 2026-12-15, and 1.45 from 2026-12-16 on. The model, the effort setting and the cached prompt were the same throughout. Two things add up to it:
+
+- **Claude thinking before it answers.** Sonnet decides that for itself, line by line, and the log shows it as output tokens beyond the words RMO said. A turn with 40 or more such tokens had its first word at 1.9 seconds, the rest at 0.7 (through 2026-12-14: 31 turns against 128), and the two numbers move together turn by turn (correlation 0.83 to 0.88). Claude thought on 19% of turns through 2026-12-14 (10% of lines with RMO's name, 31% of follow-ups), on 31% on 2026-12-15, and on 58% in the household trial of 2026-12-16 and 17 (78% of follow-ups), whose prompt asked it to judge every line. The trial is switched off. Since then there are 8 clean turns in the log, one with thinking: too few to say where it stands.
+- **The turns without thinking are about 0.2 seconds slower too**, 0.9 against 0.7, on every day since 2026-12-15. That is on Anthropic's side: the code of 2026-12-14, which answered in 0.75 seconds then, took 0.91 to 1.13 seconds on 2026-12-18 from the same Mac.
+
+Checked off the robot on 2026-12-18, each with its rule written first and one run: a `Brain` built as `app.py` builds it, on a copy of `memory/`, once from the code of 2026-12-14 (before `d08324e`) and once from main, taking turns on the same lines in the same minutes.
+
+| | Code of 2026-12-14 | Main |
+| --- | --- | --- |
+| 30 short questions, one after another: request to first word | 0.91 seconds | 0.72 |
+| 12 questions, each after 12 seconds idle | 1.11 | 0.94 |
+| 61 lines from `scene_check.py`, 26 of them without RMO's name or said over it: Claude thought first | 3 | 4 |
+| the same 61, without thinking: request to first word | 1.13 | 1.11 |
+| Work on the Mac before the request is sent | 0.002 | 0.003 |
+
+- **What this rules out:** the prompt changes of 2026-12-15 and 16 and the context added on 2026-12-17 (main is no slower and thinks no more often); a larger request (4,200 to 5,400 tokens outside the cache against 3,400, with no effect; the trial sent 1,000 and was slowest); the cache (19,116 tokens read on every turn within five minutes of the last); the reader thread that `d08324e` added; anything between a line being accepted and the request going out (2 to 7 thousandths of a second).
+- **After an idle spell a request costs 0.2 seconds more**, and always did: the connection is closed after a few seconds unused, opening a new one takes 0.09 seconds (0.03 to connect, 0.06 for TLS), and Anthropic's first byte comes about 0.1 later than for a request sent right after another.
+- **Nothing in the running app adds to it.** A Mac voice asked the robot 10 short questions while the same questions went to the `Brain` off the robot in the same minutes (09:50): first word at 1.25 seconds on the robot (0.94 to 3.82) and 1.27 off it (0.98 to 1.55).
+- **Claude's side moves by itself.** The same arm off the robot went from 0.72 seconds at 09:17 to 1.1 at 09:30 and 1.27 at 09:50 with nothing changed here: as much as the whole difference between 2026-12-14 and now.
+- **Not explained:** the code of 2026-12-14 was 0.17 to 0.19 seconds slower than main in two of the three runs.
+- **The log now says when Claude thought:** `claude claude-sonnet-5-5: 5411 in (19116 cached), 124 out, stop=end_turn, thought first`. Nothing was changed to stop it thinking: turning that off was tried on 2026-12-07 (above) and made the first word later and the answers worse.
 
 ### How it starts
 

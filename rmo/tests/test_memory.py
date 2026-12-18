@@ -158,6 +158,18 @@ class _Claude:
         return _Stream(self.replies.pop(0))
 
 
+class RequestLog(unittest.TestCase):
+    def test_the_log_says_when_claude_thought_before_it_answered(self):
+        usage = SimpleNamespace(input_tokens=1, cache_read_input_tokens=2, output_tokens=3)
+        for blocks, thought in (["text"], False), (["thinking", "text"], True):
+            final = SimpleNamespace(usage=usage, stop_reason="end_turn", model="stand-in",
+                                    content=[SimpleNamespace(type=kind) for kind in blocks])
+            with self.subTest(blocks), self.assertLogs("rmo.brain", "INFO") as logs:
+                Brain._log(final, "quiet")
+                self.assertEqual(logs.output[0].endswith("stop=end_turn, thought first, quiet"), thought)
+                self.assertEqual(logs.output[0].endswith("stop=end_turn, quiet"), not thought)
+
+
 class Remembering(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
