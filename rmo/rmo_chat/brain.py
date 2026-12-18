@@ -976,7 +976,10 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         if self.likes is not None:
             mine += f"\n{self.likes.listing()}"
         diary = f"\n{self.diary.listing()}" if self.diary is not None else ""
-        if self.earlier is not None and (today := self.earlier.listing()):
+        # The lines leave most of the day out. Where RMO can think back they must not read as all there is:
+        # told so, it answered "Armo does not remember" on the robot without thinking back (2026-12-17).
+        more = {"more": "they leave most of it out, and thinking back brings the rest"} if self.recalls else {}
+        if self.earlier is not None and (today := self.earlier.listing(**more)):
             diary += f"\n{today}"
         left = f"\n{self.messages.listing()}" if self.messages is not None else ""
         mood = self.mood.note() if self.mood is not None else ""

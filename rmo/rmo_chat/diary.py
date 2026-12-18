@@ -440,13 +440,15 @@ class Earlier:
             return 0, []
         return covered, [line for line in lines if isinstance(line, str) and line.strip()]
 
-    def listing(self) -> str:
-        """For the message that carries the time; nothing while there are no lines."""
+    def listing(self, more: str = "it is all you remember of it") -> str:
+        """For the message that carries the time; nothing while there are no
+        lines. `more` says what else there is of that talk: nothing, unless
+        RMO can think back over the day (brain.py)."""
         _, lines = self.load()
         if not lines:
             return ""
-        return ("Earlier today, before the talk you can still see word for word (a few lines; it is all you remember"
-                " of it):\n" + "\n".join(f"- {line}" for line in lines))
+        return (f"Earlier today, before the talk you can still see word for word (a few lines; {more}):\n"
+                + "\n".join(f"- {line}" for line in lines))
 
     def catch_up(self, stop: threading.Event | None = None) -> bool:
         """Write the lines again if enough of today's talk has gone by. True if it did."""

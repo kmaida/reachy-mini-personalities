@@ -130,6 +130,15 @@ class ThinkingBack(unittest.TestCase):
         other.feed("[thanks] Thank you for the lovely potato. ")
         self.assertFalse(other.back)
 
+    def test_the_lines_about_earlier_today_do_not_claim_to_be_all_of_it(self):
+        Earlier(self.days, lambda before, talk: ["Around 9 AM, Sam asked for a joke."]).catch_up()
+        self.turn(self.brain(), ["Fifteen!"], "Armo, what is eight plus seven?")
+        self.assertIn("(a few lines; they leave most of it out, and thinking back brings the rest):", self.beside(0))
+        self.assertNotIn("all you remember", self.beside(0))
+        trial = self.brain(social=Social())  # no thinking back there, and it is shown no lines at all
+        self.assertFalse(trial.recalls)
+        self.assertIn("it is all you remember of it", Earlier(self.days).listing())
+
     def test_the_lines_that_say_it_waits_are_ready_made(self):
         self.assertTrue(set(THINKING_BACK) <= FIXED_SENTENCES)
 
