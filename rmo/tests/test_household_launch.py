@@ -53,6 +53,7 @@ class Launch(unittest.TestCase):
             fake["load_sounds"].return_value = {}
             fake["Ear"].from_env.return_value = None
             fake["Hum"].return_value.after = 1.5
+            fake["Hum"].return_value.long = 4.0
             stop = threading.Event()
             rmo = app.RMOChat.__new__(app.RMOChat)
             rmo._say = MagicMock()

@@ -176,6 +176,12 @@ class RobotAudio:
     def speaking(self) -> bool:
         return time.monotonic() < self._until
 
+    @property
+    def quiet_since(self) -> float:
+        """When the speaker last went quiet (time.monotonic()): now, while it
+        is still playing, and long ago once RMO has been stopped."""
+        return min(self._until, time.monotonic())
+
     def quiet_in(self) -> float:
         """Seconds until the speaker has played all that is queued; zero or
         less once it has."""
