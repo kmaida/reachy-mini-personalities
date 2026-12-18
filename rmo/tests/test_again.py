@@ -32,7 +32,7 @@ from rmo_chat.listen import RATE, Turn, Written  # noqa: E402
 from rmo_chat.memory import Notes  # noqa: E402
 
 ASKED = "Armo did not catch that. Can you say that again?"
-MARKS = "score -1.20, repeats 0.80, loosened 0.2, no speech 0.10"
+MARKS = "score -1.20, repeats 0.80, no speech 0.10"
 
 
 def line(seconds: float = 1.0, level: float = 0.5, words: str = "Armo, blorp fizz.") -> Turn:
