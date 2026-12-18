@@ -135,15 +135,15 @@ class SpokenOver(_App):
     def test_before_rmos_first_sound_the_answer_is_kept_back(self):
         # Someone goes on talking from 6.2 seconds. RMO's first sentence is ready at 6.7.
         for what, replies, said in (
-            ("No, backwards.", [self.COUNT, "Three, two, one!"], ["Three, two, one!"]),  # words: answered, with both in view
+            ("No, backwards.", [self.COUNT, "Three, two, one!"], ["Three, two, one!"]),  # words: one answer to both
             ("Hmm.", [self.COUNT], [self.ONE, self.TWO, self.THREE]),  # a thinking sound: the answer, once
             ("Armo, count for me!", [self.COUNT], [self.ONE, self.TWO, self.THREE]),  # asked again: one answer
         ):
             with self.subTest(what=what):
                 self.assertEqual(self.rmo([self.ASKED, (6.2, what, 1.0, True)], replies, over=(6.52,)), said)
                 self.assertEqual(len(self.claude.sent), len(replies))
-                if len(replies) == 2:  # the answer nobody heard stays with the line it was for
-                    self.assertIn('You were about to say: "Here is one potato."', self.brain.history[-4]["content"])
+                if len(replies) == 2:  # the line is still there, unanswered; the answer nobody heard is not passed on
+                    self.assertEqual(self.brain.history[-4]["content"], self.ASKED[1])
                     self.assertEqual(self.brain.history[-3]["content"], "...")
 
     def test_rmo_doesnt_begin_into_a_line_someone_just_began(self):
@@ -351,10 +351,14 @@ class SpokenOver(_App):
         self.assertEqual((said, len(self.claude.sent)), ([], 1))
 
     def test_stop_before_first_pull_does_not_edit_the_previous_reply(self):
+        # "Armo, again." is stopped before Claude was even asked. Until 2026-12-18 it then got no answer at all,
+        # and what stopped it went nowhere; now both go to Claude together (test_more_said.py).
         said = self.rmo([self.ASKED, (12, "Armo, again."), (12.7, "Pass the salt.", 1, True)],
-                        [self.COUNT], over=(13.0,))
-        self.assertEqual(said, [self.ONE, self.TWO, self.THREE])
-        self.assertEqual(self.brain.history[-1]["content"], self.COUNT)
+                        [self.COUNT, "Okay, once more!"], over=(13.0,))
+        self.assertEqual(said, [self.ONE, self.TWO, self.THREE, "Okay, once more!"])
+        self.assertEqual(len(self.claude.sent), 2)  # "Armo, again." was never asked about by itself
+        self.assertEqual([m["content"] for m in self.brain.history],
+                         [self.ASKED[1], self.COUNT, "Armo, again.", "...", "Pass the salt.", "Okay, once more!"])
 
     def test_a_line_over_an_answer_rmo_didnt_have_needs_its_name(self):
         stream = self.claude.beta.messages.stream

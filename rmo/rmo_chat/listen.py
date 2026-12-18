@@ -231,6 +231,9 @@ class Turn:
     reviewed: bool = False
     yamnet_background: bool | None = None  # True background, False speech, None abstention
     sound: Sound = Sound.UNKNOWN
+    # Said before RMO's answer to the line before it had begun, and added to that exchange: how many times that
+    # has happened for it (app.py's `_more`). Such a line needs no name.
+    more: int = 0
 
 
 def hint(words: str) -> str:
