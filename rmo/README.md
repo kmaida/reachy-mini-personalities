@@ -1293,6 +1293,12 @@ exchange itself; the first words (the ready-made line) came after 1.4 s and the 
 "What is eight plus seven?" and "What did we talk about last Sunday?" were answered without thinking back, the second
 from the diary. Asked about a dentist nobody had mentioned, it thought back and then said it didn't remember.
 
+On the robot the first try failed: asked the mattress question aloud (with a television's words in front of it), RMO
+said it remembered nothing about a mattress and asked to be reminded, without thinking back. Its rules gave the
+"doesn't remember" line first and thinking back after it. They now give thinking back first, and that line only
+for when it still isn't there. With the rules in that order, the same heard line on a copy of the memory folder
+brought the answer back, and so did the robot (below in the log of that evening).
+
 ## Files
 
 - `profile.md`: the personality. RMO's app reads it directly. Pollen's conversation app reads its own copy from `~/Library/Application Support/reachy_mini/conversation_app/user_personalities/rmo/profile.md`.
