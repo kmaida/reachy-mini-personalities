@@ -515,7 +515,10 @@ class RMOChat(ReachyMiniApp):
                 log.info("ambiguous wake word in conversation: not sent")
                 continue
             why = gate.passes(text, turn.started, turn.interrupted)
-            if (why is None and social and brain.conversation and not social.restrained
+            if why is None and not social and gate.late(text, turn.started):
+                # Past the follow-up window, but its words carry on with RMO: Claude judges whether it is for it.
+                why = "late follow-up"
+            elif (why is None and social and brain.conversation and not social.restrained
                     and gate.recent_reply(turn.started) and brain.conversation.late_reply(text)):
                 why = "follow-up"
             # Over music RMO is dancing to, most of what it hears is the song: only a line with its name is
@@ -651,8 +654,9 @@ class RMOChat(ReachyMiniApp):
             if began is not None:
                 hearing.answered(turn, where)
                 answered = (text, began)
-                # With a riddle open, guesses may come for longer than follow-ups.
-                gate.spoke(time.monotonic(), brain.guessing)
+                # With a riddle open, guesses may come for longer than follow-ups. A reply that asked
+                # something lets a short answer through a little later too (the gate's late follow-up).
+                gate.spoke(time.monotonic(), brain.guessing, asked=brain.asked_something is True)
                 self._settled(timers)  # RMO answered someone: they are there, and heard
             else:
                 if social and not brain.guessing:

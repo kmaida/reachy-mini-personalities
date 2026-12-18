@@ -65,6 +65,7 @@ RMO sits on the family table with its mic always on, and most of what it hears i
 
 - **it has RMO's name in it**, anywhere in the line;
 - **it's a follow-up**: the person started speaking within 10 seconds after RMO finished, so "And what about Germany?" needs no name; or
+- **it's a late follow-up** (since 2026-12-17): the person started between 10 and 25 seconds after RMO finished, and the line's words carry on with RMO: "Why?", "And then?", "What about Germany?", a question that starts with "and" or "but", "Say that again", or a line that starts like an answer when RMO's reply asked something (`continues` in `gate.py`). The patterns decide only what is sent. Whether the line is for RMO is Claude's to judge, as below, and its `[quiet]` closes this window too. Other talk in those seconds stays on the Mac; or
 - **it was spoken over RMO** while it talked, or (since 2026-12-13) while it was working on its answer; or
 - **it's a guess at a riddle RMO told, or an answer to its trivia question**: while one is open, the 10 seconds become 2 minutes (see "Riddles and brain teasers" and "Trivia").
 
@@ -97,7 +98,7 @@ Limits:
 - **RMO no longer overhears.** It can't answer "What did she just say?" about a line that never reached it.
 - **Family voices at the robot's mic are untested** (`voice_check.py` is there for that: see "Checking real voices"); all of the numbers above are Mac voices, some of which mispronounce "Reachy".
 
-The window was 20 seconds at first. That was long enough for the table to move on, and RMO answered lines that weren't for it, so it's 10 now (`FOLLOW_UP_S` in `gate.py`). A later follow-up just needs the name.
+The window was 20 seconds at first. That was long enough for the table to move on, and RMO answered lines that weren't for it, so it's 10 now (`FOLLOW_UP_S` in `gate.py`). After that, up to 25 seconds (`LATE_S`), only a line whose words plainly carry on gets through without the name (the late follow-up above); anything else needs the name. The patterns come from the household trial's Phase 1B.1, without its widest ones: there any question starting with "so", "did you", "can you" or "are you" got through, which is how people at a table talk to each other ("Did you feed the cat?"). In the trial a matched line was also marked as one RMO must answer. Here it is not: the owner's rule (2026-12-17) is that RMO judges for itself whether a line is meant for it.
 
 Before the gate, Claude's own judgment was tested on its own (2026-12-06): with two Mac voices as family members near the robot, RMO stayed quiet for all six lines of people talking to each other and answered all four questions meant for it; a text-only run of the same kind of scenes got 75 of 75 lines right over three rounds. Claude takes about 1.5 seconds to decide to stay quiet.
 
