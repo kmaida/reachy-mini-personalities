@@ -147,7 +147,7 @@ from .faces import Faces
 from .gate import (Gate, ambiguous_name, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
 from .hearing import Hearing, HearingStats, incidental
-from .hum import Hum
+from .hum import WAITS, Hum
 from .hum import load as load_hums
 from .likes import Likes
 from .listen import Listener, Turn, hint
@@ -292,8 +292,10 @@ class RMOChat(ReachyMiniApp):
         camera.open()
         slow_in_dim_light()
         voice.cancel = lambda: mic.stopped  # stop making a sentence nobody will hear
-        hum = Hum(load_hums(voice.robot_fx))
-        log.info("%d hums for a slow answer%s", len(hum.clips), f", after {hum.after:.1f}s" if hum else ": off")
+        hum = Hum(load_hums(voice.robot_fx), lines=load_hums(voice.robot_fx, WAITS))
+        log.info("%d hums for a slow answer%s; %d waiting lines for a long silence%s", len(hum.clips),
+                 f", after {hum.after:.1f}s" if hum.hums else ": off", len(hum.lines),
+                 f", after {hum.long:.1f}s" if hum.waits else ": off")
         listener.ambient = Ambient.start(motion)
         teaching = None
         try:
@@ -779,7 +781,10 @@ class RMOChat(ReachyMiniApp):
         # Whose gestures leave a mood behind (expression.py): the trial's, when it is expressive, or RMO's own.
         mood = ((social if social.expressive else None) if social
                 else brain.mood if isinstance(getattr(brain, "mood", None), Mood) else None)
-        slow = hum.wait(mic, listener) if hum and named and not social else None
+        # (The room has been quiet since the person stopped, or since RMO's own voice did, if the line was said
+        # over it: an answer to a question RMO was still asking.)
+        slow = (hum.wait(mic, listener, named, waited=time.monotonic() - max(speech_end, mic.quiet_since))
+                if hum and not social else None)
         line: Line | None = None  # taken from the reply and still to be said
         stopped_by_words = False
         added = None  # the line that was said before RMO's first sound and added to this exchange (`_more`)
@@ -832,7 +837,7 @@ class RMOChat(ReachyMiniApp):
                     line = next(reply, None)
                     got_sentence = time.monotonic()
                     if slow is not None:
-                        slow.off()  # Claude has begun, or has nothing to say
+                        slow.began() if line is not None else slow.off()  # Claude has begun, or has nothing to say
                     if stopping():
                         break
                     if line is None:  # the whole reply is on the speaker
@@ -857,10 +862,14 @@ class RMOChat(ReachyMiniApp):
                 # one). See `RMOVoice.say`. A sound is a clip, ready as it is.
                 first = began is None
                 answer = "answer" in timing and not answer_logged
-                if played and mic.speaking:  # a gap after silence would hide it from _speak's wait
-                    mic.play(gap, SAMPLE_RATE)
+                # (After a waiting line that is still playing, too: the answer is not part of that sentence.)
+                if (played or (slow is not None and slow.said is not None)) and mic.speaking:
+                    mic.play(gap, SAMPLE_RATE)  # a gap after silence would hide it from _speak's wait
+                if slow is not None and first:
+                    slow.voicing()
                 said = self._speak(mic, motion, voice, line, chosen, sounds,
-                                   wait=lambda: self._let_finish(mic, listener, stop_event))
+                                   wait=lambda: self._let_finish(mic, listener, stop_event),
+                                   before=slow.off if slow is not None and first else None)
                 if said is not None:
                     if played and said.start - played[-1].end > SENTENCE_GAP_S + 0.05:
                         log.info("%.2fs of silence before the next sentence, beyond the pause",
@@ -899,6 +908,8 @@ class RMOChat(ReachyMiniApp):
                         lead = f"faces {timing['faces']:.2f}, {lead}"
                     if slow is not None and slow.hummed:
                         lead = f"hummed at {hum.after:.2f}, {lead}"
+                    if slow is not None and slow.said is not None:
+                        lead = f"waiting line at {slow.said:.2f} of quiet, {lead}"
                     log.info("time to first word %.2fs = end of turn %.2f + speech-to-text %.2f"
                              " + Claude %.2f (%s) + voice %.2f",
                              said.start - speech_end, heard_at - speech_end, stt_s,
@@ -910,6 +921,8 @@ class RMOChat(ReachyMiniApp):
                     answer_logged = True
         except anthropic.APIError as e:
             log.error("Claude call failed: %s", e)
+            if slow is not None:
+                slow.off()  # no cue on top of the line that says so
             mic.answering = False
             if not mic.stopped:  # never talk over the person who just interrupted
                 began = time.monotonic()
@@ -1124,14 +1137,17 @@ class RMOChat(ReachyMiniApp):
             time.sleep(0.02)
 
     @staticmethod
-    def _speak(mic, motion, voice, line, chosen, sounds=None, wait=None) -> Said | None:
+    def _speak(mic, motion, voice, line, chosen, sounds=None, wait=None, before=None) -> Said | None:
         """Voice a line, or take its sound's clip, and queue it on the
         speaker; its move, if it has one, starts when its first sound does.
         Returns what was queued, and when it starts and ends, or None if none
         of it was (RMO had been interrupted). `wait` is called before a
         first sound that would break a silence (the speaker has played all
         it had by the time the sound is made), and returns when RMO may
-        make it."""
+        make it. `before` is called once, before the line's first piece is
+        queued: a sentence is queued in pieces and this returns only when
+        all of it is, so whoever must not put a sound between the pieces
+        (hum.py's waiting line) is told here."""
         queued: list[np.ndarray] = []
         start = end = None
         # A line has a sound only if `brain` was told RMO has that clip.
@@ -1139,6 +1155,9 @@ class RMOChat(ReachyMiniApp):
         for chunk in pieces:
             if chunk.size == 0:
                 continue
+            if start is None and before is not None:
+                before()
+                before = None
             if start is None and wait is not None and not mic.speaking:
                 wait()
             span = mic.play(chunk, SAMPLE_RATE)

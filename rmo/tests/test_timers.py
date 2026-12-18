@@ -396,6 +396,10 @@ class _Speaker:
     def release(self) -> None:
         self.hold = False
 
+    @property
+    def quiet_since(self) -> float:
+        return min(self.until, self.clock())
+
     def play(self, audio, sample_rate, hold=False):
         self.hold = hold
         text = getattr(audio, "text", None)  # the gap between sentences has none

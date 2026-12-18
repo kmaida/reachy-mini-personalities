@@ -1,6 +1,7 @@
-"""RMO's "hmm" for an answer Claude is slow to start on (hum.py): the wait by
-itself, with a real clock and a wait of a few hundredths of a second, and in
-the app's own reply loop with test_timers.py's stand-ins.
+"""RMO's "hmm" for an answer Claude is slow to start on, and its one short
+line for a silence that runs long (hum.py): the wait by itself, with a real
+clock and waits of a few hundredths of a second, and in the app's own reply
+loop with test_timers.py's stand-ins.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import threading
 import time
 import unittest
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -36,12 +38,14 @@ SOON, LATE = AFTER / 3, AFTER * 5
 class _Mic:
     def __init__(self):
         self.played: list[np.ndarray] = []
+        self.at: list[float] = []  # when each was queued (time.monotonic())
         self.stopped = self.speaking = False
 
     def play(self, audio, sample_rate, hold=False):
         if self.stopped:
             return None
         self.played.append(audio)
+        self.at.append(time.monotonic())
         return 0.0, 1.0
 
 
@@ -96,6 +100,85 @@ class TheWait(unittest.TestCase):
         self.assertEqual(Hum(self.clips).after, hum_mod.AFTER_S)
 
 
+class TheWaitingLine(unittest.TestCase):
+    """One short line when the room has been quiet for LONG, and at most one
+    cue in a turn. What the app tells the wait, and when, is each case's
+    script; `waited` is how long the room had been quiet when the line was
+    accepted."""
+
+    LONG, GRACE, RETRY, END = 0.10, 0.10, 0.05, 0.35
+    CASES = [  # the case, named, hums, waited, the script, what plays, and no sooner than
+        ("Claude is slow: the hmm, and then no line", True, True, 0.0, [], ["hmm"], AFTER),
+        ("no hums: the line", True, False, 0.0, [], ["line"], LONG),
+        ("Claude is quick and the voice slow: the line, no hmm", True, True, 0.0,
+         [(0.01, "began"), (0.01, "voicing")], ["line"], LONG),
+        ("the answer comes in time: nothing", True, True, 0.0, [(0.01, "began"), (0.01, "voicing"), (0.05, "off")], [], 0),
+        ("slow to write down: the line at once, and no hmm", True, True, 0.2, [], ["line"], 0),
+        ("a sentence just handed to the voice gets its second first", True, False, 0.0, [(0.08, "voicing")], ["line"],
+         0.08 + GRACE),
+        ("someone begins a sound at the mark: once more a moment later", True, False, 0.0,
+         [(0.08, "talking"), (0.12, "quiet")], ["line"], LONG + RETRY),
+        ("and not at all if they are still at it", True, False, 0.0, [(0.08, "talking"), (0.25, "quiet")], [], 0),
+        ("RMO has been stopped: nothing", True, False, 0.0, [(0.05, "stopped")], [], 0),
+        ("no name, and nothing from Claude: no cue", False, True, 0.0, [], [], 0),
+        ("no name, an answer with the voice: the line", False, True, 0.0, [(0.01, "began"), (0.01, "voicing")], ["line"], LONG),
+        ("no name, an answer late and with the voice: its second first", False, True, 0.0,
+         [(0.15, "began"), (0.15, "voicing")], ["line"], 0.15 + GRACE),
+        ("no name, RMO stays quiet: nothing", False, True, 0.0, [(0.04, "off")], [], 0),
+    ]
+
+    def setUp(self):
+        for name, value in (("GRACE_S", self.GRACE), ("RETRY_S", self.RETRY)):
+            patch = mock.patch.object(hum_mod, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.hmm, self.line = (np.full(10, level, dtype=np.float32) for level in (0.1, 0.9))
+
+    def run_case(self, named, hums, waited, script):
+        mic, ears = _Mic(), SimpleNamespace(talking=False)
+        hum = Hum([self.hmm] if hums else [], after=AFTER, lines=[self.line], long=self.LONG)
+        t0 = time.monotonic()
+        wait = hum.wait(mic, ears, named, waited)
+        for at, what in script + [(self.END, "off")]:
+            time.sleep(max(0.0, t0 + at - time.monotonic()))
+            if what in ("talking", "quiet"):
+                ears.talking = what == "talking"
+            elif what == "stopped":
+                mic.stopped = True
+            else:
+                getattr(wait, what)()
+        time.sleep(self.RETRY * 2)  # nothing more once the wait is off
+        return mic, wait, t0
+
+    def test_what_plays_and_when(self):
+        with ThreadPoolExecutor(len(self.CASES)) as pool:  # each case waits a third of a second: all at once
+            ran = list(pool.map(lambda case: self.run_case(*case[1:5]), self.CASES))
+        for (case, _, _, _, _, plays, no_sooner), (mic, wait, t0) in zip(self.CASES, ran):
+            with self.subTest(case):
+                self.assertEqual(["hmm" if c is self.hmm else "line" for c in mic.played], plays)
+                self.assertEqual((wait.hummed, wait.said is not None), ("hmm" in plays, "line" in plays))
+                if plays:
+                    self.assertGreaterEqual(mic.at[0] - t0, no_sooner - 0.005)
+                    self.assertLess(mic.at[0] - t0, no_sooner + 0.08)
+
+    def test_the_log_counts_a_line_without_the_name_that_claude_is_slow_to_judge(self):
+        hum = Hum([self.hmm], after=AFTER, lines=[self.line], long=AFTER)
+        with self.assertLogs("rmo.hum", "INFO") as logs:
+            wait = hum.wait(_Mic(), SimpleNamespace(talking=False), named=False)
+            time.sleep(LATE)
+            wait.off()
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("a line without RMO's name: nothing from Claude", logs.output[0])
+
+    def test_off_without_lines_or_a_wait(self):
+        self.assertFalse(Hum([], lines=[]))
+        self.assertTrue(Hum([], after=0, lines=[self.line]))  # the line without the hmm
+        self.assertFalse(Hum([], lines=[self.line], long=0))
+        with mock.patch.dict(hum_mod.os.environ, {"RMO_WAIT_AFTER_S": "1.5"}):
+            self.assertEqual(Hum([], lines=[self.line]).long, 1.5)
+        self.assertEqual(Hum([]).long, hum_mod.LONG_S)
+
+
 class TheClips(unittest.TestCase):
     def test_read_from_the_folder_without_the_silence_they_start_with(self):
         import soundfile
@@ -127,9 +210,20 @@ class InTheReplyLoop(unittest.TestCase):
         self.addCleanup(patch.stop)
         self.hum = Hum([clip("hmm")], after=AFTER)
 
-    def respond(self, takes: float, reply: str = "Armo knows this one!", named: bool = True, hum=True) -> list[str]:
+    def respond(self, takes: float, reply: str = "Armo knows this one!", named: bool = True, hum=True,
+                pieces: list[tuple[float, str]] | None = None) -> list[str]:
+        """`pieces`: the voice makes the sentence in these pieces, each after so
+        many seconds of real time (the wait's own clock)."""
         speaker = _Speaker(self.clock)
-        ears, voice = _Ears(self.clock, 60), _Voice(self.clock, speaker)
+
+        class Voice(_Voice):
+            def say(self, text, chosen=None, quiet_in=lambda: 0.0):
+                for after, piece in pieces or [(0.0, text)]:
+                    time.sleep(after)
+                    yield clip(piece)
+                    self.clock.sleep(speaker.LINE_S + 1)  # a slow voice: the speaker runs dry before the next piece
+
+        ears, voice = _Ears(self.clock, 60), Voice(self.clock, speaker)
 
         def answer(text, timing, **kw):
             time.sleep(takes)
@@ -156,6 +250,23 @@ class InTheReplyLoop(unittest.TestCase):
         self.assertEqual(self.respond(LATE, named=False), ["Armo knows this one!"])
         self.assertEqual(self.respond(LATE, reply="", named=False), [])  # and none before staying quiet
 
+    def test_a_long_silence_gets_the_waiting_line_once_the_line_is_known_to_be_for_rmo(self):
+        line, answer = "just a second", "Armo knows this one!"
+        self.hum = Hum([clip("hmm")], after=AFTER, lines=[clip(line)], long=AFTER * 2)
+        with mock.patch.object(hum_mod, "GRACE_S", AFTER):
+            for case, named, takes, pieces, plays in [
+                ("a slow voice, with the name", True, 0.0, [(LATE, answer)], [line, answer]),
+                ("a slow voice, without it", False, 0.0, [(LATE, answer)], [line, answer]),
+                ("a slow Claude, without it: no cue", False, LATE, None, [answer]),
+                ("a slow Claude and a slow voice, with it: one cue", True, LATE, [(LATE, answer)], ["hmm", answer]),
+                # The cue would be due between the two pieces: it is never put inside a sentence.
+                ("a sentence in two pieces", False, 0.0, [(SOON, "Armo knows"), (LATE, "this one!")],
+                 ["Armo knows", "this one!"]),
+            ]:
+                with self.subTest(case):
+                    self.assertEqual(self.respond(takes, named=named, pieces=pieces), plays)
+            self.assertEqual(self.respond(LATE, reply="", named=False), [])  # none before staying quiet
+
     def test_rmo_without_clips_waits_as_it_did(self):
         self.hum = Hum([], after=AFTER)
         self.assertEqual(self.respond(LATE), ["Armo knows this one!"])
@@ -168,15 +279,21 @@ class InTheReplyLoop(unittest.TestCase):
             raise anthropic.APIError("no", mock.MagicMock(), body=None)
             yield
 
+        class Voice(_Voice):
+            def line(self, text):
+                time.sleep(LATE)  # the line that says so takes real time to make
+                return clip(text)
+
         speaker = _Speaker(self.clock)
         brain = SimpleNamespace(reply=fails, cut_short=lambda heard, **kw: None, spoke_at=0.0)
         turn = SimpleNamespace(speech_end=self.clock(), interrupted=False, audio="a line", started=self.clock())
         with self.assertLogs("rmo", "ERROR"):
             RMOChat.__new__(RMOChat)._respond(
-                speaker, mock.MagicMock(), _Voice(self.clock, speaker), _Ears(self.clock, 60), brain, mock.MagicMock(),
-                "Armo, who wrote Hamlet?", turn, self.clock(), 0.2, deque(), threading.Event(), hum=self.hum)
+                speaker, mock.MagicMock(), Voice(self.clock, speaker), _Ears(self.clock, 60), brain, mock.MagicMock(),
+                "Armo, who wrote Hamlet?", turn, self.clock(), 0.2, deque(), threading.Event(),
+                hum=Hum([clip("hmm")], after=AFTER, lines=[clip("just a second")], long=AFTER))
         time.sleep(LATE)
-        self.assertNotIn("hmm", [text for _, text in speaker.played])
+        self.assertEqual([text for _, text in speaker.played], [app_mod.TROUBLE])  # and no cue on top of it
 
 
 if __name__ == "__main__":
