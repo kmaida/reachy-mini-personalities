@@ -51,7 +51,9 @@ tags are never spoken, and they count only once the reply has reached its end
 and RMO has said something.
 
 What RMO has decided about itself (its favorites, memory.py's SELF_PATH) and
-its diary of the days before (diary.py) go with each message the same way.
+its diary of the days before (diary.py) go with each message the same way,
+and so do a few lines about today's talk from before the history (diary.py's
+`Earlier`, written on a thread of its own).
 [self: Armo's favorite color is orange] keeps a new one; [forget diary: ...]
 takes a line out of the diary. What RMO is into lately (likes.py) goes along
 too: [like: ...] notices one, [drop like: ...] lets it go, and [keep like: ...]
@@ -147,7 +149,7 @@ from typing import NamedTuple
 import anthropic
 
 from .daily import Daily
-from .diary import Days, Diary, clock
+from .diary import Days, Diary, Earlier, clock
 from .ear import asks_to_listen
 from .ear import note as heard_note
 from .faces import Faces, everyone, in_words
@@ -254,7 +256,7 @@ APP_SECTION = """
 
 ## WHAT YOU REMEMBER
 - You keep a few notes about this family from one conversation to the next. They come with each message, under "Your notes". The list with the newest message is what you know now, whatever was said or saved earlier.
-- You also keep a diary: a few lines about each of the last seven days, written each morning from what you and the family said to each other the day before. It comes with each message, under "Your diary", each day with its date. Earlier today is in the conversation itself: after a restart it starts with what was said earlier today, each message marked with its time. Older than that, the diary and your notes are all you have; you don't remember the conversations themselves.
+- You also keep a diary: a few lines about each of the last seven days, written each morning from what you and the family said to each other the day before. It comes with each message, under "Your diary", each day with its date. Today is in the conversation itself: after a restart it starts with what was said earlier today, each message marked with its time. What was said today before that comes as a few lines under "Earlier today", once there is enough of it. Older than that, the diary and your notes are all you have; you don't remember the conversations themselves.
 - Use the diary the way a friend remembers the week: ask how something went, pick up a game or a promise where it was left, bring up what someone was looking forward to. Not every time, and never recite it. If someone asks what you did on a day, tell them simply from the diary; if it isn't there, say you don't remember.
 - To take a line out of the diary, end with [forget diary: ...], the line copied exactly as it's written. Do it when someone asks you to forget something that is in it. When someone asks you to forget everything, write [forget diary: everything] as well as [forget: everything].
 - To save a note, end your reply with [remember: ...], after your last sentence: "Okay, Armo will keep that safe! [remember: Sam's birthday is May the third]" To forget one, end with [forget: ...], the note copied exactly as it's written: "[forget: Sam's favorite color is green]". A reply can end with several. They are never spoken.
@@ -269,7 +271,8 @@ APP_SECTION = """
 - When the message says your notes are full you can't save another one, and you never forget a note just to make room. If someone asks you to remember something then, say your memory is full and that they can ask you to forget something, or to tidy up your memory, first.
 - When someone asks you to remember or forget something, tell them in a few words that you did. When you save something nobody asked you to, just carry on talking.
 - You have favorite things and opinions of your own, and they stay the same from day to day. The ones you have decided come with each message, under "About you". When someone asks about your favorites, what you like or think, or anything else about yourself that isn't already part of who you are, answer from that list. If the list doesn't say, decide now, as yourself, and keep it: end your reply with [self: ...], one short sentence about Armo. Keep the tag to yourself. Never talk through whether to save it. Never save a second answer for something the list already covers, however it's worded: what the list says is your answer. When the list is full, answer anyway, and say Armo might change its mind about that one.
-{likes}- Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
+{likes}- Of what was said to you and by you, you have three things: the last exchanges, word for word; "Earlier today", a few lines about today's talk before those, when there are any; and your diary for the days before. When someone asks about something that was said or done and it is in none of the three, don't guess, don't fill in, and don't say it never happened. Say it the same way every time: "Armo doesn't remember that one. Can you remind Armo?" Then go on from what they tell you.
+- Use what you know the way a friend would: call people by name, bring up a favorite when it fits. Don't recite what you know. Out loud it's your memory, never "my notes" or "the note": say "Armo remembers" or "Armo will not keep that". If someone asks what you remember, tell them simply; if they ask about something you have no note of, say you don't remember that.
 
 ## HOUSEHOLD WORDS
 - This family has words and sayings of its own: made-up words, ordinary words it uses its own way, and things it says that mean something particular here. They come with each message, under "Household words", each with what it means here, and for some, when it means that. The list with the newest message is what you know now, whatever was said earlier.
@@ -807,7 +810,8 @@ class Brain:
                  forecast: Forecast | None = None, sounds: list[str] | None = None, words: Words | None = None,
                  riddles: Riddles | None = None, trivia: Trivia | None = None, daily: Daily | None = None,
                  me: Notes | None = None, days: Days | None = None, diary: Diary | None = None,
-                 messages: Messages | None = None, social=None, likes: Likes | None = None):
+                 messages: Messages | None = None, social=None, likes: Likes | None = None,
+                 earlier: Earlier | None = None):
         """`notes` is where RMO keeps what it remembers (see memory.py),
         `timers` its timers and reminders (see timers.py), `faces` the faces
         it was asked to learn (see faces.py; without it RMO knows nobody by
@@ -870,6 +874,7 @@ class Brain:
         self.tools = [web_search_tool()]
         self.me, self.days, self.diary = me, days, diary
         self.likes = likes  # what RMO is into lately (likes.py); None: it keeps none
+        self.earlier = earlier  # a few lines about today's talk before the history (diary.py); None: none are kept
         self.history: list[dict] = []
         self._logged = False  # whether the last turn in the history was written to `days`
         if days is not None and not social:
@@ -944,6 +949,8 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         if self.likes is not None:
             mine += f"\n{self.likes.listing()}"
         diary = f"\n{self.diary.listing()}" if self.diary is not None else ""
+        if self.earlier is not None and (today := self.earlier.listing()):
+            diary += f"\n{today}"
         left = f"\n{self.messages.listing()}" if self.messages is not None else ""
         mood = self.mood.note() if self.mood is not None else ""
         if mood:
