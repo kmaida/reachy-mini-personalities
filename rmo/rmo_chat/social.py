@@ -4,6 +4,8 @@ import os
 import re
 import time
 
+from .expression import TONE as _TONE
+from .expression import Mood
 from .gate import GUESS_S, _words
 
 # Explicit requests, never guesses about a person's mood. Match whole openings
@@ -61,19 +63,10 @@ def intent(text, invited=False):
     return "answer"
 
 
-# Relative qualities of RMO's own optional gesture choices. Never input labels.
-_TONE = {
-    "excited": (.95, .6), "happy": (.52, .72), "proud": (.36, .58),
-    "love": (-.18, .95), "laugh": (.82, .63), "thanks": (.12, .65),
-    "curious": (.44, .14), "think": (-.4, .03), "surprised": (.85, .02),
-    "oops": (.25, -.42), "confused": (-.23, -.28), "sad": (-.68, -.6),
-    "shy": (-.38, .28), "sleepy": (-.9, .12), "peekaboo": (.72, .38),
-}
-
-
 class Social:
     def __init__(self, clock=time.monotonic, expressive=True):
         self.clock, self.expressive = clock, expressive
+        self.mood = Mood(lambda: self.clock())  # expression.py; the trial's limits are in `feel`
         self.person = None
         self._invite_until = self._decline_until = -math.inf
         self._game_offer = self.requested_activity = False
@@ -158,18 +151,14 @@ class Social:
         return kind
 
     def clear(self):
-        self._tone = (0., 0.)
-        self._at = self.clock()
+        self.mood.clear()
 
     def affect(self):
-        age = self.clock() - self._at
-        scale = math.exp(-max(age, 0) / 14) if age < 60 else 0
-        return tuple(v * scale for v in self._tone)
+        return self.mood.affect()
 
     def feel(self, tag):
-        if self.expressive and not self.restrained and tag in _TONE:
-            self._tone = tuple(.32 * old + .68 * new for old, new in zip(self.affect(), _TONE[tag]))
-            self._at = self.clock()
+        if self.expressive and not self.restrained:
+            self.mood.feel(tag)
 
     def guidance(self):
         note = (" Your own reactions are yours. Never infer others' feelings from silence or appearance,"
@@ -181,13 +170,7 @@ class Social:
                      " invitation or new activity. Don't assume a shared past.")
         if self.restrained:
             note += " Keep it to one short statement. No games, sound effects or gestures."
-        energy, warmth = self.affect()
-        if abs(energy) + abs(warmth) > .12:
-            pace = "lively" if energy > .15 else "unhurried" if energy < -.15 else "steady"
-            tone = "warm" if warmth > .15 else "subdued" if warmth < -.15 else "neutral"
-            note += (f" Your last delivery still feels a little {pace} and {tone}."
-                     " Let that color phrasing and punctuation if it fits, or let it pass.")
-        return note
+        return note + self.mood.note()
 
     @property
     def invited(self):

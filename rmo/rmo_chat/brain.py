@@ -188,6 +188,9 @@ LOOKING = [
     "Ooh, let Armo check the internet!",
     "Beep boop, Armo is searching the web!",
 ]
+# Beside a message while a taught movement is tied to RMO telling a joke (movement_cues.py).
+MARK_JOKES = ("When actually telling a joke, mark its punchline with [joke]. "
+              "Omit the tag for requests, refusals and explanations.")
 CITY = os.environ.get("RMO_CITY", "").strip()
 REGION = os.environ.get("RMO_REGION", "").strip()
 
@@ -869,6 +872,9 @@ class Brain:
         # RMO's ear for sounds that aren't talk (ear.py), set by the app. Without it RMO can't say what a sound was.
         self.ear = None
         self.mark_jokes = False
+        # RMO's passing mood from its own gestures (expression.py), set by the app when expression is on
+        # outside the household trial. Claude is told how its last line felt; nothing of it is kept.
+        self.mood = None
 
     def _enable_conversation(self):
         if self.social and not self.conversation and os.getenv("RMO_PHASE_1B1") == "1":
@@ -906,8 +912,7 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
             current = f" Speaking with {self.social.person}." if self.social.person else " Audience uncertain."
             context = [forecast]
             if self.mark_jokes:
-                context.append("When actually telling a joke, mark its punchline with [joke]. "
-                               "Omit the tag for requests, refusals and explanations.")
+                context.append(MARK_JOKES)
             if self.conversation:
                 context.append(self.conversation.context())
             if self.social.person and not self.social.restrained:
@@ -925,9 +930,13 @@ Use what you know, distinguish pretending from observing, and do not diagnose ha
         mine = f"\n{self._self_now()}" if self.me is not None else ""
         diary = f"\n{self.diary.listing()}" if self.diary is not None else ""
         left = f"\n{self.messages.listing()}" if self.messages is not None else ""
-        return (f"Current local time: {now}. {last}{who}{self._notes_now()}{mine}{diary}{words}{left}"
+        mood = self.mood.note() if self.mood is not None else ""
+        if mood:
+            mood += " It is a passing feeling of your own: never save it as a note."
+        return (f"Current local time: {now}. {last}{who}{mood}{self._notes_now()}{mine}{diary}{words}{left}"
                 f"\n{self.timers.listing()}"
-                + (f"\n{forecast}" if forecast else "") + (f"\n{riddles}" if riddles else ""))
+                + (f"\n{forecast}" if forecast else "") + (f"\n{riddles}" if riddles else "")
+                + (f"\n{MARK_JOKES}" if self.mark_jokes else ""))
 
     def _word(self, what: str, change: Callable[[], str | None]) -> None:
         """Change the household words as a reply's tag asked (`change` returns

@@ -136,6 +136,7 @@ from .dance import LINES as DANCE_LINES
 from .dance import STOPPED as DANCE_STOPPED
 from .dance import DanceAlong
 from .ear import Ear
+from .expression import Mood
 from .faces import Faces
 from .gate import (Gate, ambiguous_name, asks_to_look, has_name, nap_command, not_you, only_name, same_words, stop_dancing,
                    thinking_sound)
@@ -248,6 +249,8 @@ class RMOChat(ReachyMiniApp):
                       me=Notes(SELF_PATH, MAX_SELF, SELF_HEADER), days=days, diary=diary,
                       messages=None if trial else Messages(), social=trial)
         brain.dancing = lambda: dance.on
+        # Expression by itself (RMO_EXPRESSION=1). In the household trial, the trial has its own.
+        brain.mood = None if trial else Mood.configured()
         log.info("ready in %.1fs (model %s, effort %s, %d moves, %d sounds, %d notes, %d words, %d timers and"
                  " reminders, %d faces, %d voices, %d riddles with %d told, %d trivia topics)",
                  time.monotonic() - t0, brain.model, brain.effort, len(moves.tags), len(sounds),
@@ -281,17 +284,18 @@ class RMOChat(ReachyMiniApp):
             listener.yamnet = Yamnet.start()
             listener.start(mic, stop_event)
             log.info("listener started social=%s expression=%s gentle_motion=%s",
-                     trial is not None, bool(trial and trial.expressive), motion.gentle)
+                     trial is not None, bool(trial.expressive if trial else brain.mood), motion.gentle)
             Diarist(days, diary, lambda day, talk: write_entry(
                 day, talk, brain.client, brain.model, stopping=stop_event.is_set)).start(stop_event)
-            if trial:
-                try:
-                    from .imitation import Teaching
-                    teaching = Teaching.configured(motion, camera, faces)
-                    if teaching:
-                        log.info("local teaching available, replay axes=%d", len(teaching.allowed))
-                except Exception:
-                    log.warning("local teaching unavailable")
+            # Movement teaching (imitation.py) is its own switch, in either profile:
+            # RMO_IMITATION, and gentle motion, which its replays need.
+            try:
+                from .imitation import Teaching
+                teaching = Teaching.configured(motion, camera, faces)
+                if teaching:
+                    log.info("local teaching available, replay axes=%d", len(teaching.allowed))
+            except Exception:
+                log.warning("local teaching unavailable")
             self._converse(reachy_mini, mic, motion, voice, listener, brain, Gate(), timers, eyes, stop_event, sounds,
                            dance, Again(told=lambda: hint(words.hint())), hum, teaching=teaching)
         finally:
@@ -341,6 +345,9 @@ class RMOChat(ReachyMiniApp):
                     hearing.places.clear()
 
             brain.on_social = coordinate
+        # RMO's passing mood outside the trial (expression.py). It ends with a nap, and when RMO is told
+        # its answer wasn't for it; `_respond` feeds it and ends it when someone talks over RMO.
+        mood = brain.mood if isinstance(getattr(brain, "mood", None), Mood) else None
         lessons = None
         if teaching is not None:
             from .voice_lessons import VoiceLessons
@@ -484,6 +491,8 @@ class RMOChat(ReachyMiniApp):
                     if brain.conversation:
                         brain.conversation.reset()
                         brain.history.clear()
+                elif mood:
+                    mood.clear()
                 if dance is not None:
                     dance.stop()  # nor dances in its sleep
                 eyes.camera.close()  # a napping RMO reads no camera
@@ -576,6 +585,8 @@ class RMOChat(ReachyMiniApp):
                     social.interrupt()
                     brain.rest()
                 else:
+                    if mood:
+                        mood.clear()
                     motion.play("oops")
                 brain.told_not_you(text)
                 brain.stop_guessing()  # and no guesses without the name either
@@ -721,6 +732,9 @@ class RMOChat(ReachyMiniApp):
         answer_logged = False
         claude_start = got_sentence = time.monotonic()
         social = brain.social if isinstance(getattr(brain, "social", None), Social) else None
+        # Whose gestures leave a mood behind (expression.py): the trial's, when it is expressive, or RMO's own.
+        mood = ((social if social.expressive else None) if social
+                else brain.mood if isinstance(getattr(brain, "mood", None), Mood) else None)
         slow = hum.wait(mic, listener) if hum and named and not social else None
         line: Line | None = None  # taken from the reply and still to be said
         stopped_by_words = False
@@ -747,6 +761,9 @@ class RMOChat(ReachyMiniApp):
                         social.interrupt()
                         motion.cancel()
                         brain.rest()
+                    elif mood:  # talked over: no mood carries into the next line
+                        mood.clear()
+                        motion.expression(0., 0.)
             return stopped_by_words
 
         cues = getattr(self, "_movement_cues", None)
@@ -775,9 +792,9 @@ class RMOChat(ReachyMiniApp):
                         break
                     if mic.stopped:  # while Claude was writing
                         continue
-                    if social and social.expressive and line.move:
-                        social.feel(line.move)
-                        motion.expression(*social.affect())
+                    if mood and line.move:
+                        mood.feel(line.move)
+                        motion.expression(*mood.affect())
                 if not (line.text or line.sound):  # a move with nothing to hear with it
                     motion.play(line.move)
                     line = None
