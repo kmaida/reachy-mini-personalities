@@ -85,8 +85,7 @@ def main(tries: int = 12) -> None:
     for old in WAITS.glob("*.wav"):
         old.unlink()
     for name, (row, clip) in kept.items():
-        gain = min(max(1.0, LOUD / row["loud"]), max(1.0, LOUDEST / row["loud"]) if row["loud"] <= LOUDEST
-                   else LOUDEST / row["loud"])
+        gain = LOUD / row["loud"] if row["loud"] < LOUD else LOUDEST / row["loud"] if row["loud"] > LOUDEST else 1.0
         soundfile.write(WAITS / f"{name}.wav", clip * gain, SAMPLE_RATE, subtype="PCM_16")
         print(f"{name}.wav is try {row['try']}: {row['sound_s']}s of sound, {row['pitch']} Hz, loudness {row['loud']}"
               f" times {gain:.1f}, peak {float(np.abs(clip).max()) * gain:.2f}")
